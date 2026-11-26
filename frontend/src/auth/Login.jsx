@@ -85,7 +85,7 @@ export default function Login() {
             Masuk ke QIW
           </h1>
           <p className="mt-1 text-sm text-ink-500">
-            Pakai email dan password yang sudah kamu daftarkan.
+            Pakai email dan password yang sudah kamu daftarkan
           </p>
         </div>
 
