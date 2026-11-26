@@ -1,0 +1,45 @@
+/* QIW Design Tokens — JANGAN hardcode hex di komponen, pakai token ini */
+
+:root {
+  /* Merah — brand */
+  --red-50:  #FEF2F2;
+  --red-100: #FDE3E3;
+  --red-500: #E5322D;
+  --red-600: #C9231F;
+  --red-700: #A11B18;
+
+  /* Biru — fungsional */
+  --blue-50:  #EFF5FF;
+  --blue-100: #DCE8FD;
+  --blue-500: #1F5FD6;
+  --blue-600: #184CB0;
+  --blue-700: #123A87;
+
+  /* Kuning — aksen */
+  --yellow-50:  #FFFBEA;
+  --yellow-100: #FFF3C2;
+  --yellow-400: #FFC629;
+  --yellow-500: #F2B000;
+  --yellow-800: #6B4E00;
+
+  /* Netral */
+  --ink-900: #1A1A1A;
+  --ink-700: #3D3D3D;
+  --ink-500: #6B6B6B;
+  --ink-300: #BDBDBD;
+  --line:    #E8E6E3;
+  --surface: #F7F6F4;
+  --bg:      #FFFFFF;
+
+  /* Status */
+  --success: #1E8E4E;
+  --danger:  var(--red-700);
+  --warning: var(--yellow-500);
+  --info:    var(--blue-500);
+
+  /* Bayangan */
+  --shadow-float: 0 4px 16px rgba(0, 0, 0, 0.08);
+
+  /* Tipografi */
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
