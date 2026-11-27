@@ -1,60 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
-
-@import "tailwindcss";
-
-/*
- * QIW Design Tokens — didaftarkan ke Tailwind v4 via @theme
- * Ini membuat class seperti `bg-brand`, `text-ink-900`, dll tersedia.
- */
-@theme {
-  /* Font */
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-
-  /* Merah — brand */
-  --color-brand:      #E5322D;
-  --color-brand-hover: #C9231F;
-  --color-brand-light: #FEF2F2;
-  --color-brand-soft:  #FDE3E3;
-  --color-danger:      #A11B18;
-
-  /* Biru — fungsional */
-  --color-link:        #1F5FD6;
-  --color-link-hover:  #184CB0;
-  --color-link-dark:   #123A87;
-  --color-link-light:  #EFF5FF;
-  --color-link-soft:   #DCE8FD;
-
-  /* Kuning — aksen */
-  --color-accent:       #FFC629;
-  --color-accent-muted: #F2B000;
-  --color-accent-light: #FFFBEA;
-  --color-accent-soft:  #FFF3C2;
-  --color-accent-dark:  #6B4E00;
-
-  /* Netral */
-  --color-ink-900: #1A1A1A;
-  --color-ink-700: #3D3D3D;
-  --color-ink-500: #6B6B6B;
-  --color-ink-300: #BDBDBD;
-  --color-line:    #E8E6E3;
-  --color-surface: #F7F6F4;
-  --color-canvas:  #FFFFFF;
-
-  /* Status */
-  --color-success: #1E8E4E;
-
-  /* Border radius */
-  --radius-btn:    8px;
-  --radius-sheet:  16px;
-  --radius-full:   9999px;
-
-  /* Bayangan */
-  --shadow-float: 0 4px 16px rgb(0 0 0 / 0.08);
-}
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 /*
  * CSS Variables klasik — untuk dipakai di luar Tailwind
- * (mis. SVG fill, border inline di komponen non-Tailwind)
  */
 :root {
   --red-500:    #E5322D;
@@ -83,7 +32,7 @@
   --surface: #F7F6F4;
   --bg:      #FFFFFF;
 
-  --success: #1E8E4E;
+  --success: #16A34A;
   --danger:  #A11B18;
   --warning: #F2B000;
   --info:    #1F5FD6;
@@ -92,39 +41,40 @@
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
-/* Reset */
-*, *::before, *::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 
-html {
-  font-size: 16px;
-  -webkit-text-size-adjust: 100%;
-}
+  html {
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+  }
 
-body {
-  font-family: var(--font-sans);
-  font-size: 1rem;
-  line-height: 1.5;
-  color: var(--ink-900);
-  background-color: var(--bg);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+  body {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--ink-900);
+    background-color: var(--bg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-#root {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-}
+  #root {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
 
-a {
-  color: var(--blue-500);
-  text-decoration: none;
-}
+  a {
+    color: var(--blue-500);
+    text-decoration: none;
+  }
 
-button, input, select, textarea {
-  font-family: inherit;
+  button, input, select, textarea {
+    font-family: inherit;
+  }
 }

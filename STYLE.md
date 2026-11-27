@@ -12,11 +12,64 @@
 |---|---|
 | Nama aplikasi | **QIW** |
 | Backend | **Laravel** (API / Inertia, ikuti setup project yang ada) |
-| Frontend | **React.js** + Tailwind CSS + Motion (framer-motion) |
+| Frontend | **React.js** + Tailwind CSS v3 + Motion (framer-motion) |
 | Tipe aplikasi | **PWA (Progressive Web App)** |
-| Prioritas perangkat | **Mobile-first**, tetap responsif penuh di tablet & desktop |
+| Responsivitas | **WAJIB responsif di semua perangkat** (mobile, tablet, desktop) dengan bobot yang sama |
 | Tema warna | **Merah, Kuning, Biru** (+ netral) |
 | Karakter desain | **Modern, terasa canggih, ramah pengguna, terasa dibuat manusia** |
+
+---
+
+## 1A. Setup Tailwind CSS (WAJIB DIBACA AI)
+
+**PENTING:** Project ini menggunakan **Tailwind CSS v3.4.1** (BUKAN v4).
+
+### Struktur File CSS:
+```
+frontend/
+├── src/
+│   ├── index.css          → @import './styles/global.css'
+│   └── styles/
+│       └── global.css     → @tailwind base; @tailwind components; @tailwind utilities;
+├── tailwind.config.js     → Konfigurasi warna, font, radius custom
+└── postcss.config.js      → PostCSS config
+```
+
+### File `tailwind.config.js`:
+Semua token warna, font, dan radius sudah dikonfigurasi di file ini. Jangan hardcode warna!
+
+**Token yang tersedia:**
+- Warna: `brand`, `brand-hover`, `brand-light`, `link`, `link-light`, `accent`, `ink-900`, `ink-700`, `ink-500`, `surface`, `canvas`, `danger`, `success`
+- Radius: `rounded-btn` (8px), `rounded-sheet` (16px)
+- Font: `font-sans` (Plus Jakarta Sans)
+
+### Cara Pakai di JSX:
+```jsx
+// ✅ BENAR - pakai token
+<div className="bg-brand text-white rounded-btn">
+<button className="bg-link hover:bg-link-hover">
+
+// ❌ SALAH - jangan hardcode
+<div style={{ backgroundColor: '#E5322D' }}>
+<div className="bg-[#1F5FD6]">
+```
+
+### File CSS (`global.css`):
+```css
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* CSS variables untuk non-Tailwind usage */
+  --red-500: #E5322D;
+  --blue-500: #1F5FD6;
+  /* ... dst */
+}
+```
+
+### Jangan Install Tailwind v4!
+Kalau ada error terkait Tailwind, jangan upgrade ke v4.
 
 ---
 
@@ -38,12 +91,13 @@ Ada dua kegagalan yang harus dihindari sekaligus:
 
 ## 3. Prinsip Desain
 
-1. **Mobile dulu, baru melebar.** Desain layar 360-430px sebagai acuan utama.
-2. **Berani di tipografi dan warna, hemat di efek.** Kesan canggih datang dari ukuran huruf yang tegas, spasi lega, dan blok warna solid, bukan dari glow.
-3. **Kedalaman lewat lapisan.** Bedakan level dengan warna permukaan (`--bg`, `--surface`, `--surface-2`) dan bayangan sangat tipis, bukan border tebal.
-4. **Terasa hidup.** Setiap elemen yang bisa disentuh wajib memberi feedback visual (press, hover, loading, sukses).
-5. **Satu fokus per layar.** Pengguna harus tahu aksi utama dalam 3 detik.
-6. **Konsisten.** Komponen dasar dibuat sekali lalu dipakai ulang.
+1. **Responsif di semua perangkat.** Desktop (1024px+), tablet (768-1023px), dan mobile (320-767px) semua sama pentingnya. Desain harus berfungsi sempurna di ketiganya tanpa prioritas khusus.
+2. **Gunakan breakpoint Tailwind standar:** `sm:`, `md:`, `lg:`, `xl:`, `2xl:`. Mobile = default (tanpa prefix), tablet = `md:`, desktop = `lg:`.
+3. **Berani di tipografi dan warna, hemat di efek.** Kesan canggih datang dari ukuran huruf yang tegas, spasi lega, dan blok warna solid, bukan dari glow.
+4. **Kedalaman lewat lapisan.** Bedakan level dengan warna permukaan (`bg-canvas`, `bg-surface`) dan bayangan sangat tipis, bukan border tebal.
+5. **Terasa hidup.** Setiap elemen yang bisa disentuh wajib memberi feedback visual (press, hover, loading, sukses).
+6. **Satu fokus per layar.** Pengguna harus tahu aksi utama dalam 3 detik.
+7. **Konsisten.** Komponen dasar dibuat sekali lalu dipakai ulang.
 
 ---
 
@@ -67,51 +121,53 @@ Ada dua kegagalan yang harus dihindari sekaligus:
 - **Kuning untuk "kejutan kecil"**: angka saldo poin, label promo, titik notifikasi. Jangan untuk area besar.
 - Teks utama jangan hitam pekat `#000`, pakai `--ink-900`.
 
-### 4.3 Palet (CSS Variables)
+### 4.3 Palet (Tailwind Config)
 
-```css
-:root {
-  /* Merah: brand */
-  --red-50:  #FEF2F2;
-  --red-100: #FDE3E3;
-  --red-500: #E5322D;
-  --red-600: #C9231F;
-  --red-700: #A11B18;
+**SEMUA warna sudah dikonfigurasi di `tailwind.config.js`**. Jangan hardcode hex!
 
-  /* Biru: fungsional */
-  --blue-50:  #EFF5FF;
-  --blue-100: #DCE8FD;
-  --blue-500: #1F5FD6;
-  --blue-600: #184CB0;
-  --blue-700: #123A87;
+**Cara pakai:**
+```jsx
+// Merah (brand)
+className="bg-brand"              // #E5322D
+className="bg-brand-hover"        // #C9231F  
+className="bg-brand-light"        // #FEF2F2
+className="text-danger"           // #A11B18
 
-  /* Kuning: aksen */
-  --yellow-50:  #FFFBEA;
-  --yellow-100: #FFF3C2;
-  --yellow-400: #FFC629;
-  --yellow-500: #F2B000;
-  --yellow-800: #6B4E00;
+// Biru (fungsional)
+className="bg-link"               // #1F5FD6
+className="bg-link-hover"         // #184CB0
+className="bg-link-light"         // #EFF5FF
+className="text-link-dark"        // #123A87
 
-  /* Netral hangat */
-  --ink-900: #16171A;
-  --ink-700: #3A3C42;
-  --ink-500: #6E717A;
-  --ink-300: #B9BCC3;
-  --line:      #ECECEE;
-  --bg:        #FFFFFF;
-  --surface:   #F6F6F8;   /* background halaman */
-  --surface-2: #EEEEF2;   /* elemen di atas surface */
+// Kuning (aksen)
+className="bg-accent"             // #FFC629
+className="bg-accent-light"       // #FFFBEA
+className="text-accent-dark"      // #6B4E00
 
-  /* Status */
-  --success: #16A34A;
-  --danger:  var(--red-700);
-  --warning: var(--yellow-500);
-  --info:    var(--blue-500);
-}
+// Netral
+className="text-ink-900"          // #1A1A1A (teks utama)
+className="text-ink-700"          // #3D3D3D
+className="text-ink-500"          // #6B6B6B (teks sekunder)
+className="text-ink-300"          // #BDBDBD
+className="border-line"           // #E8E6E3
+className="bg-surface"            // #F7F6F4
+className="bg-canvas"             // #FFFFFF
+
+// Status
+className="text-success"          // #16A34A
 ```
 
-> Nilai hex boleh disesuaikan pemilik project, tapi nama token dan perannya tetap.
-> Petakan token ke Tailwind config. Jangan pakai warna default Tailwind (`purple`, `indigo`, `violet`, `slate` bawaan, dll) dan jangan hardcode hex di komponen.
+**CSS Variables (untuk inline style / non-Tailwind):**
+```css
+:root {
+  --red-500: #E5322D;
+  --blue-500: #1F5FD6;
+  --yellow-400: #FFC629;
+  --ink-900: #1A1A1A;
+  --bg: #FFFFFF;
+  /* ... lihat global.css untuk lengkapnya */
+}
+```
 
 ### 4.4 Kontras & Aksesibilitas
 
@@ -150,57 +206,64 @@ Disarankan disiapkan sejak awal lewat token. Background `#0E0F11`, surface `#171
 
 ## 6. Bentuk, Spasi, Kedalaman
 
-- **Spasi (basis 4px):** 4, 8, 12, 16, 20, 24, 32, 40, 48, 64. Antar section beri jarak lega (24-32px). Ruang kosong itu bagian dari desain.
-- Padding horizontal layar mobile: 16-20px.
+- **Spasi (basis 4px):** Gunakan spacing Tailwind standar: `p-1` (4px), `p-2` (8px), `p-4` (16px), `p-6` (24px), `p-8` (32px), dst. Antar section beri jarak lega (`mb-6` atau `mb-8`). Ruang kosong itu bagian dari desain.
+- Padding horizontal layar mobile: `px-4` atau `px-5`.
 - **Radius (modern = membulat, konsisten):**
-  - Tombol & input: `12px` (atau full pill untuk tombol kecil/chip)
-  - Kontainer/panel: `16px`
-  - Bottom sheet & blok yang menimpa header: `24px` di sudut atas
-  - Avatar, chip, badge: full
+  - Tombol & input: `rounded-btn` (8px) - sudah dikonfigurasi di Tailwind
+  - Kontainer/panel: `rounded-2xl` (16px)
+  - Bottom sheet & blok yang menimpa header: `rounded-t-3xl` (24px di sudut atas)
+  - Avatar, chip, badge: `rounded-full`
 - **Bayangan:** tipis dan berlapis, hanya untuk elemen yang memang di atas permukaan lain:
-  ```css
-  --shadow-sm:    0 1px 2px rgba(16, 17, 20, 0.04), 0 1px 1px rgba(16, 17, 20, 0.03);
-  --shadow-float: 0 8px 24px rgba(16, 17, 20, 0.08), 0 2px 6px rgba(16, 17, 20, 0.04);
+  ```jsx
+  className="shadow-sm"      // bayangan tipis
+  className="shadow-float"   // bayangan melayang (custom, 0 4px 16px)
   ```
   Bayangan selalu netral (hitam transparan), tidak pernah berwarna.
-- **Blur:** boleh dipakai HANYA untuk top app bar dan bottom nav yang sticky (`backdrop-filter: blur(16px)` dengan background putih 80% opacity), seperti iOS. Tidak untuk card atau elemen lain.
+- **Blur:** boleh dipakai HANYA untuk top app bar dan bottom nav yang sticky (`backdrop-blur-md` dengan `bg-white/80`), seperti iOS. Tidak untuk card atau elemen lain.
 
 ---
 
 ## 7. Layout & Pola UI Modern
 
-### 7.1 Breakpoint
-| Nama | Lebar | Perilaku |
-|---|---|---|
-| Mobile (default) | < 640px | Satu kolom, bottom navigation |
-| Tablet | >= 640px | Konten maks ~680px di tengah atau 2 kolom |
-| Desktop | >= 1024px | Bottom nav jadi sidebar kiri, konten maks 1200px, boleh layout 2-3 kolom |
+### 7.1 Breakpoint (Tailwind Standard)
+| Nama | Class | Lebar | Perilaku |
+|---|---|---|---|
+| Mobile (default) | (none) | < 768px | Satu kolom, bottom navigation |
+| Tablet | `md:` | >= 768px | Konten maks ~768px di tengah atau 2 kolom |
+| Desktop | `lg:` | >= 1024px | Bottom nav jadi sidebar kiri, konten maks 1200px, 2-3 kolom |
+
+**Contoh responsive:**
+```jsx
+<div className="p-4 md:p-6 lg:p-8">           {/* Padding bertambah */}
+<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3">  {/* Kolom bertambah */}
+<div className="text-base md:text-lg lg:text-xl">  {/* Teks lebih besar */}
+```
 
 ### 7.2 Pola yang WAJIB Dipakai (Ini yang Bikin Terasa Terbaru)
 
-- **Bottom navigation** 4-5 item, ikon + label, item aktif ditandai warna + indikator pill di belakang ikon. Background blur tipis.
-- **Header beranda berwarna brand** dengan sapaan personal ("Halo, Thomas") dalam ukuran besar, lalu konten utama naik menimpa header dengan sudut 24px.
-- **Quick actions grid**: 4 kolom ikon dalam kotak tint (`--blue-50`, `--red-50`, `--yellow-50`) radius 16px, label di bawah.
-- **Chip / pill filter** yang bisa di-scroll horizontal, bukan dropdown.
+- **Bottom navigation** 4-5 item (mobile), ikon + label, item aktif ditandai warna + indikator pill di belakang ikon. Background blur tipis. Di desktop (`lg:`), bisa jadi sidebar kiri.
+- **Header beranda berwarna brand** dengan sapaan personal ("Halo, Thomas") dalam ukuran besar, lalu konten utama naik menimpa header dengan sudut `rounded-t-3xl`.
+- **Quick actions grid**: 4 kolom ikon dalam kotak tint (`bg-link-light`, `bg-brand-light`, `bg-accent-light`) dengan `rounded-2xl`, label di bawah.
+- **Chip / pill filter** yang bisa di-scroll horizontal, bukan dropdown. Gunakan `rounded-full`.
 - **Segmented control** untuk pindah tab di dalam halaman.
 - **Bottom sheet** dengan drag handle untuk filter, pilihan, konfirmasi, dan detail singkat.
 - **Carousel horizontal** dengan snap untuk promo/konten pilihan, item berikutnya terlihat sebagian sebagai petunjuk bisa digeser.
 - **List modern**: avatar/ikon di kiri, judul + subjudul di tengah, nilai/status di kanan, divider tipis yang tidak menyentuh tepi kiri.
-- **Search bar** berbentuk pill dengan background `--surface-2`, tanpa border.
+- **Search bar** berbentuk pill dengan `bg-surface`, tanpa border.
 - **Sticky bottom action bar** untuk aksi utama di halaman detail/form.
 - **Pull to refresh** dan **swipe action** pada list jika relevan.
 - **Empty state** dengan ilustrasi flat sederhana bernuansa merah-kuning-biru, satu kalimat, satu tombol.
 
 ### 7.3 Kapan Pakai Container/Card
-Boleh, dengan syarat: background `--bg` di atas halaman `--surface` (atau sebaliknya), radius 16px, tanpa border tebal, bayangan maks `--shadow-sm`. Gunakan untuk mengelompokkan informasi yang memang satu kesatuan (saldo, ringkasan pesanan, produk). Jangan membungkus setiap baris list atau setiap paragraf dengan card terpisah.
+Boleh, dengan syarat: background `bg-canvas` di atas halaman `bg-surface` (atau sebaliknya), `rounded-2xl`, tanpa border tebal, bayangan maks `shadow-sm`. Gunakan untuk mengelompokkan informasi yang memang satu kesatuan (saldo, ringkasan pesanan, produk). Jangan membungkus setiap baris list atau setiap paragraf dengan card terpisah.
 
 ### 7.4 Pola yang Membuat Terlihat Kuno (DILARANG)
 - Hamburger menu sebagai navigasi utama di mobile.
-- Tabel data di layar mobile (ubah jadi list).
+- Tabel data di layar mobile (ubah jadi list dengan card).
 - `<select>` dan date picker bawaan browser tanpa styling (ganti dengan bottom sheet/picker custom).
 - Header abu-abu polos dengan judul kecil di tengah.
 - Border 1px abu-abu mengelilingi semua elemen.
-- Sudut kotak (radius 0-4px).
+- Sudut kotak (radius 0-4px) - minimal `rounded-lg`.
 - Teks 12-13px sebagai body.
 - Footer berisi banyak link di dalam aplikasi.
 - Form panjang dalam satu halaman tanpa pembagian langkah.
@@ -228,20 +291,20 @@ Gunakan library **Motion** (`motion/react`, sebelumnya framer-motion). Semua ani
 
 ---
 
-## 9. Komponen Dasar
+## 9. Komponen Dasar (Tailwind v3)
 
 | Komponen | Ketentuan |
 |---|---|
-| **Button Primary** | `--red-500`, teks putih semibold, tinggi 52px (mobile), radius 12px, full width di mobile. Pressed `--red-600` + scale. Satu per layar. |
-| **Button Secondary** | Background `--blue-50`, teks `--blue-600`, tanpa border. |
-| **Button Tertiary** | Teks `--blue-600` tanpa background. |
-| **Button Destructive** | Background `--red-50`, teks `--red-700`, dengan konfirmasi bottom sheet. |
-| **Input** | Tinggi 52px, background `--surface-2`, tanpa border saat diam, radius 12px. Fokus: background putih + ring 2px `--blue-500`. Label di atas. Font 16px. Tampilkan ikon di kiri bila membantu. |
-| **Chip** | Pill, tinggi 36px, idle `--surface-2`, aktif `--ink-900` teks putih atau `--blue-500` teks putih. |
-| **Badge** | Pill kecil. Kuning `--yellow-100`/`--yellow-800`, biru `--blue-50`/`--blue-700`, merah `--red-50`/`--red-700`. |
-| **Avatar** | Bulat, fallback inisial dengan background tint. |
-| **Toast** | Pill gelap `--ink-900` di atas bottom nav, ikon + teks, slide masuk, hilang 3 detik. |
-| **Skeleton** | `--surface-2` dengan shimmer, radius mengikuti elemen asli. |
+| **Button Primary** | `bg-brand hover:bg-brand-hover`, teks putih semibold, tinggi `h-12`, `rounded-btn`, full width di mobile. Pressed dengan `active:scale-95`. Satu per layar. |
+| **Button Secondary** | `bg-link-light text-link-dark hover:bg-link-soft`, tanpa border. |
+| **Button Tertiary** | `text-link hover:underline` tanpa background. |
+| **Button Destructive** | `bg-brand-light text-danger hover:bg-brand-soft`, dengan konfirmasi bottom sheet. |
+| **Input** | Tinggi `h-12`, `bg-surface`, tanpa border saat diam, `rounded-btn`. Fokus: `bg-canvas` + `ring-2 ring-link focus:outline-none`. Label di atas. Font `text-base` (16px). Tampilkan ikon di kiri bila membantu. |
+| **Chip** | `rounded-full`, tinggi `h-9`, idle `bg-surface`, aktif `bg-ink-900 text-white` atau `bg-link text-white`. |
+| **Badge** | `rounded-full px-2.5 py-1 text-xs font-semibold`. Kuning `bg-accent-light text-accent-dark`, biru `bg-link-light text-link-dark`, merah `bg-brand-light text-danger`. |
+| **Avatar** | `rounded-full`, fallback inisial dengan background tint. |
+| **Toast** | `rounded-full` gelap `bg-ink-900 text-white` di atas bottom nav, ikon + teks, slide masuk, hilang 3 detik. |
+| **Skeleton** | `bg-surface` dengan shimmer (`animate-pulse`), radius mengikuti elemen asli. |
 
 **Ikon:** satu library saja, disarankan `lucide-react` atau `phosphor-react`, stroke 1.75-2px, ukuran 20/24px. Ikon tidak pernah diganti emoji.
 
@@ -280,13 +343,20 @@ Gunakan library **Motion** (`motion/react`, sebelumnya framer-motion). Semua ani
 ## 12. Checklist Sebelum Menyelesaikan Halaman
 
 **Modern & canggih**
-- [ ] Judul pakai weight 700-800 dengan letter-spacing rapat
+- [ ] Judul pakai weight 700-800 dengan letter-spacing rapat (`tracking-tight`)
 - [ ] Ada hierarki jelas: satu elemen besar, sisanya mendukung
-- [ ] Sudut membulat konsisten (12/16/24px), tidak ada sudut kotak
-- [ ] Setiap elemen yang bisa disentuh punya feedback press
+- [ ] Sudut membulat konsisten (`rounded-btn`/`rounded-2xl`/`rounded-full`), tidak ada sudut kotak
+- [ ] Setiap elemen yang bisa disentuh punya feedback press (`active:scale-95` atau `active:bg-...`)
 - [ ] Transisi halaman, bottom sheet, dan indikator tab teranimasi halus
-- [ ] Loading pakai skeleton shimmer, bukan spinner layar penuh
+- [ ] Loading pakai skeleton shimmer (`animate-pulse`), bukan spinner layar penuh
 - [ ] Tidak ada pola kuno (hamburger, tabel di mobile, select bawaan, border di semua elemen)
+
+**Responsive di semua device**
+- [ ] Tampil sempurna di mobile (320-767px), tablet (768-1023px), dan desktop (1024px+)
+- [ ] Gunakan breakpoint Tailwind: `md:` untuk tablet, `lg:` untuk desktop
+- [ ] Padding, font size, dan grid columns menyesuaikan ukuran layar
+- [ ] Bottom nav berubah jadi sidebar di desktop (`lg:`)
+- [ ] Touch target >= 44px di mobile, hover states berfungsi di desktop
 
 **Bersih & manusiawi**
 - [ ] Tidak ada glow, gradient dekoratif, atau glassmorphism di konten
@@ -294,9 +364,96 @@ Gunakan library **Motion** (`motion/react`, sebelumnya framer-motion). Semua ani
 - [ ] Hanya satu tombol primary merah per layar
 - [ ] Kuning tidak dipakai sebagai warna teks di atas putih
 
-**Teknis**
-- [ ] Tampil baik di 360px, 768px, dan 1280px
-- [ ] Touch target >= 44px, input font >= 16px
+**Teknis (Tailwind v3)**
+- [ ] Semua warna dari token Tailwind (`bg-brand`, `text-ink-900`), tidak ada hex hardcode atau `bg-[#xxx]`
+- [ ] Semua radius dari token (`rounded-btn`, `rounded-sheet`, `rounded-full`)
 - [ ] Ada state loading, kosong, error, dan offline
-- [ ] Semua warna dari token, tidak ada hex hardcode
-- [ ] Kontras lolos WCAG AA, `prefers-reduced-motion` dihormati
+- [ ] Kontras lolos WCAG AA
+- [ ] Font Plus Jakarta Sans ter-load dari `<head>` HTML
+
+---
+
+## 13. Common Mistakes untuk AI (JANGAN DILAKUKAN)
+
+### ❌ Kesalahan Setup Tailwind
+```jsx
+// SALAH - Hardcode hex color
+<div className="bg-[#E5322D]">
+
+// SALAH - Pakai warna Tailwind default
+<div className="bg-red-500 text-blue-600">
+
+// SALAH - Inline style untuk warna yang ada tokennya
+<div style={{ backgroundColor: '#E5322D' }}>
+
+// BENAR - Pakai token dari config
+<div className="bg-brand text-link">
+```
+
+### ❌ Kesalahan Responsiveness
+```jsx
+// SALAH - Hardcode ukuran pixel
+<div className="w-[360px]">
+
+// SALAH - Tidak responsive
+<div className="grid grid-cols-3">
+
+// BENAR - Responsive dengan breakpoint
+<div className="w-full max-w-md mx-auto">
+<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+```
+
+### ❌ Kesalahan Radius
+```jsx
+// SALAH - Hardcode atau terlalu kecil
+<button className="rounded">         // 4px, terlalu kecil
+<button className="rounded-[12px]">  // hardcode
+
+// BENAR - Pakai token
+<button className="rounded-btn">     // 8px dari config
+<div className="rounded-2xl">        // 16px
+```
+
+### ❌ Kesalahan Spacing
+```jsx
+// SALAH - Hardcode margin/padding
+<div style={{ padding: '20px' }}>
+
+// BENAR - Pakai Tailwind spacing
+<div className="p-5">                // 20px
+<div className="mb-6">               // 24px
+```
+
+### ❌ Upgrade Tailwind Tanpa Izin
+```bash
+# JANGAN upgrade ke v4!
+npm install tailwindcss@latest  # ❌
+
+# Tetap di v3.4.1
+npm install -D tailwindcss@3.4.1  # ✅
+```
+
+### ✅ Contoh Komponen yang Benar
+```jsx
+export default function Button({ children, variant = 'primary', ...props }) {
+  const variants = {
+    primary: 'bg-brand hover:bg-brand-hover text-white',
+    secondary: 'bg-link-light hover:bg-link-soft text-link-dark',
+  };
+  
+  return (
+    <button
+      className={`
+        h-12 px-6 rounded-btn font-semibold
+        transition-all duration-150
+        active:scale-95
+        disabled:opacity-50
+        ${variants[variant]}
+      `}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+```
