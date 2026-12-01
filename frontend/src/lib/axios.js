@@ -19,11 +19,13 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Tangani 401 secara global — bersihkan sesi
+// Tangani 401 secara global — bersihkan sesi.
+// Kecuali request login (kredensial salah), biarkan halaman login menampilkan errornya.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const isLoginRequest = error.config?.url?.includes('/auth/login');
+    if (error.response?.status === 401 && !isLoginRequest) {
       localStorage.removeItem('auth_token');
       localStorage.removeItem('auth_user');
       window.location.href = '/login';

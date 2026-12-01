@@ -2,8 +2,14 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './features/auth/AuthContext';
 import RequireAuth from './features/auth/RequireAuth';
 import Login from './auth/Login';
-import CustomerApp from './customer/App';
 import PartnerApp from './partner/App';
+import CustomerLayout from './customer/CustomerLayout';
+import HomePage from './customer/pages/HomePage';
+import CatalogPage from './customer/pages/CatalogPage';
+import SearchPage from './customer/pages/SearchPage';
+import ServiceDetailPage from './customer/pages/ServiceDetailPage';
+import PlaceholderPage from './customer/pages/PlaceholderPage';
+import ProfilPage from './customer/pages/ProfilPage';
 
 /**
  * RootRedirect — pengguna yang sudah login tapi buka "/" akan diarahkan
@@ -14,7 +20,7 @@ function RootRedirect() {
   if (isLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (user.role === 'partner') return <Navigate to="/partner" replace />;
-  return null; // tetap di "/" yang dirender CustomerApp
+  return <Navigate to="/" replace />;
 }
 
 export default function App() {
@@ -25,15 +31,23 @@ export default function App() {
           {/* Halaman publik */}
           <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
 
-          {/* Beranda customer */}
+          {/* Area customer: beranda, katalog, cari, detail */}
           <Route
             path="/"
             element={
               <RequireAuth requiredRole="customer">
-                <CustomerApp />
+                <CustomerLayout />
               </RequireAuth>
             }
-          />
+          >
+            <Route index element={<HomePage />} />
+            <Route path="katalog" element={<CatalogPage />} />
+            <Route path="katalog/:slug" element={<ServiceDetailPage />} />
+            <Route path="cari" element={<SearchPage />} />
+            <Route path="pesanan" element={<PlaceholderPage />} />
+            <Route path="chat" element={<PlaceholderPage />} />
+            <Route path="profil" element={<ProfilPage />} />
+          </Route>
 
           {/* Beranda partner */}
           <Route

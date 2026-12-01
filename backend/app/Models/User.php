@@ -18,6 +18,18 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
+    /** Profil mitra (hanya relevan untuk role partner). */
+    public function profile()
+    {
+        return $this->hasOne(PartnerProfile::class);
+    }
+
+    /** Layanan katalog milik mitra. */
+    public function services()
+    {
+        return $this->hasMany(Service::class);
+    }
+
     /**
      * Get the attributes that should be cast.
      *
