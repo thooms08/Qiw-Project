@@ -2,14 +2,20 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './features/auth/AuthContext';
 import RequireAuth from './features/auth/RequireAuth';
 import Login from './auth/Login';
-import PartnerApp from './partner/App';
 import CustomerLayout from './customer/CustomerLayout';
 import HomePage from './customer/pages/HomePage';
 import CatalogPage from './customer/pages/CatalogPage';
 import SearchPage from './customer/pages/SearchPage';
 import ServiceDetailPage from './customer/pages/ServiceDetailPage';
+import ChatPage from './customer/pages/ChatPage';
 import PlaceholderPage from './customer/pages/PlaceholderPage';
 import ProfilPage from './customer/pages/ProfilPage';
+import PartnerLayout from './partner/PartnerLayout';
+import PartnerHomePage from './partner/pages/HomePage';
+import PartnerChatPage from './partner/pages/ChatPage';
+import PartnerProfilPage from './partner/pages/ProfilPage';
+import PartnerPlaceholderPage from './partner/pages/PlaceholderPage';
+import { ChatRoomPanel } from './features/chat/components/ChatScreen';
 
 /**
  * RootRedirect — pengguna yang sudah login tapi buka "/" akan diarahkan
@@ -31,7 +37,7 @@ export default function App() {
           {/* Halaman publik */}
           <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
 
-          {/* Area customer: beranda, katalog, cari, detail */}
+          {/* Area customer */}
           <Route
             path="/"
             element={
@@ -44,22 +50,31 @@ export default function App() {
             <Route path="katalog" element={<CatalogPage />} />
             <Route path="katalog/:slug" element={<ServiceDetailPage />} />
             <Route path="cari" element={<SearchPage />} />
+            <Route path="chat" element={<ChatPage />}>
+              <Route path=":uuid" element={<ChatRoomPanel basePath="/chat" />} />
+            </Route>
             <Route path="pesanan" element={<PlaceholderPage />} />
-            <Route path="chat" element={<PlaceholderPage />} />
             <Route path="profil" element={<ProfilPage />} />
           </Route>
 
-          {/* Beranda partner */}
+          {/* Area mitra */}
           <Route
             path="/partner"
             element={
               <RequireAuth requiredRole="partner">
-                <PartnerApp />
+                <PartnerLayout />
               </RequireAuth>
             }
-          />
+          >
+            <Route index element={<PartnerHomePage />} />
+            <Route path="chat" element={<PartnerChatPage />}>
+              <Route path=":uuid" element={<ChatRoomPanel basePath="/partner/chat" />} />
+            </Route>
+            <Route path="pesanan" element={<PartnerPlaceholderPage />} />
+            <Route path="profil" element={<PartnerProfilPage />} />
+          </Route>
 
-          {/* Route lain yang belum ada → redirect ke home sesuai role */}
+          {/* Route lain → redirect ke home sesuai role */}
           <Route path="*" element={<RootRedirect />} />
         </Routes>
       </AuthProvider>

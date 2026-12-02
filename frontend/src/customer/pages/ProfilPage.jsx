@@ -17,7 +17,7 @@ export default function ProfilPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 md:px-6 lg:px-8">
+    <div className="mx-auto max-w-2xl px-4 pb-24 pt-6 md:px-6 lg:px-8">
       <h1 className="text-xl font-bold tracking-tight text-ink-900 md:text-2xl">Profil</h1>
 
       <div className="mt-4 rounded-2xl bg-surface p-5">

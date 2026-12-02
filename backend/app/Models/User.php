@@ -30,6 +30,18 @@ class User extends Authenticatable
         return $this->hasMany(Service::class);
     }
 
+    /** Percakapan sebagai customer. */
+    public function customerConversations()
+    {
+        return $this->hasMany(Conversation::class, 'customer_id');
+    }
+
+    /** Percakapan sebagai mitra. */
+    public function partnerConversations()
+    {
+        return $this->hasMany(Conversation::class, 'partner_id');
+    }
+
     /**
      * Get the attributes that should be cast.
      *

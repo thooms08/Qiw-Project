@@ -17,7 +17,7 @@ export default function PlaceholderPage() {
   const title = TITLES[location.pathname] ?? 'Segera hadir';
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 md:px-6 lg:px-8">
+    <div className="mx-auto max-w-6xl px-4 pb-24 pt-10 md:px-6 lg:px-8">
       <h1 className="text-xl font-bold tracking-tight text-ink-900 md:text-2xl">{title}</h1>
       <EmptyState
         title={`${title} akan hadir segera`}

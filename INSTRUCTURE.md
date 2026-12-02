@@ -1,278 +1,234 @@
-# INSTRUCTURE.md — Instruksi untuk AI Agent
+# INSTRUCTURE.md — Fitur ChatBox Realtime (Customer ↔ Mitra)
 
-Dokumen ini adalah instruksi pengembangan fitur **sisi Customer** pada platform jasa harian on-demand (marketplace Customer ↔ Mitra). Cakupan tahap ini: **halaman beranda setelah login, pencarian katalog layanan, halaman daftar katalog, dan halaman detail katalog.**
+Dokumen ini adalah instruksi untuk AI Agent agar membangun **fitur ChatBox realtime antara Customer dan Mitra** menggunakan **Pusher Channels** pada platform jasa harian on-demand.
 
-QIW
-
-Tahap ini **harus berhenti di katalog**. Fitur pemesanan, pembayaran, chat, dan lainnya dikerjakan di tahap berikutnya.
+Tujuan fitur: memudahkan koordinasi detail pekerjaan dan titik lokasi **tanpa harus membagikan nomor pribadi**, sekaligus menyimpan jejak percakapan yang bisa ditinjau admin bila terjadi sengketa.
 
 ---
 
 ## 0. Aturan Wajib Sebelum Mulai Coding
 
-1. **Baca dulu seluruh file yang dilampirkan di chat/perintah ini**, termasuk dokumen deskripsi proyek (latar belakang, fitur, ruang lingkup, pemangku, risiko, solusi, teknologi).
-2. **Pelajari struktur dan isi project yang sudah ada secara langsung** (backend, frontend, komponen, routing, konvensi penamaan, skill AI yang sudah terpasang). Jangan berasumsi struktur folder; ikuti apa yang sudah ada.
-3. **Ikuti seluruh aturan visual di `STYLE.md`** (warna, tipografi, spacing, komponen, gaya kartu, dsb.). Jangan membuat gaya sendiri yang bertentangan.
-4. Ikuti konvensi kode dan skill AI yang sudah ada di project sebagai acuan utama.
-5. **Fitur harus berjalan lancar tanpa error sedikit pun** (tidak ada error di console browser, error API, error migrasi, maupun error seeder). Uji alur dari awal sampai akhir sebelum menyatakan selesai.
-6. **Setelah seluruh pengembangan selesai, wajib membuat file `REPORT.md`** sebagai laporan pekerjaan (aturan lengkap di bagian 7). Pekerjaan dianggap belum selesai sebelum laporan ini dibuat.
+1. **Baca dulu seluruh file instruksi dan lampiran yang disertakan** di perintah ini, di antaranya `STYLE.md`, `STRUCTURE.md`, folder `.agents/`, serta file instruksi lain yang ada. Semuanya adalah acuan utama.
+2. **Pelajari project yang sudah ada secara langsung**: fitur yang sudah dibangun (misalnya katalog dan autentikasi), komponen yang sudah tersedia, pola routing, pola pemanggilan API, dan konvensi penamaan. Ikuti struktur dan konvensi yang sudah ada. Jangan berasumsi, dan jangan membuat struktur sendiri yang bertentangan.
+3. **Seluruh tampilan wajib mengikuti `STYLE.md`**, termasuk pewarnaan, tipografi, spacing, dan gaya komponen. Warna bubble chat juga harus diambil dari sistem warna di `STYLE.md`.
+4. Ikuti skill AI dan aturan di `.agents/` sebagai standar pengembangan.
+5. **Fitur harus berjalan lancar tanpa error sedikit pun**: tidak ada error di console browser, log Laravel, respons API, migrasi, maupun seeder. Uji alur lengkap dengan dua akun berbeda (Customer dan Mitra) sebelum menyatakan selesai.
+6. **Setelah seluruh pengembangan dan pengujian selesai, wajib membuat `REPORT.md`** (aturan lengkap di bagian 9). Pekerjaan belum dianggap selesai sebelum laporan dibuat.
 
 ---
 
 ## 1. Konteks Proyek (Ringkas)
 
-- **Platform:** web responsif + aplikasi mobile; saat ini dikerjakan sebagai web responsif.
-- **Aktor:** Customer (pemesan), Mitra (penyedia jasa), Admin (verifikasi & pengelola).
+- **Aktor:** Customer (pemesan jasa), Mitra (penyedia jasa), Admin (verifikasi dan pengelola).
 - **Teknologi:**
   - Backend: PHP, Laravel 13, REST API, Sanctum
   - Database: MySQL
   - Frontend: React.js, React Router, TailwindCSS, Vite
-- **Arsitektur:** frontend (React) berkomunikasi dengan backend lewat REST API, sehingga backend hanya menyediakan endpoint JSON.
+  - Realtime: **Pusher Channels** (cluster `ap1`, Asia Pasifik/Singapura)
+- **Arsitektur:** frontend React dan backend Laravel terpisah dan berkomunikasi lewat REST API. Backend hanya menyediakan endpoint JSON, sehingga autentikasi dan otorisasi channel realtime harus bekerja dengan pola API terpisah (Sanctum), bukan sesi web biasa.
 
 ---
 
-## 2. Kategori & Jenis Layanan
+## 2. Cakupan dan Batasan Tahap Ini
 
-Ada **3 tingkat kategori** berdasarkan tingkat risiko. Setiap kategori memiliki **jenis layanan** dan **syarat bukti** bagi Mitra yang mendaftar. Struktur ini harus tercermin di database, seeder, dan filter di frontend. Penamaan boleh disempurnakan agar lebih baik dan konsisten.
+**Termasuk:**
+- Daftar percakapan dan ruang chat untuk Customer dan Mitra.
+- Pesan teks dan pesan foto secara realtime.
+- Top bar identitas lawan bicara.
+- Penyimpanan foto yang aman, konversi ke format WebP.
+- Penanda belum dibaca, status terbaca, dan data dummy.
 
-### 2.1 Kategori Umum (Risiko Rendah)
+**Tidak termasuk (jangan dibangun sekarang):** pemesanan, pembayaran, panggilan suara/video, tombol SOS, pengiriman video atau dokumen lewat chat, dan fitur lain di luar chat.
 
-Jasa kerja kasar/harian skala rumahan atau proyek biasa.
-
-| Jenis Layanan | Contoh Pekerjaan |
-|---|---|
-| **Kuli Bangunan** | Pembangunan rumah, kontrakan, sekolah, dan proyek biasa (bukan proyek besar) |
-| **Kuli Serabutan** (kuli suruh) | Tukang kebun, tukang cuci, tukang setrika, penggali kubur, dan pekerjaan serba tukang lainnya |
-| **Kuli Angkut** | Angkut barang di pasar, angkut barang di rumah, dan pekerjaan serba angkut |
-
-- **Syarat bukti Mitra:** minimal **3 foto** dan minimal **1 video (durasi minimal 15 detik)**. Semuanya **wajib**.
-- **Verifikasi admin:** **tidak diperlukan**. Status otomatis tervalidasi.
-
-### 2.2 Kategori Menengah (Risiko Menengah)
-
-| Jenis Layanan | Contoh Pekerjaan |
-|---|---|
-| **Perawatan & Pelayanan** | Makeup, perias artis, dekorator, dan sejenisnya |
-| **Supir Kendaraan** | Supir pribadi, supir motor, dan sejenisnya |
-| **Servis Elektronik & Mesin** | Servis kipas angin, TV, kulkas, AC, dan sejenisnya |
-
-- **Syarat bukti Mitra:** minimal **4 foto**, **1 bukti sertifikasi** (SIM, sertifikat mengemudi, sertifikat keahlian, surat pengakuan bermaterai, dsb.), dan minimal **1 video (durasi minimal 15 detik)**. Semuanya **wajib**.
-- **Verifikasi admin:** **wajib**. Admin memeriksa sertifikasi.
-
-### 2.3 Kategori Berisiko Tinggi
-
-| Jenis Layanan | Contoh Pekerjaan |
-|---|---|
-| **Kesehatan & Pelayanan** | Baby sitter, pijat, spesialis kebugaran, instruktur yoga, instruktur gym |
-| **Teknologi & Pemrograman** | Servis CCTV, servis handphone, servis laptop, pengembang server, software developer, dan jenis IT lainnya |
-| **Manajemen & Akuntansi** | Akuntan paruh waktu, penyusun berkas paruh waktu, konsultan bisnis, dan sejenisnya |
-
-> Catatan: kategori ini memiliki **3 jenis layanan** (bukan 4).
-
-- **Syarat bukti Mitra:** minimal **5 foto**, **2 bukti sertifikasi** (portofolio, sertifikat, tanda pengakuan, dsb.), dan minimal **2 video (masing-masing durasi minimal 15 detik)**. Semuanya **wajib**.
-- **Verifikasi admin:** **wajib**. Admin memeriksa sertifikasi **dan** seluruh bukti (foto & video).
-
-### 2.4 Dampak ke Katalog
-
-- Hanya layanan Mitra yang **sudah tervalidasi** yang tampil di katalog Customer.
-- Kategori Umum otomatis tervalidasi. Kategori Menengah dan Tinggi hanya tampil bila disetujui admin.
-- Tampilkan lencana/penanda yang jelas di kartu dan detail bahwa Mitra sudah terverifikasi, sesuai gaya di `STYLE.md`.
+Titik masuk chat dari sisi Customer adalah halaman detail layanan di katalog (tombol "Chat Mitra"), selain dari daftar percakapan di menu navigasi.
 
 ---
 
-## 3. Data Dummy (Seeder) — Kerjakan Lebih Dulu
+## 3. Instruksi Pusher (Realtime)
 
-Sebelum membangun frontend, buat dulu data dummy lewat **seeder** agar fitur bisa diuji:
+### 3.1 Konfigurasi
+- Gunakan konfigurasi broadcasting bawaan Laravel dengan driver Pusher, mengikuti dokumentasi resmi Laravel untuk versi yang dipakai.
+- **Kredensial Pusher (app id, key, secret, cluster) sudah disediakan di file `.env` backend.** Jangan meminta atau membuat kredensial baru, dan jangan menimpa nilai yang sudah ada. Cukup **periksa nama variabelnya** di `.env`, lalu sesuaikan konfigurasi broadcasting Laravel agar membaca variabel yang sudah ada tersebut. Bila ada variabel pendukung yang belum ada (misalnya driver broadcasting), tambahkan tanpa mengubah nilai kredensial.
+- Cluster yang dipakai adalah `ap1`. Pastikan nilai di `.env` sesuai.
+- **Secret hanya boleh ada di backend.** Frontend hanya membutuhkan **key** dan **cluster** lewat variabel lingkungan Vite. Kedua nilai itu tidak rahasia, jadi boleh dirujuk dari `.env` backend ke variabel lingkungan frontend. **Jangan pernah menyalin secret ke frontend.** Bila nilai tidak bisa diisi otomatis, beri tahu di laporan variabel apa yang harus diisi manual.
+- **Jangan menuliskan nilai kredensial asli** di kode, file contoh environment, maupun laporan. File contoh environment cukup berisi nama variabel dengan nilai kosong atau placeholder.
+- Setelah konfigurasi, **verifikasi koneksi Pusher** benar-benar berfungsi (misalnya event uji terkirim dan diterima) sebelum melanjutkan ke fitur lain, dan catat hasilnya di laporan.
+- Di frontend gunakan Laravel Echo dengan pusher-js, dikonfigurasi satu kali secara global, lalu dipakai ulang oleh Customer dan Mitra.
 
-- Seeder untuk **kategori** dan **jenis layanan** sesuai bagian 2.
-- Seeder untuk **Mitra** (beberapa akun), lengkap dengan profil, foto, rating, dan lokasi (koordinat latitude/longitude di sekitar area yang realistis, tersebar agar fitur jarak terlihat nyata).
-- Seeder untuk **layanan/katalog** dalam jumlah cukup di setiap jenis layanan (minimal beberapa per jenis) dengan variasi harga, satuan tarif, rating, dan jumlah ulasan.
-- Seeder untuk **ulasan** dummy agar rating dan daftar ulasan di halaman detail terisi.
-- Seeder untuk **Customer** dummy agar bisa login dan menguji beranda.
-- Status verifikasi dummy: Kategori Umum otomatis tervalidasi. Untuk Kategori Menengah dan Tinggi, set sebagian besar **disetujui** agar muncul di katalog, dan sisakan beberapa berstatus **menunggu** untuk membuktikan bahwa layanan yang belum disetujui **tidak** muncul.
-- **Gambar:** ambil dari internet (gunakan URL gambar publik yang stabil dan relevan dengan jenis jasa). Pastikan semua URL valid dan ada gambar cadangan (fallback) bila gagal dimuat.
-- Seeder harus bisa dijalankan berulang tanpa error (idempoten atau aman dijalankan dengan refresh database).
+### 3.2 Channel dan Event
+- Gunakan **private channel** per percakapan sehingga hanya dua peserta yang bisa mendengarkan. Jangan gunakan channel publik.
+- **Otorisasi channel** harus memakai autentikasi Sanctum sesuai pola frontend-backend terpisah. Pastikan endpoint otorisasi broadcasting terdaftar, terlindungi, dan diakses frontend dengan token yang sama seperti request API lain.
+- Otorisasi memastikan pengguna adalah **peserta percakapan tersebut** (sebagai Customer atau Mitra). Selain itu ditolak.
+- Broadcast event setiap ada pesan baru. Event membawa data ringkas pesan (id, pengirim, tipe, isi teks atau referensi gambar, waktu).
+- Tambahkan juga pemberitahuan realtime untuk **pembaruan daftar percakapan dan jumlah belum dibaca** agar badge di navigasi dan daftar percakapan ikut berubah tanpa reload (misalnya lewat private channel per pengguna).
+- **Batas ukuran pesan Pusher sekitar 10 KB.** Karena itu **jangan pernah mengirim isi foto lewat Pusher**. Event hanya membawa referensi/metadata gambar, sedangkan file disimpan di server (lihat bagian 5).
+- Pengiriman pesan tetap melalui **REST API** (simpan ke database, lalu broadcast). Pusher hanya untuk penyampaian realtime ke penerima.
+
+### 3.3 Ketahanan
+- Tangani koneksi terputus dan tersambung kembali: saat tersambung ulang, ambil pesan yang terlewat dari API agar tidak ada pesan hilang.
+- Cegah pesan ganda dan jaga urutan pesan yang benar.
+- Pengirim tidak boleh menerima duplikat pesannya sendiri dari event (gunakan mekanisme pengecualian pengirim atau penggabungan berdasarkan id).
 
 ---
 
 ## 4. Instruksi Backend
 
-Kamu **boleh menambah** migrasi, model, controller, dan route API baru sesuai kebutuhan. Prinsip:
+Kamu boleh menambah migrasi, model, relasi, controller, request/validasi, resource/transformer JSON, policy, event, dan route API sesuai kebutuhan. Ikuti konvensi dan pola yang sudah ada di project.
 
-- Gunakan konvensi Laravel dan pola yang sudah ada di project.
-- Semua endpoint melalui **REST API** dan dilindungi **Sanctum** bila memerlukan autentikasi Customer.
-- Gunakan **slug** (unik) sebagai pengenal layanan di endpoint detail. **Jangan** gunakan id atau UUID di URL publik.
-- Gunakan validasi request, resource/transformer JSON yang konsisten, pagination, dan penanganan error yang rapi (kode status HTTP tepat, pesan jelas).
-- Hindari query N+1 (gunakan eager loading) dan tambahkan index pada kolom yang sering dicari (slug, kategori, jenis, lokasi, rating, status).
-- Endpoint yang dibutuhkan (nama bebas mengikuti konvensi project):
-  - Data beranda (kategori, jenis layanan, rekomendasi/layanan unggulan, layanan terdekat).
-  - Daftar katalog dengan **filter** (kategori, jenis layanan, jarak, rentang harga, rating), **pengurutan** (terdekat, termurah, rating tertinggi, terpopuler), dan **pagination**.
-  - **Pencarian** katalog (mendukung kata kunci, dan dipakai oleh fitur AJAX di frontend).
-  - **Detail layanan berdasarkan slug**, termasuk data Mitra, galeri, rincian tarif, rating, dan ulasan.
-- Perhitungan jarak berdasarkan koordinat Customer (dikirim dari frontend) terhadap koordinat Mitra. Bila lokasi tidak diizinkan, endpoint tetap berfungsi tanpa jarak.
+### 4.1 Data
+Rancang struktur data yang mencakup minimal:
+- **Percakapan**: menghubungkan satu Customer dan satu Mitra (boleh menyertakan konteks layanan asal), menyimpan pesan terakhir, waktu pesan terakhir, dan jumlah belum dibaca untuk masing-masing pihak. Satu pasangan Customer–Mitra tidak boleh punya percakapan ganda yang membingungkan (gunakan aturan keunikan yang jelas dan jelaskan keputusannya di laporan).
+- **Pesan**: percakapan, pengirim, **tipe pesan (teks atau gambar)**, isi teks, referensi gambar (jalur penyimpanan relatif, bukan URL publik), waktu terbaca, dan waktu dibuat.
+- Tambahkan index pada kolom yang sering diakses (percakapan, pengirim, waktu dibuat, status baca). Hindari query N+1.
+- Identitas percakapan di URL atau API publik **tidak boleh memakai id berurutan yang mudah ditebak**. Gunakan pengenal yang tidak bisa ditebak sesuai konvensi project.
 
-### 4.1 Model Tarif yang Dinamis
+### 4.2 Endpoint yang dibutuhkan (nama mengikuti konvensi project)
+- Daftar percakapan milik pengguna yang sedang login (Customer atau Mitra), terurut dari yang terbaru, dengan pratinjau pesan terakhir dan jumlah belum dibaca.
+- Memulai atau membuka percakapan dengan Mitra tertentu (dipicu dari detail layanan). Bila sudah ada, kembalikan yang ada.
+- Daftar pesan dalam satu percakapan dengan **pagination** (muat pesan lama saat gulir ke atas).
+- Kirim pesan teks.
+- Unggah dan kirim pesan foto.
+- Tandai pesan sebagai terbaca.
+- Menyajikan file gambar chat secara aman (lihat bagian 5.3).
+- Jumlah total pesan belum dibaca untuk badge navigasi.
 
-Biaya harus **sangat dinamis**:
-
-- Setiap layanan memiliki tarif dengan **satuan waktu**: **per menit, per jam, atau per hari**.
-- Sistem harus mampu **mengonversi dan menghitung estimasi** biaya ke satuan lain (misalnya tarif per jam ditampilkan juga sebagai estimasi per hari atau per menit) dengan aturan konversi yang jelas dan konsisten.
-- Simpan data tarif sedemikian rupa sehingga mudah dihitung ulang di backend maupun frontend (misalnya tarif dasar, satuan, dan minimal durasi bila ada).
-- Estimasi biaya selalu ditampilkan **sebelum** pesanan (transparan), sesuai prinsip platform.
-
----
-
-## 5. Instruksi Frontend
-
-### 5.1 Prinsip Umum
-
-- Gunakan dan manfaatkan **komponen global yang sudah ada** di project agar bisa dipakai ulang di seluruh aplikasi. Bila perlu komponen baru yang bersifat umum, buat sebagai komponen global yang reusable.
-- Setiap peran pengguna memiliki **beranda masing-masing**. Buat **beranda Customer** pada area khusus Customer (bukan dicampur ke area lain), lalu hubungkan melalui routing/`App.jsx` sesuai pola yang ada.
-- Patuhi `STYLE.md` untuk seluruh tampilan.
-- Tampilan harus **responsif** (mobile-first), dan nyaman di desktop.
-- Sediakan **loading state (skeleton), empty state, dan error state** yang rapi di setiap halaman yang mengambil data.
-
-### 5.2 Beranda Customer (Setelah Login)
-
-1. **Popup izin lokasi**
-   - Saat Customer membuka beranda, tampilkan popup yang meminta izin akses lokasi (geolocation) dengan penjelasan manfaatnya (mencari mitra terdekat).
-   - Tangani semua kondisi: diizinkan, ditolak, tidak didukung, dan timeout. Bila ditolak, aplikasi tetap bisa dipakai (tanpa urutan/jarak terdekat) dan Customer bisa mengaktifkan lagi nanti.
-   - Jangan menampilkan popup berulang-ulang secara mengganggu; ingat pilihan Customer.
-
-2. **Menu grid beranda**
-   - Berikan **rekomendasi grid menu yang paling cocok** untuk beranda sesuai project ini, lalu implementasikan. Dasarkan pada kategori dan jenis layanan di bagian 2 (misalnya grid berisi kategori/jenis jasa dengan ikon yang jelas, plus akses cepat seperti layanan terdekat, terpopuler, dan rating tertinggi).
-   - Jelaskan singkat alasan pemilihan grid tersebut di ringkasan akhir pekerjaan.
-
-3. **Perbaiki navigasi agar sesuai project**
-   - **Mobile:** perbaiki *bottom bar* sehingga menu yang muncul relevan dengan kebutuhan Customer pada platform ini (jumlah menu ringkas, ikon jelas, penanda menu aktif).
-   - **Desktop:** gunakan *top bar* (atau pola yang lebih relevan) dengan menu yang sama relevannya.
-   - Menu yang belum tersedia di tahap ini (misalnya pesanan, chat, akun) boleh ditampilkan sebagai placeholder yang rapi dan tidak menimbulkan error.
-
-4. **Bagian konten beranda lainnya** yang relevan (misalnya layanan terdekat, rekomendasi, dan layanan populer) menggunakan kartu katalog yang sama dengan halaman katalog.
-
-### 5.3 Pencarian (AJAX, Halaman Baru)
-
-- Pencarian harus menggunakan **AJAX** (pengambilan data asinkron tanpa reload halaman) dengan praktik yang baik: *debounce* input, pembatalan request lama, indikator loading, dan penanganan hasil kosong.
-- Pencarian dibuka pada **halaman baru yang khusus** (bukan sekadar kolom pencarian yang menimpa beranda).
-- Dukung saran/hasil langsung saat mengetik, dan sinkronkan kata kunci dengan URL agar bisa dibagikan dan tombol kembali browser berfungsi.
-- Hasil pencarian menggunakan kartu katalog yang sama.
-
-### 5.4 Halaman Daftar Katalog
-
-Buat halaman khusus yang menampilkan **kartu-kartu katalog layanan**. Setiap kartu menampilkan:
-
-- **Gambar** layanan (dari data dummy; sertakan fallback bila gambar gagal dimuat).
-- Nama layanan, nama Mitra, jenis/kategori, serta penanda verifikasi.
-- **Jarak** dari Customer (bila lokasi diizinkan).
-- **Biaya yang dinamis**: tampilkan tarif beserta satuannya, dan sediakan cara agar Customer bisa **melihat estimasi biaya dalam satuan per menit, per jam, atau per hari** (misalnya pemilih satuan pada kartu atau pada seluruh daftar). Perhitungan harus akurat dan konsisten dengan model tarif di bagian 4.1.
-- **Rating** (bintang dan jumlah ulasan).
-
-Fitur halaman:
-
-- **Filter**: kategori, jenis layanan, jarak, rentang harga, rating.
-- **Urutkan**: terdekat, termurah, rating tertinggi, terpopuler.
-- **Pagination** atau *infinite scroll* yang stabil.
-- Seluruh pemfilteran/pengurutan memanggil API (bukan data statis).
-- Klik kartu membawa Customer ke halaman detail menggunakan **slug**.
-
-### 5.5 Halaman Detail Katalog
-
-- Rujuk **referensi desain halaman detail katalog/produk jasa yang umum dan baik di internet** (marketplace jasa/on-demand), lalu sesuaikan dengan `STYLE.md` dan kebutuhan project ini.
-- Tampilkan secara lengkap, misalnya:
-  - Galeri foto (dan video bukti bila relevan).
-  - Nama layanan, kategori/jenis, deskripsi, dan area layanan.
-  - Profil singkat Mitra, status verifikasi, pengalaman, jumlah pekerjaan selesai.
-  - **Rincian dan kalkulator estimasi biaya** yang dinamis: Customer memilih satuan (menit/jam/hari) dan durasi, lalu melihat estimasi total secara langsung.
-  - Rating, ringkasan distribusi bintang, dan daftar ulasan.
-  - Informasi kebijakan penting (biaya tambahan harus disetujui lewat aplikasi, kebijakan pembatalan) sebagai informasi, bukan fitur yang dibangun sekarang.
-  - Tombol aksi (misalnya "Pesan Sekarang") boleh ditampilkan sebagai placeholder tanpa memicu error, karena fitur pemesanan belum dibangun pada tahap ini.
-- **URL detail wajib memakai slug**, bukan id atau UUID. Tangani slug tidak ditemukan dengan halaman *not found* yang rapi.
+### 4.3 Otorisasi dan Keamanan
+- Gunakan **policy** agar hanya peserta percakapan yang bisa membaca, mengirim, dan melihat gambar. Customer tidak boleh membuka percakapan Customer lain, begitu juga Mitra.
+- Validasi semua input. **Bersihkan/escape teks** untuk mencegah XSS. Batasi panjang pesan.
+- Terapkan **rate limiting** pada pengiriman pesan dan unggah gambar untuk mencegah spam.
+- Karena platform memiliki risiko transaksi di luar aplikasi, tampilkan **pengingat keamanan** di ruang chat (jangan bagikan nomor pribadi, rekening, atau bertransaksi di luar aplikasi). Disarankan juga mendeteksi pola nomor telepon pada teks dan menanganinya dengan peringatan atau penyamaran. Jelaskan keputusan yang diambil di laporan.
+- Semua pesan dan gambar **tersimpan permanen di database dan penyimpanan** agar admin bisa meninjau bila ada laporan atau sengketa.
 
 ---
 
-## 6. Batasan Tahap Ini
+## 5. Fitur Lampiran Foto
 
-- Selesai sampai **katalog** (beranda, pencarian, daftar katalog, detail katalog). Jangan membangun pemesanan, pembayaran, chat, SOS, dan fitur lain dulu.
-- Jangan mengubah gaya di luar `STYLE.md`.
-- Jangan merusak fitur yang sudah ada di project.
+### 5.1 Aturan Unggah
+- Pengguna bisa melampirkan **foto** ke dalam chat. Ukuran **maksimal 2 MB per file**.
+- Validasi di **dua sisi**:
+  - **Frontend**: cek tipe dan ukuran sebelum diunggah, tampilkan pesan yang jelas bila melanggar.
+  - **Backend**: validasi ukuran dan **tipe file sebenarnya (isi file, bukan hanya ekstensi)**. Hanya format gambar yang diizinkan (misalnya JPG, PNG, WebP).
+- Unggah memakai **AJAX secara realtime**: tampilkan **pratinjau** sebelum dikirim, **indikator progres**, kemampuan **membatalkan**, serta **coba ulang** bila gagal. Pesan foto muncul di ruang chat tanpa reload halaman, baik di pengirim maupun penerima.
 
----
+### 5.2 Pemrosesan di Server
+Setelah unggahan berhasil dan lolos validasi:
+- **Ubah format menjadi `.webp`** sebelum disimpan.
+- Beri **nama file acak yang tidak bisa ditebak** (jangan memakai nama asli file pengguna).
+- Disarankan **menghapus metadata gambar (EXIF, termasuk lokasi GPS)** demi privasi, dan membatasi dimensi maksimum agar hemat penyimpanan dan cepat dimuat.
+- Pastikan ekstensi pemrosesan gambar yang dibutuhkan tersedia di lingkungan server. Bila tidak ada, tangani dengan jelas dan laporkan.
 
-## 7. Laporan Akhir — Wajib Membuat `REPORT.md`
-
-Setelah seluruh pengembangan **dan pengujian** selesai, AI Agent **wajib membuat file `REPORT.md`** di root project sebagai laporan pekerjaan. Laporan harus jujur, akurat, dan sesuai kondisi kode sebenarnya (bukan sekadar rencana). Tulis dalam Bahasa Indonesia yang jelas agar bisa dipahami pengembang lain tanpa membaca seluruh kode.
-
-### 7.1 Isi Minimal Laporan
-
-1. **Ringkasan Pekerjaan**
-   - Gambaran singkat apa yang dikerjakan pada tahap ini dan tujuannya.
-   - Status akhir: apa yang sudah selesai, sebagian, atau belum dikerjakan.
-
-2. **Daftar Perubahan Lengkap**
-   Pisahkan dengan jelas antara yang **dibuat baru** dan yang **diubah**, untuk setiap bagian berikut (bila ada):
-   - Migrasi database (tabel/kolom/index yang ditambah atau diubah).
-   - Model dan relasinya.
-   - Controller, request/validasi, dan resource/transformer.
-   - Route API (method, path, kegunaan, apakah memerlukan autentikasi).
-   - Seeder dan data dummy (apa saja yang diisi dan jumlahnya).
-   - Komponen frontend (global maupun khusus), halaman, routing, dan layanan pemanggil API.
-   - File konfigurasi atau dependensi yang ditambah/diubah.
-
-   Untuk **setiap item**, tuliskan:
-   - Nama/path file (agar mudah dilacak).
-   - Status: **baru** atau **diubah**.
-   - **Penjelasan**: apa fungsinya, mengapa dibuat/diubah, dan bagaimana cara kerjanya secara singkat.
-   - Untuk file yang diubah: apa yang berubah dibanding sebelumnya dan alasannya.
-
-3. **Penjelasan Fitur per Bagian**
-   Jelaskan cara kerja setiap fitur yang dibangun: popup izin lokasi, grid beranda, navigasi (bottom bar & top bar), pencarian AJAX, halaman daftar katalog, filter/urutan, perhitungan biaya dinamis (menit/jam/hari), dan halaman detail berbasis slug.
-
-4. **Keputusan Desain & Alasan**
-   - Alasan memilih grid menu beranda tersebut.
-   - Alasan pemilihan struktur data, model tarif, dan pendekatan teknis penting lainnya.
-   - Asumsi yang diambil bila ada instruksi yang kurang jelas.
-
-5. **Struktur Data & Kontrak API**
-   - Ringkasan skema tabel yang relevan beserta relasinya.
-   - Daftar endpoint beserta contoh parameter dan contoh bentuk respons.
-
-6. **Data Dummy**
-   - Daftar kategori dan jenis layanan yang di-seed, jumlah Mitra/layanan/ulasan, serta akun dummy (email/kredensial dummy) yang bisa dipakai untuk uji coba.
-   - Sumber gambar yang dipakai dan mekanisme fallback-nya.
-
-7. **Cara Menjalankan & Menguji**
-   - Langkah menjalankan migrasi, seeder, backend, dan frontend.
-   - Skenario pengujian yang sudah dilakukan beserta hasilnya (misalnya: izin lokasi diizinkan/ditolak, pencarian dengan hasil dan tanpa hasil, filter, ganti satuan biaya, slug tidak ditemukan, layanan belum diverifikasi tidak muncul).
-   - Hasil pengecekan error (console browser, log Laravel, respons API).
-
-8. **Kepatuhan terhadap Instruksi**
-   - Tabel atau daftar centang yang mencocokkan setiap poin di dokumen `INSTRUCTURE.md` dengan hasil pekerjaan (selesai/sebagian/tidak) disertai catatan.
-
-9. **Keterbatasan, Masalah Diketahui, dan Saran Lanjutan**
-   - Hal yang belum sempurna, risiko teknis, dan utang teknis yang tersisa.
-   - Rekomendasi untuk tahap berikutnya (misalnya pemesanan, pembayaran, chat, verifikasi admin).
-
-### 7.2 Aturan Penulisan Laporan
-
-- Laporan harus mencerminkan **kondisi nyata** project. Jangan mencantumkan fitur yang tidak benar-benar dibuat atau belum teruji sebagai "selesai".
-- Bila ada bagian yang gagal, tidak sempat dikerjakan, atau menyimpang dari instruksi, **sebutkan terus terang** beserta alasannya.
-- Gunakan format Markdown yang rapi (judul bertingkat, tabel, dan blok kode untuk contoh) sehingga mudah dibaca.
-- Jangan menyertakan rahasia (password asli, token, atau isi file `.env`). Untuk akun dummy cukup kredensial dummy.
+### 5.3 Penyimpanan Aman (Tidak Publik)
+- Simpan file di **penyimpanan privat Laravel**, di folder khusus gambar chat di dalam area aset privat. **Jangan simpan di penyimpanan publik** dan jangan membuat tautan simbolik publik untuk file ini. File tidak boleh bisa diakses langsung lewat URL tanpa izin.
+- Yang disimpan di database hanyalah **jalur relatif** file, bukan URL publik.
+- Gambar disajikan lewat **endpoint khusus yang memeriksa autentikasi dan otorisasi** (hanya peserta percakapan). Berikan header respons yang tepat dan tangani file tidak ditemukan.
+- Karena autentikasi memakai token (bukan cookie), tag gambar biasa tidak bisa mengirim token. Pilih satu pendekatan yang aman dan konsisten, misalnya mengambil gambar lewat request terautentikasi lalu menampilkannya sebagai blob, atau memakai **URL bertanda tangan sementara**. Jelaskan alasan pilihan di laporan.
+- Tampilkan gambar di chat dengan **placeholder/skeleton saat dimuat**, penanganan gagal muat, dan **tampilan pratinjau layar penuh (lightbox)** saat gambar diklik.
 
 ---
 
-## 8. Checklist Penerimaan (Harus Lolos Semua)
+## 6. Instruksi Frontend
 
-- [ ] Semua file lampiran, `STYLE.md`, dan struktur project yang ada sudah dibaca dan diikuti.
-- [ ] Migrasi dan seeder berjalan bersih dari database kosong tanpa error.
-- [ ] Data dummy lengkap (kategori, jenis, Mitra, layanan, ulasan, Customer) dengan gambar yang valid.
-- [ ] Layanan yang belum diverifikasi admin tidak muncul di katalog.
-- [ ] Popup izin lokasi muncul di beranda dan semua kondisi izin tertangani.
-- [ ] Grid beranda, bottom bar (mobile), dan top bar (desktop) sudah sesuai project dan responsif.
-- [ ] Pencarian AJAX di halaman baru berfungsi (debounce, loading, kosong, URL sinkron).
-- [ ] Halaman daftar katalog menampilkan gambar, biaya dinamis (menit/jam/hari), rating, dan jarak; filter serta pengurutan bekerja lewat API.
-- [ ] Halaman detail memakai **slug**, lengkap, dan kalkulator biaya dinamis akurat.
+### 6.1 Prinsip Umum
+- Seluruh antarmuka **modern, bersih, dan sesuai `STYLE.md`**.
+- Buat halaman chat untuk **area Customer** dan **area Mitra** masing-masing sesuai pola yang ada. Komponen inti chat (daftar percakapan, ruang chat, bubble, input pesan, top bar, penampil gambar) **dibuat global dan reusable** agar dipakai kedua sisi tanpa duplikasi kode.
+- Bila area Mitra (login, layout, routing) belum tersedia atau belum lengkap, buat bagian minimal yang dibutuhkan agar chat Mitra bisa berjalan dan diuji, konsisten dengan pola Customer, lalu catat di laporan.
+- **Responsif (mobile-first)** dan nyaman di desktop. Sediakan state **loading (skeleton), kosong, dan error** yang rapi.
+
+### 6.2 Tata Letak Bubble Chat
+- **Bubble Mitra selalu di sisi kiri** dan **bubble Customer selalu di sisi kanan**, dengan **warna berbeda** untuk masing-masing peran (ambil dari `STYLE.md`).
+- Setiap bubble menampilkan **foto profil** pengirim, dengan **avatar cadangan (inisial nama)** bila belum ada foto.
+- Tampilkan waktu pesan, status terkirim/terbaca, pemisah tanggal, dan pengelompokan pesan beruntun dari pengirim yang sama agar rapi.
+- Bubble foto menampilkan gambar dengan sudut dan proporsi yang rapi, bisa dibuka di lightbox.
+- Pastikan kontras warna dan keterbacaan teks tetap baik.
+
+> Catatan keputusan: posisi kiri/kanan ditentukan oleh **peran** (Mitra kiri, Customer kanan), baik dilihat dari sisi Customer maupun sisi Mitra. Pastikan pembeda yang jelas (warna, nama/peran) agar pengguna tidak bingung pesan mana yang miliknya.
+
+### 6.3 Top Bar Ruang Chat
+- Menampilkan identitas **lawan bicara**: pada sisi Customer menampilkan **Mitra** (foto, nama, penanda terverifikasi, jenis layanan), dan pada sisi Mitra menampilkan **Customer** (foto dan nama).
+- Tombol kembali ke daftar percakapan. Pada sisi Customer, sediakan tautan kembali ke detail layanan terkait.
+- Disarankan menampilkan status online/terakhir aktif atau indikator mengetik bila memungkinkan dengan Pusher.
+
+### 6.4 Daftar Percakapan
+- Menampilkan foto, nama lawan bicara, pratinjau pesan terakhir (pesan foto ditampilkan sebagai label seperti "Foto"), waktu, dan **badge jumlah belum dibaca**.
+- Urut dari yang terbaru dan **ter-update realtime** saat pesan baru masuk.
+- Sediakan pencarian sederhana pada daftar percakapan.
+- Tambahkan menu **Chat** pada navigasi Customer dan Mitra (bottom bar di mobile, top bar di desktop) lengkap dengan **badge belum dibaca**, mengikuti pola navigasi yang sudah ada.
+
+### 6.5 Ruang Chat
+- **Desktop:** tata letak dua panel (daftar percakapan dan ruang chat). **Mobile:** tampilan layar penuh per layar (daftar, lalu ruang chat), dengan input pesan yang tidak tertutup keyboard maupun area aman perangkat.
+- Gulir otomatis ke pesan terbaru saat ada pesan baru, tetapi **jangan memaksa gulir** bila pengguna sedang membaca pesan lama (tampilkan tombol "ke pesan terbaru").
+- Muat pesan lama dengan **pagination saat gulir ke atas** tanpa lompatan posisi.
+- Input pesan: kirim dengan tombol dan tombol Enter, baris baru dengan Shift+Enter, cegah pesan kosong dan pengiriman ganda, serta tombol lampirkan foto.
+- Gunakan **pembaruan optimistis** (pesan langsung tampil dengan status mengirim, lalu terkonfirmasi) dan tampilkan status **gagal kirim dengan opsi coba ulang**.
+- Tandai pesan terbaca otomatis saat ruang chat terbuka dan pengguna melihatnya.
+- Tampilkan pengingat keamanan (lihat 4.3) di ruang chat dengan gaya yang tidak mengganggu.
+
+---
+
+## 7. Data Dummy (Seeder)
+
+Perbarui seeder agar fitur bisa diuji tanpa input manual:
+- Gunakan akun **Customer dan Mitra dummy yang sudah ada**, dan tambah bila perlu agar ada beberapa pasangan percakapan.
+- Buat beberapa **percakapan** dengan **pesan teks yang realistis** (negosiasi jam kerja, titik lokasi, dsb.), termasuk sebagian yang belum dibaca agar badge terlihat.
+- Sertakan beberapa **pesan foto** dummy yang melewati alur penyimpanan yang sama (privat dan berformat WebP). Bila tidak ada akses internet, hasilkan gambar placeholder secara lokal.
+- Seeder harus bisa dijalankan berulang tanpa error dan tidak merusak data dummy sebelumnya.
+- Catat akun uji (kredensial dummy) di laporan agar mudah dites dengan dua browser/akun sekaligus.
+
+---
+
+## 8. Panduan Pengujian
+
+Uji minimal skenario berikut dengan **dua akun yang login bersamaan** (Customer dan Mitra):
+- Pesan teks terkirim dan **muncul realtime** di sisi lawan tanpa reload.
+- Unggah foto valid: progres tampil, hasil muncul realtime, **file tersimpan sebagai `.webp` di penyimpanan privat**, dan tidak bisa diakses lewat URL publik atau tanpa login.
+- Unggah gagal: file lebih dari 2 MB, file bukan gambar, dan file bereksekusi yang menyamar sebagai gambar.
+- Pengguna lain yang **bukan peserta** tidak bisa membuka percakapan, mengikuti channel, maupun mengambil gambar.
+- Badge belum dibaca bertambah dan hilang dengan benar.
+- Koneksi terputus lalu tersambung kembali: tidak ada pesan hilang atau ganda.
+- Tata letak bubble (Mitra kiri, Customer kanan, warna berbeda, foto profil) benar di mobile dan desktop.
+- Top bar menampilkan lawan bicara yang benar di kedua sisi.
+- Tidak ada error di console browser, log Laravel, dan respons API.
+
+---
+
+## 9. Laporan Akhir — Wajib Membuat `REPORT.md`
+
+Setelah seluruh pengembangan **dan pengujian** selesai, AI Agent **wajib membuat `REPORT.md`** sebagai laporan pekerjaan. Bila `REPORT.md` sudah ada dari tahap sebelumnya, **tambahkan bagian baru untuk tahap chat ini tanpa menghapus isi lama**. Laporan harus jujur, akurat, dan mencerminkan kondisi kode sebenarnya, ditulis dalam Bahasa Indonesia yang jelas.
+
+### 9.1 Isi Minimal
+1. **Ringkasan pekerjaan** dan status akhir (selesai, sebagian, atau belum).
+2. **Daftar perubahan lengkap**, dipisahkan antara yang **dibuat baru** dan yang **diubah**, untuk migrasi, model, policy, event, controller, request/validasi, resource, route API, seeder, komponen dan halaman frontend, konfigurasi, serta dependensi. Untuk setiap item tulis: nama file, status (baru/diubah), **penjelasan fungsi dan alasannya**, dan untuk file yang diubah, apa yang berubah.
+3. **Penjelasan cara kerja** alur pesan teks, alur pesan foto (validasi, konversi WebP, penyimpanan privat, penyajian aman), otorisasi channel Pusher, penanda terbaca, dan badge belum dibaca.
+4. **Keputusan desain dan alasan**: aturan keunikan percakapan, pendekatan penyajian gambar privat, penanganan nomor telepon, tata letak bubble, dan asumsi yang diambil.
+5. **Kontrak API dan event realtime**: daftar endpoint, contoh parameter dan respons, serta nama channel dan event beserta bentuk datanya.
+6. **Konfigurasi yang diperlukan**: variabel lingkungan Pusher yang dipakai (hanya nama variabel, tanpa nilai rahasia), variabel yang ditambahkan atau perlu diisi manual (bila ada), hasil verifikasi koneksi Pusher, ekstensi server yang dibutuhkan, dan langkah menjalankan backend, frontend, dan seeder.
+7. **Data dummy dan akun uji.**
+8. **Hasil pengujian** untuk setiap skenario di bagian 8.
+9. **Kepatuhan terhadap instruksi**: daftar centang yang mencocokkan setiap poin `INSTRUCTURE.md` dengan hasil (selesai/sebagian/tidak) dan catatan.
+10. **Keterbatasan, masalah yang diketahui, dan saran tahap berikutnya.**
+
+### 9.2 Aturan Penulisan
+- Jangan menyatakan sesuatu "selesai" bila belum benar-benar dibuat dan diuji. Sebutkan terus terang bagian yang gagal atau menyimpang beserta alasannya.
+- Gunakan Markdown yang rapi (judul bertingkat, tabel, blok kode).
+- **Jangan menyertakan rahasia** (secret Pusher, token, isi `.env`).
+
+---
+
+## 10. Checklist Penerimaan (Harus Lolos Semua)
+
+- [ ] Semua file instruksi (`STYLE.md`, `STRUCTURE.md`, `.agents/`, dll.) dan project yang ada sudah dibaca dan diikuti.
+- [ ] Pusher memakai kredensial yang **sudah ada di `.env` backend** (tanpa mengubah atau membuat ulang), cluster `ap1`, secret hanya di backend, dan koneksi sudah diverifikasi berfungsi.
+- [ ] Otorisasi private channel bekerja dengan Sanctum.
+- [ ] Pesan teks terkirim dan diterima **realtime** antara Customer dan Mitra.
+- [ ] Bubble **Mitra di kiri**, **Customer di kanan**, warna berbeda sesuai `STYLE.md`, dan **foto profil** tampil dengan avatar cadangan.
+- [ ] **Top bar** menampilkan lawan bicara yang benar di sisi Customer dan sisi Mitra.
+- [ ] Lampiran foto maksimal **2 MB**, divalidasi di frontend dan backend, diunggah lewat **AJAX** dengan pratinjau dan progres.
+- [ ] Foto berhasil dikonversi ke **`.webp`**, bernama acak, dan disimpan di **penyimpanan privat Laravel** (bukan publik).
+- [ ] Foto hanya bisa dilihat peserta percakapan lewat endpoint terautentikasi atau URL bertanda tangan, dan tidak bisa diakses publik.
+- [ ] Hanya peserta percakapan yang bisa membaca, mengirim, mengikuti channel, dan melihat gambar.
+- [ ] Daftar percakapan, badge belum dibaca, penanda terbaca, dan pagination pesan lama berfungsi.
+- [ ] Tampilan responsif di mobile dan desktop, dengan state loading, kosong, dan error yang rapi.
+- [ ] Komponen chat bersifat global dan dipakai ulang oleh Customer dan Mitra.
+- [ ] Seeder menghasilkan percakapan, pesan teks, dan pesan foto dummy tanpa error.
 - [ ] Tidak ada error di console browser, log Laravel, maupun respons API.
-- [ ] **`REPORT.md` sudah dibuat** dan memuat seluruh poin di bagian 7: ringkasan, daftar file baru/diubah beserta penjelasannya, penjelasan fitur, keputusan desain, kontrak API, data dummy, cara menjalankan dan menguji, kepatuhan terhadap instruksi, serta keterbatasan dan saran lanjutan.
-- [ ] Isi `REPORT.md` akurat dan sesuai kondisi kode sebenarnya.
-- [ ] Ringkasan singkat di akhir respons AI mengarahkan pembaca ke `REPORT.md` untuk detail lengkap.
+- [ ] **`REPORT.md` sudah dibuat/diperbarui**, akurat, dan memuat seluruh poin di bagian 9.

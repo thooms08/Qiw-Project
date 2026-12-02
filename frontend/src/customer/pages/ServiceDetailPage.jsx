@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   BadgeCheck,
@@ -18,6 +18,7 @@ import {
   Star,
 } from 'lucide-react';
 import { getServiceRequest, getReviewsRequest } from '../../features/catalog/api';
+import { startConversationRequest } from '../../features/chat/api';
 import { useGeolocation } from '../../hooks/useGeolocation';
 import ServiceImage from '../../features/catalog/components/ServiceImage';
 import StarRating from '../../features/catalog/components/StarRating';
@@ -48,11 +49,13 @@ const POLICIES = [
 
 export default function ServiceDetailPage() {
   const { slug } = useParams();
+  const navigate = useNavigate();
   const { coords } = useGeolocation();
   const reduceMotion = useReducedMotion();
 
   const [detail, setDetail] = useState(null);
   const [status, setStatus] = useState('loading'); // loading | ready | error | notfound
+  const [isOpeningChat, setIsOpeningChat] = useState(false);
 
   // Kalkulator
   const [unit, setUnit] = useState('hour');
@@ -126,6 +129,24 @@ export default function ServiceDetailPage() {
     // Durasi diminta dalam satuan aktif; batas bawah = min durasi dalam satuan dasar
     const minInUnit = Math.ceil(service.price.min_duration * unitFactor(service.price.base_unit) / unitFactor(unit));
     setDuration((prev) => Math.max(minInUnit, Math.min(60, prev + delta)));
+  };
+
+  // Buka / mulai percakapan dengan mitra layanan ini
+  const openChat = async () => {
+    if (!service || !detail?.partner?.id || isOpeningChat) return;
+    setIsOpeningChat(true);
+    try {
+      const conversation = await startConversationRequest({
+        partner_id: detail.partner.id,
+        service_id: service.id,
+      });
+      navigate(`/chat/${conversation.uuid}`);
+    } catch {
+      setToast('Gagal membuka chat. Coba lagi sebentar.');
+      window.setTimeout(() => setToast(''), 3000);
+    } finally {
+      setIsOpeningChat(false);
+    }
   };
 
   if (status === 'loading') {
@@ -501,6 +522,15 @@ export default function ServiceDetailPage() {
           <p className="hidden text-sm text-ink-500 lg:block">
             Estimasi: <span className="font-bold text-ink-900">{formatRupiah(estimate)}</span>
           </p>
+          <button
+            type="button"
+            onClick={openChat}
+            disabled={isOpeningChat}
+            className="flex h-12 items-center gap-2 rounded-btn bg-ink-900 px-4 text-sm font-semibold text-white transition-all hover:bg-ink-700 active:scale-[0.98] disabled:opacity-50"
+          >
+            <MessageCircle size={18} strokeWidth={2} aria-hidden="true" />
+            {isOpeningChat ? 'Membuka...' : 'Chat Mitra'}
+          </button>
           <button
             type="button"
             onClick={() => {

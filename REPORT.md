@@ -406,3 +406,186 @@ Buka: `http://localhost:5174`
 ---
 
 *Laporan ini mencerminkan kondisi kode pada tanggal 1 Desember 2026. Semua fitur yang dinyatakan "selesai" telah diuji secara otomatis dengan Playwright (21/21 skenario lulus) dan dikonfirmasi tidak ada error konsol browser di luar skenario negatif yang disengaja.*
+
+---
+
+# TAHAP 2: ChatBox Realtime (Customer <-> Mitra)
+
+> Ditambahkan setelah tahap katalog selesai. Semua fitur di bawah telah diuji
+> end-to-end dengan dua akun bersamaan (15/15 skenario chat + 6/6 regression).
+
+## T2.1 Ringkasan
+
+Fitur chat realtime antara Customer dan Mitra menggunakan Pusher Channels (cluster `ap1`), mencakup: daftar percakapan, ruang chat dengan pesan teks dan foto, badge belum dibaca, penanda terbaca, penyimpanan foto aman (WebP, storage privat, URL signed sementara), dan panel sisi Mitra (area mitra dibangun minimal untuk kebutuhan chat).
+
+**Status akhir: selesai dan teruji.**
+
+## T2.2 Daftar Perubahan
+
+### Migrasi & model (baru)
+
+| File | Penjelasan |
+|---|---|
+| `2026_12_02_102140_create_conversations_table.php` | Percakapan: `uuid` (pengenal publik tidak bisa ditebak), `customer_id` + `partner_id` (unique, satu pasangan = satu percakapan), `service_id` opsional (layanan asal), ringkasan pesan terakhir, dan `customer_unread`/`partner_unread` per pihak. Index pada `last_message_at` dan kombinasi partisipan. |
+| `2026_12_02_102141_create_messages_table.php` | Pesan: `sender_id`, `type` (text/image), `body`, `image_path` (jalur relatif storage privat), `read_at`. Index pada `(conversation_id, created_at)` dan `(conversation_id, read_at)`. |
+| `app/Models/Conversation.php` | UUID auto-generate saat creating, relasi customer/partner/service/messages, helper `hasParticipant()`, `channelName()`, `incrementUnreadFor()`, `resetUnreadFor()`, `unreadCountFor()`. |
+| `app/Models/Message.php` | Relasi conversation/sender, helper `isRead()`, `isImage()`, `previewText()`. |
+| `app/Models/User.php` (diubah) | Tambahan relasi `customerConversations()` dan `partnerConversations()`. |
+
+### Policy, event, support (baru)
+
+| File | Penjelasan |
+|---|---|
+| `app/Policies/ConversationPolicy.php` | `view` + `sendMessage`: hanya peserta. |
+| `app/Policies/MessagePolicy.php` | `viewImage`: hanya peserta percakapan pesan. |
+| `app/Events/MessageSent.php` | Broadcast ke `private-conversation.{uuid}`. Payload ringkas (<10KB, tanpa isi foto, hanya URL signed). `ShouldBroadcastNow` (tanpa queue worker di dev). |
+| `app/Events/ConversationUpdated.php` | Broadcast ke `private-user.{id}` masing-masing peserta: pembaruan pratinjau pesan terakhir + jumlah belum dibaca. |
+| `app/Support/PhoneMasker.php` | Menyamarkan nomor HP Indonesia (pola `+62/62/0 + 8xx`), sisakan 3 digit terakhir. Juga `contains()` untuk deteksi. |
+| `routes/channels.php` (diubah) | Otorisasi `conversation.{uuid}` (peserta) dan `user.{id}` (pemilik). |
+
+### Controller, resource, route (baru/diubah)
+
+| File | Penjelasan |
+|---|---|
+| `app/Http/Controllers/ChatController.php` | `index` (daftar + pencarian nama), `start` (buka/mulai percakapan dengan mitra, idempoten), `show`, `messages` (pagination), `sendText` (sanitasi + mask nomor + rate limit 30/menit), `sendImage` (validasi finfo + konversi WebP + rate limit 10/menit), `markRead`, `unreadCount`, `image` (sajikan gambar via URL signed). |
+| `app/Http/Controllers/BroadcastController.php` | Otorisasi `/api/broadcasting/auth` untuk Laravel Echo dengan Bearer token (pola API terpisah). |
+| `app/Http/Resources/ConversationResource.php` | Transformer percakapan; field `other` = lawan bicara relatif penampil. |
+| `app/Http/Resources/MessageResource.php` | Transformer pesan; `image_url` = URL signed sementara (10 menit). |
+| `app/Http/Resources/ServiceResource.php` (diubah) | Tambahan `id` (dipakai tombol Chat Mitra). |
+| `routes/api.php` (diubah) | 9 route baru di bawah `auth:sanctum` prefix `chat`, plus `/broadcasting/auth`. |
+
+### Seeder (baru)
+
+| File | Penjelasan |
+|---|---|
+| `database/seeders/ChatSeeder.php` | 4 percakapan dengan pesan realistis (negosiasi jadwal, titik lokasi), termasuk pesan foto yang digenerate lokal (GD, WebP, storage privat) melewati jalur yang sama dengan produksi. Beberapa unread untuk badge. Idempoten. |
+| `DatabaseSeeder.php` (diubah) | Menambah `ChatSeeder` ke urutan. |
+
+### Konfigurasi
+
+| File | Penjelasan |
+|---|---|
+| `backend/.env` (diubah) | `APP_URL` diubah ke `http://localhost:8003` (port aktual dev), duplikat `BROADCAST_CONNECTION=log` dibersihkan (nilai efektif `pusher`). Kredensial Pusher yang sudah ada TIDAK diubah. |
+| `config/broadcasting.php`, `routes/channels.php` | Digenerate via `php artisan install:broadcasting`. |
+| `frontend/.env.local` | `VITE_BACKEND_URL` (proxy), `VITE_PUSHER_APP_KEY`, `VITE_PUSHER_APP_CLUSTER`. Secret TIDAK ada di frontend. |
+| `frontend/vite.config.js` (diubah) | Proxy target dari `VITE_BACKEND_URL`. |
+
+### Frontend (baru/diubah)
+
+| File | Penjelasan |
+|---|---|
+| `src/lib/echo.js` (baru) | Laravel Echo global dengan custom authorizer (POST `/api/broadcasting/auth` dengan Bearer). |
+| `src/features/chat/api.js` (baru) | Semua panggilan API chat (list, start, messages, sendText, sendImage dengan progress, markRead, unreadCount). |
+| `src/features/chat/components/ChatAvatar.jsx` | Avatar + fallback inisial. |
+| `src/features/chat/components/MessageBubble.jsx` | Bubble: Mitra kiri, Customer kanan, warna beda (mitra: canvas + border; customer: link/biru), avatar, waktu, status terkirim/terbaca/dibaca, tombol coba ulang. |
+| `src/features/chat/components/ChatInput.jsx` | Input teks (Enter kirim, Shift+Enter baris baru) + lampiran foto (validasi tipe/ukuran, pratinjau, progres, batal). |
+| `src/features/chat/components/ChatTopBar.jsx` | Identitas lawan bicara, tombol kembali, lencana verified, tautan layanan (sisi customer). |
+| `src/features/chat/components/ConversationList.jsx` | Daftar percakapan + pencarian + badge unread + skeleton. |
+| `src/features/chat/components/ChatRoom.jsx` | Inti ruang chat: subscribe Echo, dedup by id, optimistis + retry, pagination pesan lama tanpa lompatan, auto-scroll cerdas + tombol "ke terbaru", mark read, refresh saat subscribe sukses/reconnect (anti pesan hilang), pemisah tanggal, pengelompokan pesan, banner keamanan. |
+| `src/features/chat/components/ChatScreen.jsx` | Layout: mobile satu layar, desktop dua panel. Dipakai Customer & Mitra. |
+| `src/features/chat/components/Lightbox.jsx` | Pratinjau fullscreen dengan penanganan gagal muat. |
+| `src/hooks/useChatUnread.js` (baru) | Badge total unread + realtime via channel user. |
+| `src/customer/pages/ChatPage.jsx` (baru) | Route `/chat` (list + room). |
+| `src/customer/CustomerLayout.jsx` (diubah) | Navigasi: Beranda, Katalog, Cari, Chat (badge), Profil; padding main dipindah ke halaman agar chat fullscreen. |
+| `src/customer/pages/ServiceDetailPage.jsx` (diubah) | Tombol "Chat Mitra" (buka/mulai percakapan dari detail layanan). |
+| `src/partner/PartnerLayout.jsx` (baru) | Area mitra: top/bottom nav + badge chat. |
+| `src/partner/pages/{HomePage,ChatPage,ProfilPage,PlaceholderPage}.jsx` (baru) | Halaman mitra minimal (dashboard, chat, profil, placeholder pesanan). |
+| `src/components/layout/BottomNav.jsx` (diubah) | Dukungan badge angka per item. |
+| `src/App.jsx` (diubah) | Routing nested: `/chat/:uuid` (customer), `/partner/chat/:uuid` (mitra). |
+| Dependensi baru | `motion` sudah ada; ditambah `laravel-echo` dan `pusher-js`; backend `pusher/pusher-php-server`. |
+
+## T2.3 Cara Kerja Fitur
+
+**Pesan teks**: kirim via REST (simpan DB, update ringkasan percakapan, broadcast). Penerima mendengarkan `private-conversation.{uuid}` event `MessageSent` (dedup by id). Pengirim tampil optimistis dengan status mengirim, lalu dikonfirmasi REST. Gagal kirim: status gagal + ketuk untuk ulang.
+
+**Pesan foto**: frontend validasi tipe (JPG/PNG/WebP/GIF) & ukuran (2MB) dengan pratinjau + progres + batal. Backend memvalidasi isi file via `finfo` (bukan ekstensi), konversi ke WebP (GD, quality 82, max 1280px, EXIF otomatis dibuang GD, nama acak 40 karakter), simpan di `storage/app/private/chat-images/`. Disajikan via `GET /api/chat/messages/{id}/image` dengan URL signed 10 menit.
+
+**Otorisasi**: policy (peserta saja), channel Pusher private via `/api/broadcasting/auth` (Sanctum Bearer), channel user + conversation divalidasi di `routes/channels.php`.
+
+**Penanda terbaca**: saat ruang chat terbuka dan saat pesan baru masuk sementara ruang aktif, server `UPDATE read_at` semua pesan lawan yang belum dibaca + reset counter pihak pembaca.
+
+**Badge & daftar realtime**: event `ConversationUpdated` ke `private-user.{id}` kedua peserta memperbarui badge nav dan urutan daftar percakapan tanpa reload.
+
+## T2.4 Keputusan Desain
+
+- **Keunikan percakapan**: unique `(customer_id, partner_id)`, konteks layanan hanya referensi. Dua orang yang sama selalu satu thread (seperti messenger umum), sederhana dan mencegah fragmentasi.
+- **Penyajian gambar**: URL signed sementara (bukan blob fetch) karena tag `<img>` tidak bisa membawa Bearer header, dan broadcast event juga butuh URL yang bisa langsung dimuat. Kedaluwarsa 10 menit cukup untuk sesi lihat chat; halaman selalu meminta URL segar dari API.
+- **Nomor telepon**: disamarkan otomatis (bukan ditolak) + banner keamanan di ruang chat. Koordinasi tetap bisa jalan, nomor pribadi terlindungi, transaksi tetap di aplikasi.
+- **Bubble per peran**: Mitra selalu kiri, Customer selalu kanan di KEDUA sisi agar identitas konsisten; pembeda tambahan: warna + nama pengirim + avatar.
+- **`ShouldBroadcastNow`**: broadcast langsung tanpa queue worker (dev tanpa worker). Catat: produksi sebaiknya pindah ke queue + worker.
+- **Anti pesan hilang**: refresh pesan saat subscribe sukses dan saat reconnect (Pusher tidak buffer event sebelum subscribe).
+
+## T2.5 Kontrak API & Event
+
+| Method | Path | Auth | Kegunaan |
+|---|---|---|---|
+| GET | `/api/chat/conversations?q=` | Bearer | Daftar percakapan (terurut terbaru) |
+| POST | `/api/chat/conversations` | Bearer | Mulai/buka percakapan `{partner_id, service_id?}` |
+| GET | `/api/chat/conversations/{uuid}` | Bearer | Detail percakapan |
+| GET | `/api/chat/conversations/{uuid}/messages?page=` | Bearer | Pesan (20/halaman) |
+| POST | `/api/chat/conversations/{uuid}/messages` | Bearer | Kirim teks `{body}` |
+| POST | `/api/chat/conversations/{uuid}/images` | Bearer | Kirim foto (multipart `image`) |
+| POST | `/api/chat/conversations/{uuid}/read` | Bearer | Tandai terbaca |
+| GET | `/api/chat/unread-count` | Bearer | Total belum dibaca |
+| GET | `/api/chat/messages/{id}/image?expires&signature` | Signed | Gambar (10 menit) |
+| POST | `/api/broadcasting/auth` | Bearer | Otorisasi channel Echo |
+
+**Event Pusher**: `private-conversation.{uuid}`: `MessageSent` (id, sender_id, sender_name, type, body, image_url signed, created_at). `private-user.{id}`: `ConversationUpdated` (uuid, preview, unread_count, waktu).
+
+## T2.6 Konfigurasi & Verifikasi Pusher
+
+- Variabel: `PUSHER_APP_ID`, `PUSHER_APP_KEY`, `PUSHER_APP_SECRET`, `PUSHER_APP_CLUSTER` (backend, sudah ada sebelumnya, tidak diubah); `VITE_PUSHER_APP_KEY`, `VITE_PUSHER_APP_CLUSTER` (frontend, non-rahasia).
+- Koneksi diverifikasi: trigger uji sukses, `GET /channels` via API Pusher OK, dan uji e2e realtime dua arah lulus.
+- Ekstensi server: `gd` + WebP encode tersedia (dipakai konversi).
+- Menjalankan: `php artisan serve --port=8003`, `npm run dev` (5174), seeder `php artisan db:seed --class=ChatSeeder`.
+
+## T2.7 Data Dummy & Akun Uji
+
+Percakapan: Budi-Slamet (2 unread), Budi-Hendra (foto AC), Ratna-Dewi (1 unread), Dimas-Agus. Akun: `customer@qiw.test` (Budi), `hendra@qiw.test` (Mitra, password `password`), `ratna@qiw.test` (non-peserta untuk uji penolakan).
+
+## T2.8 Hasil Pengujian
+
+| Skenario | Hasil |
+|---|---|
+| Pesan teks customer tampil optimistis | Lulus |
+| Pesan teks diterima mitra REALTIME (tanpa reload) | Lulus |
+| Balasan mitra diterima customer REALTIME | Lulus |
+| Foto terkirim (progres) & tampil di kedua sisi | Lulus |
+| Foto tersimpan WebP di storage privat, URL signed | Lulus (200, image/webp) |
+| File non-gambar ditolak frontend & backend | Lulus |
+| Bukan peserta ditolak (404) | Lulus |
+| Badge belum dibaca tampil & hilang setelah dibaca | Lulus |
+| Lightbox foto | Lulus |
+| Desktop dua panel | Lulus |
+| Regression katalog (login, beranda, katalog, detail, cari) | 6/6 lulus |
+| Error console / HTTP tak terduga | Tidak ada |
+
+## T2.9 Kepatuhan Instruksi Chat
+
+- [x] Pusher memakai kredensial yang sudah ada di `.env`, cluster `ap1`, secret hanya backend, koneksi terverifikasi
+- [x] Otorisasi private channel via Sanctum (endpoint broadcasting auth terlindungi)
+- [x] Pesan teks realtime dua arah
+- [x] Bubble: Mitra kiri, Customer kanan, warna beda, foto profil + fallback
+- [x] Top bar lawan bicara benar di kedua sisi
+- [x] Foto maks 2MB, AJAX, pratinjau + progres, validasi dua sisi (isi file via finfo)
+- [x] Konversi WebP, nama acak, storage privat, EXIF hilang, dimensi dibatasi
+- [x] Gambar hanya via URL signed (tidak bisa diakses publik/tanpa tanda tangan, 403)
+- [x] Hanya peserta bisa membaca/mengirim/channel/melihat gambar
+- [x] Daftar percakapan, badge, penanda terbaca, pagination pesan lama
+- [x] Responsif (mobile fullscreen, desktop dua panel), state loading/kosong/error
+- [x] Komponen chat global dipakai Customer & Mitra
+- [x] Seeder idempoten dengan percakapan + teks + foto WebP lokal
+- [x] Tidak ada error console/log/API (di luar 404/429 yang memang by design)
+- [x] REPORT.md diperbarui tanpa menghapus tahap sebelumnya
+
+## T2.10 Keterbatasan & Saran
+
+- `ShouldBroadcastNow`: produksi sebaiknya pakai queue + worker agar broadcast tidak membebani request.
+- Indikator mengetik / status online belum ada (opsional via client events Pusher).
+- Asumsi area mitra: layout partner dibangun minimal (dashboard sederhana) karena tahap sebelumnya partner hanya shell; dashboard lengkap menyusul.
+- Rate limiting memakai `RateLimiter::tooManyAttempts` manual di controller (sederhana); bisa dipindah ke middleware `throttle:` bila ingin konsisten deklaratif.
+- Pesan video/dokumen sengaja tidak dibangun sesuai batasan instruksi.
+
+---
+
+*Laporan tahap chat ditulis 2 Desember 2026. Uji otomatis: 15/15 skenario chat + 6/6 regression katalog, tanpa error console di luar yang by design.*

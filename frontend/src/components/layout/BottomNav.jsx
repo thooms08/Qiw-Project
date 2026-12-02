@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom';
 
 /**
  * Navigasi bawah (mobile). Item aktif ditandai warna link
- * + pill lembut di belakang ikon. Desktop memakai top nav (hidden di lg).
+ * + pill lembut di belakang ikon. Mendukung badge (angka) per item.
  */
 export default function BottomNav({ items }) {
   return (
@@ -17,7 +17,7 @@ export default function BottomNav({ items }) {
           end={item.end ?? (item.to === '/' || item.to === '/partner')}
           className={({ isActive }) =>
             [
-              'flex flex-1 flex-col items-center justify-center gap-0.5',
+              'relative flex flex-1 flex-col items-center justify-center gap-0.5',
               'min-h-14 pt-2 pb-1 text-xs font-semibold transition-colors',
               isActive ? 'text-link' : 'text-ink-500 hover:text-ink-700',
             ].join(' ')
@@ -25,6 +25,14 @@ export default function BottomNav({ items }) {
         >
           {({ isActive }) => (
             <>
+              {item.badge > 0 && (
+                <span
+                  className="absolute right-[22%] top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white"
+                  aria-label={`${item.badge} belum dibaca`}
+                >
+                  {item.badge > 99 ? '99+' : item.badge}
+                </span>
+              )}
               <span
                 className={[
                   'flex h-7 w-12 items-center justify-center rounded-full transition-colors',

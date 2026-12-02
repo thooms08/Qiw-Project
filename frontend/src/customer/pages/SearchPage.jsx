@@ -111,7 +111,7 @@ export default function SearchPage() {
   }, [debounced, coords?.lat, coords?.lng]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-4 md:px-6 lg:px-8">
+    <div className="mx-auto max-w-6xl px-4 pb-24 pt-4 md:px-6 lg:px-8">
       {/* Kolom pencarian */}
       <div className="flex items-center gap-2">
         <button

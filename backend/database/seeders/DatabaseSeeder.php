@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             CatalogSeeder::class,
             PartnerSeeder::class,
             ServiceSeeder::class,
+            ChatSeeder::class,
         ]);
     }
 }

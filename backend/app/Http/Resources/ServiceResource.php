@@ -22,6 +22,7 @@ class ServiceResource extends JsonResource
         $category = $type?->category;
 
         return [
+            'id' => $this->id,
             'slug' => $this->slug,
             'title' => $this->title,
             'description' => $this->description,
