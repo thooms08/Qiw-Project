@@ -1,234 +1,357 @@
-# INSTRUCTURE.md — Fitur ChatBox Realtime (Customer ↔ Mitra)
+# INSTRUCTURE.md — Fitur Register Mitra (Partner) QIW
 
-Dokumen ini adalah instruksi untuk AI Agent agar membangun **fitur ChatBox realtime antara Customer dan Mitra** menggunakan **Pusher Channels** pada platform jasa harian on-demand.
-
-Tujuan fitur: memudahkan koordinasi detail pekerjaan dan titik lokasi **tanpa harus membagikan nomor pribadi**, sekaligus menyimpan jejak percakapan yang bisa ditinjau admin bila terjadi sengketa.
+Dokumen ini adalah instruksi untuk AI Agent agar membangun **fitur pendaftaran (register) Mitra** pada platform jasa harian on-demand **QIW**. Pendaftaran berbentuk **form bertahap (wizard)**: memilih tingkat dan jenis pekerjaan, mengisi identitas berbasis NIK KTP, alamat KTP dan domisili, data fisik, lalu mengunggah berkas validasi. Setelah dikirim, akun Mitra **tidak langsung aktif** melainkan berstatus **pending** sampai diverifikasi.
 
 ---
 
 ## 0. Aturan Wajib Sebelum Mulai Coding
 
 1. **Baca dulu seluruh file instruksi dan lampiran yang disertakan** di perintah ini, di antaranya `STYLE.md`, `STRUCTURE.md`, folder `.agents/`, serta file instruksi lain yang ada. Semuanya adalah acuan utama.
-2. **Pelajari project yang sudah ada secara langsung**: fitur yang sudah dibangun (misalnya katalog dan autentikasi), komponen yang sudah tersedia, pola routing, pola pemanggilan API, dan konvensi penamaan. Ikuti struktur dan konvensi yang sudah ada. Jangan berasumsi, dan jangan membuat struktur sendiri yang bertentangan.
-3. **Seluruh tampilan wajib mengikuti `STYLE.md`**, termasuk pewarnaan, tipografi, spacing, dan gaya komponen. Warna bubble chat juga harus diambil dari sistem warna di `STYLE.md`.
+2. **Pelajari project yang sudah ada secara langsung**, terutama tahap sebelumnya (halaman utama, pencarian, katalog, dan chat): data kategori dan jenis layanan yang sudah di-seed, pola autentikasi, komponen global, pola routing, pola pemanggilan API, dan konvensi penamaan. Pahami konteks project QIW dari situ. Ikuti konvensi yang ada dan jangan membuat struktur sendiri yang bertentangan.
+3. **Seluruh tampilan wajib mengikuti `STYLE.md`** (pewarnaan, tipografi, spacing, gaya komponen).
 4. Ikuti skill AI dan aturan di `.agents/` sebagai standar pengembangan.
-5. **Fitur harus berjalan lancar tanpa error sedikit pun**: tidak ada error di console browser, log Laravel, respons API, migrasi, maupun seeder. Uji alur lengkap dengan dua akun berbeda (Customer dan Mitra) sebelum menyatakan selesai.
-6. **Setelah seluruh pengembangan dan pengujian selesai, wajib membuat `REPORT.md`** (aturan lengkap di bagian 9). Pekerjaan belum dianggap selesai sebelum laporan dibuat.
+5. **Fitur harus berjalan lancar tanpa error sedikit pun**: tidak ada error di console browser, log Laravel, respons API, migrasi, maupun seeder.
+6. **Jangan merusak fitur yang sudah ada** (katalog, pencarian, chat, login Customer). Data Mitra dummy dari tahap sebelumnya harus tetap muncul dan berfungsi (lihat bagian 9).
+7. **Setelah seluruh pengembangan dan pengujian selesai, wajib membuat `REPORT.md`** (aturan lengkap di bagian 11). Pekerjaan belum dianggap selesai sebelum laporan dibuat.
 
 ---
 
 ## 1. Konteks Proyek (Ringkas)
 
-- **Aktor:** Customer (pemesan jasa), Mitra (penyedia jasa), Admin (verifikasi dan pengelola).
+- **Aktor:** Customer (pemesan), Mitra (penyedia jasa), Admin (verifikasi dan pengelola).
 - **Teknologi:**
   - Backend: PHP, Laravel 13, REST API, Sanctum
   - Database: MySQL
   - Frontend: React.js, React Router, TailwindCSS, Vite
-  - Realtime: **Pusher Channels** (cluster `ap1`, Asia Pasifik/Singapura)
-- **Arsitektur:** frontend React dan backend Laravel terpisah dan berkomunikasi lewat REST API. Backend hanya menyediakan endpoint JSON, sehingga autentikasi dan otorisasi channel realtime harus bekerja dengan pola API terpisah (Sanctum), bukan sesi web biasa.
+- **Arsitektur:** frontend React dan backend Laravel terpisah, berkomunikasi lewat REST API. Backend hanya menyediakan endpoint JSON.
+- **Tujuan verifikasi:** platform memiliki risiko penyalahgunaan layanan dan joki akun, sehingga identitas dan keahlian Mitra harus diverifikasi sesuai tingkat risiko pekerjaannya.
 
 ---
 
 ## 2. Cakupan dan Batasan Tahap Ini
 
 **Termasuk:**
-- Daftar percakapan dan ruang chat untuk Customer dan Mitra.
-- Pesan teks dan pesan foto secara realtime.
-- Top bar identitas lawan bicara.
-- Penyimpanan foto yang aman, konversi ke format WebP.
-- Penanda belum dibaca, status terbaca, dan data dummy.
+- Alur register Mitra bertahap (wizard) sampai pengiriman pendaftaran.
+- Pengisian otomatis sebagian data dari NIK, serta dropdown wilayah bertingkat.
+- Form alamat KTP, alamat domisili, data fisik dinamis per jenis pekerjaan, dan unggah berkas.
+- Status pendaftaran **pending**, halaman status, dan penyimpanan berkas yang aman.
+- Penyesuaian data dummy.
 
-**Tidak termasuk (jangan dibangun sekarang):** pemesanan, pembayaran, panggilan suara/video, tombol SOS, pengiriman video atau dokumen lewat chat, dan fitur lain di luar chat.
-
-Titik masuk chat dari sisi Customer adalah halaman detail layanan di katalog (tombol "Chat Mitra"), selain dari daftar percakapan di menu navigasi.
+**Tidak termasuk (jangan dibangun sekarang):** halaman atau panel admin untuk meninjau dan menyetujui pendaftaran, pemasangan katalog oleh Mitra, pemesanan, dan pembayaran. Namun **struktur data harus siap** untuk tahap peninjauan admin berikutnya (lihat bagian 8).
 
 ---
 
-## 3. Instruksi Pusher (Realtime)
+## 3. Tingkat dan Jenis Pekerjaan
 
-### 3.1 Konfigurasi
-- Gunakan konfigurasi broadcasting bawaan Laravel dengan driver Pusher, mengikuti dokumentasi resmi Laravel untuk versi yang dipakai.
-- **Kredensial Pusher (app id, key, secret, cluster) sudah disediakan di file `.env` backend.** Jangan meminta atau membuat kredensial baru, dan jangan menimpa nilai yang sudah ada. Cukup **periksa nama variabelnya** di `.env`, lalu sesuaikan konfigurasi broadcasting Laravel agar membaca variabel yang sudah ada tersebut. Bila ada variabel pendukung yang belum ada (misalnya driver broadcasting), tambahkan tanpa mengubah nilai kredensial.
-- Cluster yang dipakai adalah `ap1`. Pastikan nilai di `.env` sesuai.
-- **Secret hanya boleh ada di backend.** Frontend hanya membutuhkan **key** dan **cluster** lewat variabel lingkungan Vite. Kedua nilai itu tidak rahasia, jadi boleh dirujuk dari `.env` backend ke variabel lingkungan frontend. **Jangan pernah menyalin secret ke frontend.** Bila nilai tidak bisa diisi otomatis, beri tahu di laporan variabel apa yang harus diisi manual.
-- **Jangan menuliskan nilai kredensial asli** di kode, file contoh environment, maupun laporan. File contoh environment cukup berisi nama variabel dengan nilai kosong atau placeholder.
-- Setelah konfigurasi, **verifikasi koneksi Pusher** benar-benar berfungsi (misalnya event uji terkirim dan diterima) sebelum melanjutkan ke fitur lain, dan catat hasilnya di laporan.
-- Di frontend gunakan Laravel Echo dengan pusher-js, dikonfigurasi satu kali secara global, lalu dipakai ulang oleh Customer dan Mitra.
+Gunakan **data kategori dan jenis layanan yang sudah ada** dari tahap sebelumnya. Jangan membuat duplikat. Bila perlu, tambahkan atribut persyaratan ke data yang ada. Persyaratan harus **dikelola sebagai data (konfigurasi di database/seeder)**, bukan ditulis berulang di banyak tempat, supaya backend dan frontend selalu konsisten.
 
-### 3.2 Channel dan Event
-- Gunakan **private channel** per percakapan sehingga hanya dua peserta yang bisa mendengarkan. Jangan gunakan channel publik.
-- **Otorisasi channel** harus memakai autentikasi Sanctum sesuai pola frontend-backend terpisah. Pastikan endpoint otorisasi broadcasting terdaftar, terlindungi, dan diakses frontend dengan token yang sama seperti request API lain.
-- Otorisasi memastikan pengguna adalah **peserta percakapan tersebut** (sebagai Customer atau Mitra). Selain itu ditolak.
-- Broadcast event setiap ada pesan baru. Event membawa data ringkas pesan (id, pengirim, tipe, isi teks atau referensi gambar, waktu).
-- Tambahkan juga pemberitahuan realtime untuk **pembaruan daftar percakapan dan jumlah belum dibaca** agar badge di navigasi dan daftar percakapan ikut berubah tanpa reload (misalnya lewat private channel per pengguna).
-- **Batas ukuran pesan Pusher sekitar 10 KB.** Karena itu **jangan pernah mengirim isi foto lewat Pusher**. Event hanya membawa referensi/metadata gambar, sedangkan file disimpan di server (lihat bagian 5).
-- Pengiriman pesan tetap melalui **REST API** (simpan ke database, lalu broadcast). Pusher hanya untuk penyampaian realtime ke penerima.
+| Tingkat | Jenis Pekerjaan | Syarat Berkas Pendukung | Peninjauan Admin |
+|---|---|---|---|
+| **Umum** | Kuli Bangunan, Kuli Serabutan, Kuli Angkut | Min. **3 foto bukti** + min. **1 video** (durasi min. 15 detik) | **Wajib**: admin memeriksa KTP, selfie, serta foto dan video bukti |
+| **Menengah** | Perawatan & Pelayanan, Supir Kendaraan, Servis Elektronik & Mesin | Min. **4 foto bukti** + **1 bukti sertifikasi** + min. **1 video** (min. 15 detik) | **Wajib**: admin memeriksa KTP, selfie, **sertifikasi**, serta foto dan video bukti |
+| **Tinggi (Berisiko Tinggi)** | Kesehatan & Pelayanan, Teknologi & Pemrograman, Manajemen & Akuntansi | Min. **5 foto bukti** + **2 bukti sertifikasi** (portofolio, sertifikat, tanda pengakuan) + min. **2 video** (masing-masing min. 15 detik) | **Wajib**: admin memeriksa sertifikasi **dan** seluruh bukti |
 
-### 3.3 Ketahanan
-- Tangani koneksi terputus dan tersambung kembali: saat tersambung ulang, ambil pesan yang terlewat dari API agar tidak ada pesan hilang.
-- Cegah pesan ganda dan jaga urutan pesan yang benar.
-- Pengirim tidak boleh menerima duplikat pesannya sendiri dari event (gunakan mekanisme pengecualian pengirim atau penggabungan berdasarkan id).
+> **Kebijakan verifikasi seragam:** **seluruh pendaftar Mitra, di semua tingkat termasuk Umum, wajib diverifikasi admin** sebelum aktif. Tidak ada persetujuan otomatis pada tingkat mana pun. Ini keputusan sengaja demi keadilan dan konsistensi. Perbedaan antartingkat hanya pada **kelengkapan berkas yang diperiksa**, bukan pada perlu atau tidaknya verifikasi. Perhatikan bahwa aturan lama pada tahap sebelumnya yang menyebut tingkat Umum otomatis tervalidasi **tidak berlaku lagi**. Bila ada kode, data, atau seeder dari tahap sebelumnya yang masih mengasumsikan hal itu, selaraskan dengan kebijakan ini dan catat di laporan.
+
+Syarat tambahan untuk **semua tingkat**:
+- **KTP wajib** (foto KTP).
+- **Foto wajah (selfie)** wajib, sesuai prinsip verifikasi identitas Mitra di dokumen proyek. Foto ini juga menjadi **foto profil** Mitra (dipakai di chat dan katalog).
+
+Contoh bukti sertifikasi: SIM, sertifikat mengemudi, sertifikat keahlian, surat pengakuan bermaterai, portofolio, dan sejenisnya.
 
 ---
 
-## 4. Instruksi Backend
+## 4. Alur Pendaftaran (Wizard)
 
-Kamu boleh menambah migrasi, model, relasi, controller, request/validasi, resource/transformer JSON, policy, event, dan route API sesuai kebutuhan. Ikuti konvensi dan pola yang sudah ada di project.
+Buat alur bertahap dengan **stepper/indikator progres**, validasi per langkah, tombol **Kembali/Lanjut**, dan **data tidak hilang saat pengguna kembali ke langkah sebelumnya**. Tampilan **mobile-first**, modern, dan sesuai `STYLE.md`. Halaman register adalah halaman publik (sebelum login), jadi gunakan tata letak yang sesuai untuk halaman non-login, bukan navigasi bawah milik pengguna yang sudah login.
 
-### 4.1 Data
-Rancang struktur data yang mencakup minimal:
-- **Percakapan**: menghubungkan satu Customer dan satu Mitra (boleh menyertakan konteks layanan asal), menyimpan pesan terakhir, waktu pesan terakhir, dan jumlah belum dibaca untuk masing-masing pihak. Satu pasangan Customer–Mitra tidak boleh punya percakapan ganda yang membingungkan (gunakan aturan keunikan yang jelas dan jelaskan keputusannya di laporan).
-- **Pesan**: percakapan, pengirim, **tipe pesan (teks atau gambar)**, isi teks, referensi gambar (jalur penyimpanan relatif, bukan URL publik), waktu terbaca, dan waktu dibuat.
-- Tambahkan index pada kolom yang sering diakses (percakapan, pengirim, waktu dibuat, status baca). Hindari query N+1.
-- Identitas percakapan di URL atau API publik **tidak boleh memakai id berurutan yang mudah ditebak**. Gunakan pengenal yang tidak bisa ditebak sesuai konvensi project.
+Urutan langkah:
 
-### 4.2 Endpoint yang dibutuhkan (nama mengikuti konvensi project)
-- Daftar percakapan milik pengguna yang sedang login (Customer atau Mitra), terurut dari yang terbaru, dengan pratinjau pesan terakhir dan jumlah belum dibaca.
-- Memulai atau membuka percakapan dengan Mitra tertentu (dipicu dari detail layanan). Bila sudah ada, kembalikan yang ada.
-- Daftar pesan dalam satu percakapan dengan **pagination** (muat pesan lama saat gulir ke atas).
-- Kirim pesan teks.
-- Unggah dan kirim pesan foto.
-- Tandai pesan sebagai terbaca.
-- Menyajikan file gambar chat secara aman (lihat bagian 5.3).
-- Jumlah total pesan belum dibaca untuk badge navigasi.
+### Langkah 1 — Pilih Tingkat dan Jenis Pekerjaan
+- Mitra memilih **satu tingkat** (Umum, Menengah, Tinggi), lalu memilih **satu jenis pekerjaan** di dalam tingkat itu.
+- Tampilkan ringkasan **persyaratan berkas** dari tingkat yang dipilih dan keterangan apakah memerlukan peninjauan admin, agar Mitra tahu sejak awal apa yang harus disiapkan.
+- Pilihan ini menentukan data fisik (langkah 4) dan syarat berkas (langkah 5).
 
-### 4.3 Otorisasi dan Keamanan
-- Gunakan **policy** agar hanya peserta percakapan yang bisa membaca, mengirim, dan melihat gambar. Customer tidak boleh membuka percakapan Customer lain, begitu juga Mitra.
-- Validasi semua input. **Bersihkan/escape teks** untuk mencegah XSS. Batasi panjang pesan.
-- Terapkan **rate limiting** pada pengiriman pesan dan unggah gambar untuk mencegah spam.
-- Karena platform memiliki risiko transaksi di luar aplikasi, tampilkan **pengingat keamanan** di ruang chat (jangan bagikan nomor pribadi, rekening, atau bertransaksi di luar aplikasi). Disarankan juga mendeteksi pola nomor telepon pada teks dan menanganinya dengan peringatan atau penyamaran. Jelaskan keputusan yang diambil di laporan.
-- Semua pesan dan gambar **tersimpan permanen di database dan penyimpanan** agar admin bisa meninjau bila ada laporan atau sengketa.
+### Langkah 2 — Buat Akun
+- Mitra membuat akun (misalnya email atau nomor HP, dan password) mengikuti pola autentikasi yang sudah ada di project.
+- Setelah akun dibuat, backend membuat **pendaftaran berstatus draft** yang terhubung ke akun, dan frontend menerima token Sanctum. Dengan ini langkah-langkah berikutnya **tersimpan ke server** dan unggah berkas bisa dilakukan per file lewat AJAX.
+- Jika Mitra menutup halaman lalu login kembali sebelum selesai, ia dapat **melanjutkan dari langkah terakhir** yang tersimpan.
+- Periksa dan ikuti pola login/register yang ada. Bila ada kebutuhan menyesuaikan urutan langkah ini, catat alasannya di laporan.
 
----
+### Langkah 3 — Identitas (NIK KTP) dan Alamat KTP
+Lihat rincian di bagian 5 dan 6. Ringkasnya:
+- Mitra memasukkan **NIK 16 digit (wajib)**.
+- Sebagian kolom terisi otomatis dari hasil pengecekan NIK.
+- Mitra melengkapi sisa data identitas dan memilih wilayah alamat KTP lewat dropdown bertingkat, lalu mengisi **alamat detail**.
 
-## 5. Fitur Lampiran Foto
+### Langkah 4 — Alamat Domisili
+- Sediakan **checkbox "Sama dengan alamat KTP"**.
+- Bila dicentang: isi domisili otomatis sama dengan alamat KTP dan kolomnya terkunci. Jika alamat KTP diubah, domisili ikut menyesuaikan selama checkbox masih dicentang.
+- Bila tidak dicentang: Mitra **mengisi sendiri** domisili lengkap (provinsi, kabupaten/kota, kecamatan, kelurahan/desa dengan dropdown bertingkat yang sama, serta alamat detail).
 
-### 5.1 Aturan Unggah
-- Pengguna bisa melampirkan **foto** ke dalam chat. Ukuran **maksimal 2 MB per file**.
-- Validasi di **dua sisi**:
-  - **Frontend**: cek tipe dan ukuran sebelum diunggah, tampilkan pesan yang jelas bila melanggar.
-  - **Backend**: validasi ukuran dan **tipe file sebenarnya (isi file, bukan hanya ekstensi)**. Hanya format gambar yang diizinkan (misalnya JPG, PNG, WebP).
-- Unggah memakai **AJAX secara realtime**: tampilkan **pratinjau** sebelum dikirim, **indikator progres**, kemampuan **membatalkan**, serta **coba ulang** bila gagal. Pesan foto muncul di ruang chat tanpa reload halaman, baik di pengirim maupun penerima.
+### Langkah 5 — Data Fisik
+- Pertanyaan **mengikuti jenis pekerjaan yang dipilih** (lihat bagian 7).
 
-### 5.2 Pemrosesan di Server
-Setelah unggahan berhasil dan lolos validasi:
-- **Ubah format menjadi `.webp`** sebelum disimpan.
-- Beri **nama file acak yang tidak bisa ditebak** (jangan memakai nama asli file pengguna).
-- Disarankan **menghapus metadata gambar (EXIF, termasuk lokasi GPS)** demi privasi, dan membatasi dimensi maksimum agar hemat penyimpanan dan cepat dimuat.
-- Pastikan ekstensi pemrosesan gambar yang dibutuhkan tersedia di lingkungan server. Bila tidak ada, tangani dengan jelas dan laporkan.
+### Langkah 6 — Validasi Berkas
+- Mitra mengunggah KTP, foto wajah, foto bukti, sertifikasi, dan video sesuai tingkat (lihat bagian 8).
+- Tampilkan **daftar persyaratan dengan penghitung langsung** (misalnya "Foto bukti 2/4", "Video 0/1") dan penanda terpenuhi atau belum.
 
-### 5.3 Penyimpanan Aman (Tidak Publik)
-- Simpan file di **penyimpanan privat Laravel**, di folder khusus gambar chat di dalam area aset privat. **Jangan simpan di penyimpanan publik** dan jangan membuat tautan simbolik publik untuk file ini. File tidak boleh bisa diakses langsung lewat URL tanpa izin.
-- Yang disimpan di database hanyalah **jalur relatif** file, bukan URL publik.
-- Gambar disajikan lewat **endpoint khusus yang memeriksa autentikasi dan otorisasi** (hanya peserta percakapan). Berikan header respons yang tepat dan tangani file tidak ditemukan.
-- Karena autentikasi memakai token (bukan cookie), tag gambar biasa tidak bisa mengirim token. Pilih satu pendekatan yang aman dan konsisten, misalnya mengambil gambar lewat request terautentikasi lalu menampilkannya sebagai blob, atau memakai **URL bertanda tangan sementara**. Jelaskan alasan pilihan di laporan.
-- Tampilkan gambar di chat dengan **placeholder/skeleton saat dimuat**, penanganan gagal muat, dan **tampilan pratinjau layar penuh (lightbox)** saat gambar diklik.
+### Langkah 7 — Tinjau dan Kirim
+- Tampilkan **ringkasan seluruh isian** untuk dicek ulang (NIK ditampilkan sebagian saja, lihat bagian 10).
+- Sediakan **persetujuan penggunaan data pribadi** dan pernyataan bahwa data yang diisi benar. Tombol kirim aktif hanya bila seluruh persyaratan terpenuhi.
+- Cegah pengiriman ganda.
+- Setelah dikirim, status berubah menjadi **pending** dan Mitra diarahkan ke halaman status (bagian 9).
 
 ---
 
-## 6. Instruksi Frontend
+## 5. Integrasi Pengecekan NIK
 
-### 6.1 Prinsip Umum
-- Seluruh antarmuka **modern, bersih, dan sesuai `STYLE.md`**.
-- Buat halaman chat untuk **area Customer** dan **area Mitra** masing-masing sesuai pola yang ada. Komponen inti chat (daftar percakapan, ruang chat, bubble, input pesan, top bar, penampil gambar) **dibuat global dan reusable** agar dipakai kedua sisi tanpa duplikasi kode.
-- Bila area Mitra (login, layout, routing) belum tersedia atau belum lengkap, buat bagian minimal yang dibutuhkan agar chat Mitra bisa berjalan dan diuji, konsisten dengan pola Customer, lalu catat di laporan.
-- **Responsif (mobile-first)** dan nyaman di desktop. Sediakan state **loading (skeleton), kosong, dan error** yang rapi.
+Gunakan layanan pengecekan NIK berikut:
 
-### 6.2 Tata Letak Bubble Chat
-- **Bubble Mitra selalu di sisi kiri** dan **bubble Customer selalu di sisi kanan**, dengan **warna berbeda** untuk masing-masing peran (ambil dari `STYLE.md`).
-- Setiap bubble menampilkan **foto profil** pengirim, dengan **avatar cadangan (inisial nama)** bila belum ada foto.
-- Tampilkan waktu pesan, status terkirim/terbaca, pemisah tanggal, dan pengelompokan pesan beruntun dari pengirim yang sama agar rapi.
-- Bubble foto menampilkan gambar dengan sudut dan proporsi yang rapi, bisa dibuka di lightbox.
-- Pastikan kontras warna dan keterbacaan teks tetap baik.
+```
+GET https://api.glianalabs.com/v1/tools/verify-nik?nik=<NIK 16 digit>
+```
 
-> Catatan keputusan: posisi kiri/kanan ditentukan oleh **peran** (Mitra kiri, Customer kanan), baik dilihat dari sisi Customer maupun sisi Mitra. Pastikan pembeda yang jelas (warna, nama/peran) agar pengguna tidak bingung pesan mana yang miliknya.
+Contoh uji: `nik=3171014102900002`. Layanan ini gratis, tanpa API key, dan memiliki batas laju per IP.
 
-### 6.3 Top Bar Ruang Chat
-- Menampilkan identitas **lawan bicara**: pada sisi Customer menampilkan **Mitra** (foto, nama, penanda terverifikasi, jenis layanan), dan pada sisi Mitra menampilkan **Customer** (foto dan nama).
-- Tombol kembali ke daftar percakapan. Pada sisi Customer, sediakan tautan kembali ke detail layanan terkait.
-- Disarankan menampilkan status online/terakhir aktif atau indikator mengetik bila memungkinkan dengan Pusher.
+Contoh bentuk respons:
 
-### 6.4 Daftar Percakapan
-- Menampilkan foto, nama lawan bicara, pratinjau pesan terakhir (pesan foto ditampilkan sebagai label seperti "Foto"), waktu, dan **badge jumlah belum dibaca**.
-- Urut dari yang terbaru dan **ter-update realtime** saat pesan baru masuk.
-- Sediakan pencarian sederhana pada daftar percakapan.
-- Tambahkan menu **Chat** pada navigasi Customer dan Mitra (bottom bar di mobile, top bar di desktop) lengkap dengan **badge belum dibaca**, mengikuti pola navigasi yang sudah ada.
+```json
+{
+  "ok": true,
+  "format": true,
+  "region": {
+    "kode": "31.71",
+    "kabupaten_kota": "Kota Administrasi Jakarta Pusat",
+    "provinsi": "Daerah Khusus Ibukota Jakarta"
+  },
+  "birth_date": "1990-02-01",
+  "gender": "P",
+  "agrees": {},
+  "notes": [],
+  "note": "Structural check only: ..."
+}
+```
 
-### 6.5 Ruang Chat
-- **Desktop:** tata letak dua panel (daftar percakapan dan ruang chat). **Mobile:** tampilan layar penuh per layar (daftar, lalu ruang chat), dengan input pesan yang tidak tertutup keyboard maupun area aman perangkat.
-- Gulir otomatis ke pesan terbaru saat ada pesan baru, tetapi **jangan memaksa gulir** bila pengguna sedang membaca pesan lama (tampilkan tombol "ke pesan terbaru").
-- Muat pesan lama dengan **pagination saat gulir ke atas** tanpa lompatan posisi.
-- Input pesan: kirim dengan tombol dan tombol Enter, baris baru dengan Shift+Enter, cegah pesan kosong dan pengiriman ganda, serta tombol lampirkan foto.
-- Gunakan **pembaruan optimistis** (pesan langsung tampil dengan status mengirim, lalu terkonfirmasi) dan tampilkan status **gagal kirim dengan opsi coba ulang**.
-- Tandai pesan terbaca otomatis saat ruang chat terbuka dan pengguna melihatnya.
-- Tampilkan pengingat keamanan (lihat 4.3) di ruang chat dengan gaya yang tidak mengganggu.
+### 5.1 Hal Penting yang Harus Dipahami
+- Layanan ini **hanya memeriksa struktur NIK**: format 16 digit, kode wilayah, serta tanggal lahir dan jenis kelamin yang terkandung dalam angka NIK. **Bukan verifikasi Dukcapil.** NIK karangan yang berformat benar tetap lolos.
+- Layanan ini **tidak mengembalikan** nama, tempat lahir, kecamatan, kelurahan/desa, maupun alamat detail. Data tersebut **harus diisi manual** oleh Mitra.
+- Karena itu, **jangan menampilkan atau menulis bahwa KTP/NIK "terverifikasi"**. Gunakan istilah seperti "Format NIK valid". Keaslian identitas tetap ditentukan peninjauan admin atas foto KTP.
+- Jenis kelamin pada respons berupa kode (misalnya `P` untuk perempuan dan `L` untuk laki-laki). Petakan ke label yang sesuai di antarmuka.
 
----
+### 5.2 Kolom yang Terisi Otomatis dari NIK
+- **Tanggal lahir.**
+- **Jenis kelamin.**
+- **Provinsi** dan **Kabupaten/Kota** untuk alamat KTP, dipilihkan otomatis pada dropdown wilayah.
 
-## 7. Data Dummy (Seeder)
+Kolom yang diisi Mitra sendiri: **nama lengkap (sesuai KTP)**, **tempat lahir**, **kecamatan**, **kelurahan/desa**, **alamat detail**, serta data lain yang dibutuhkan.
 
-Perbarui seeder agar fitur bisa diuji tanpa input manual:
-- Gunakan akun **Customer dan Mitra dummy yang sudah ada**, dan tambah bila perlu agar ada beberapa pasangan percakapan.
-- Buat beberapa **percakapan** dengan **pesan teks yang realistis** (negosiasi jam kerja, titik lokasi, dsb.), termasuk sebagian yang belum dibaca agar badge terlihat.
-- Sertakan beberapa **pesan foto** dummy yang melewati alur penyimpanan yang sama (privat dan berformat WebP). Bila tidak ada akses internet, hasilkan gambar placeholder secara lokal.
-- Seeder harus bisa dijalankan berulang tanpa error dan tidak merusak data dummy sebelumnya.
-- Catat akun uji (kredensial dummy) di laporan agar mudah dites dengan dua browser/akun sekaligus.
+### 5.3 Cara Mencocokkan Wilayah
+- **Jangan mencocokkan berdasarkan nama.** Nama provinsi dari layanan NIK bisa berbeda penulisannya dengan data wilayah (misalnya "Daerah Khusus Ibukota Jakarta" dibanding "DKI Jakarta").
+- **Cocokkan berdasarkan kode.** Kode wilayah dari NIK (misalnya `31.71`) berformat sama dengan kode kabupaten/kota di data wilayah. Kode provinsi adalah bagian sebelum titik (`31`). Gunakan kode ini untuk memilihkan provinsi dan kabupaten/kota secara otomatis.
+- Bila kode tidak ditemukan di data wilayah, biarkan dropdown kosong dan minta Mitra memilih manual tanpa error.
 
----
+### 5.4 Perilaku Antarmuka
+- Validasi lokal dulu: hanya angka dan tepat 16 digit.
+- Pengecekan dijalankan lewat **AJAX** saat 16 digit lengkap (atau lewat tombol cek), dengan **indikator loading** dan **pencegahan request ganda atau usang**.
+- Kolom yang terisi dari NIK (tanggal lahir, jenis kelamin) ditandai jelas sebagai terisi otomatis dan **dikunci**. Bila NIK diubah, isian otomatis diperbarui dan pilihan wilayah yang bergantung padanya ikut diatur ulang.
+- Tangani semua kondisi dengan pesan jelas dan tanpa memblokir secara permanen: NIK tidak valid, wilayah tidak dikenali, layanan tidak bisa dihubungi atau timeout, dan batas laju terlampaui. Bila layanan gagal, **izinkan pengisian manual** disertai catatan bahwa pengecekan otomatis tidak tersedia. Peninjauan admin tetap menjadi penentu.
+- **Satu NIK hanya boleh terdaftar pada satu akun Mitra.** Tolak NIK yang sudah terpakai dengan pesan yang tidak membocorkan data pemilik lain.
 
-## 8. Panduan Pengujian
-
-Uji minimal skenario berikut dengan **dua akun yang login bersamaan** (Customer dan Mitra):
-- Pesan teks terkirim dan **muncul realtime** di sisi lawan tanpa reload.
-- Unggah foto valid: progres tampil, hasil muncul realtime, **file tersimpan sebagai `.webp` di penyimpanan privat**, dan tidak bisa diakses lewat URL publik atau tanpa login.
-- Unggah gagal: file lebih dari 2 MB, file bukan gambar, dan file bereksekusi yang menyamar sebagai gambar.
-- Pengguna lain yang **bukan peserta** tidak bisa membuka percakapan, mengikuti channel, maupun mengambil gambar.
-- Badge belum dibaca bertambah dan hilang dengan benar.
-- Koneksi terputus lalu tersambung kembali: tidak ada pesan hilang atau ganda.
-- Tata letak bubble (Mitra kiri, Customer kanan, warna berbeda, foto profil) benar di mobile dan desktop.
-- Top bar menampilkan lawan bicara yang benar di kedua sisi.
-- Tidak ada error di console browser, log Laravel, dan respons API.
+### 5.5 Pemanggilan dari Backend
+- Panggil layanan NIK **melalui backend** (bukan langsung dari browser), dengan batas waktu (timeout), rate limiting milik sendiri, dan penanganan error yang rapi. Alasannya: NIK adalah data sensitif dan perlu dikontrol alurnya, serta menghindari kendala CORS.
+- **Jangan mencatat NIK lengkap di log** dan jangan menyimpan hasil pengecekan di cache bersama.
 
 ---
 
-## 9. Laporan Akhir — Wajib Membuat `REPORT.md`
+## 6. Integrasi Data Wilayah (Dropdown Bertingkat)
 
-Setelah seluruh pengembangan **dan pengujian** selesai, AI Agent **wajib membuat `REPORT.md`** sebagai laporan pekerjaan. Bila `REPORT.md` sudah ada dari tahap sebelumnya, **tambahkan bagian baru untuk tahap chat ini tanpa menghapus isi lama**. Laporan harus jujur, akurat, dan mencerminkan kondisi kode sebenarnya, ditulis dalam Bahasa Indonesia yang jelas.
+Gunakan layanan data wilayah berikut untuk **alamat KTP maupun domisili**:
 
-### 9.1 Isi Minimal
+| Tingkat | Endpoint |
+|---|---|
+| Provinsi | `https://wilayah.id/api/provinces.json` |
+| Kabupaten/Kota | `https://wilayah.id/api/regencies/[KODE_PROVINSI].json` |
+| Kecamatan | `https://wilayah.id/api/districts/[KODE_KABUPATEN].json` |
+| Kelurahan/Desa | `https://wilayah.id/api/villages/[KODE_KECAMATAN].json` |
+
+Bentuk respons seragam: `data` berisi daftar `{ code, name }` dan `meta` berisi tingkat administratif serta tanggal pembaruan. Contoh kode: provinsi `31`, kabupaten/kota `31.74`, kecamatan `31.74.09`, kelurahan/desa `31.74.09.1002`.
+
+Ketentuan:
+- Dropdown **bertingkat (cascading)**: memilih tingkat atas memuat tingkat di bawahnya secara AJAX dan mengosongkan pilihan di bawahnya. Dropdown di bawahnya **nonaktif sampai tingkat atasnya dipilih**.
+- Sediakan **indikator loading**, penanganan error, dan percobaan ulang. Dropdown disarankan **dapat dicari (searchable)** karena daftar bisa panjang.
+- Disarankan **mengambil data wilayah melalui backend dengan cache**, agar cepat, hemat panggilan ke layanan luar, dan tahan terhadap gangguan atau kendala CORS. Pilih pendekatan yang konsisten dengan arsitektur project dan jelaskan alasannya di laporan.
+- Simpan **kode dan nama** setiap tingkat wilayah (bukan nama saja), agar data tetap konsisten bila penulisan nama berubah.
+- Tersedia **kolom alamat detail** (jalan, nomor, RT/RW, dan keterangan lain) pada alamat KTP dan alamat domisili. Kode pos bersifat opsional.
+- Komponen pemilih wilayah **dibuat global dan reusable**, dipakai oleh alamat KTP dan domisili.
+
+---
+
+## 7. Data Fisik Dinamis per Jenis Pekerjaan
+
+Pertanyaan data fisik **bergantung pada jenis pekerjaan yang dipilih** pada langkah 1.
+
+- Kelola pertanyaan sebagai **data terstruktur (bukan ditulis permanen di halaman)**, sehingga mudah diubah dan ditambah. Dukung tipe isian yang umum, seperti angka dengan satuan, pilihan tunggal, pilihan ganda, ya/tidak, dan teks singkat, lengkap dengan status wajib atau opsional dan validasi.
+- Simpan jawaban terhubung ke pendaftaran Mitra dan jenis pekerjaannya.
+- Tampilkan **pertanyaan umum** (misalnya tinggi badan, berat badan, golongan darah, dan kondisi kesehatan yang relevan) ditambah **pertanyaan khusus jenis pekerjaan**. Jangan menanyakan hal yang tidak relevan dengan pekerjaan tersebut.
+
+Contoh arah pertanyaan (AI boleh menyempurnakan agar sesuai dan masuk akal):
+
+| Jenis Pekerjaan | Contoh Pertanyaan |
+|---|---|
+| Kuli Bangunan | Pengalaman (tahun), kemampuan angkat beban, riwayat cedera atau penyakit yang memengaruhi pekerjaan, keahlian spesifik (batu, kayu, cat, dan sebagainya), memiliki alat sendiri |
+| Kuli Serabutan | Jenis pekerjaan yang sanggup dilakukan, pengalaman, kondisi fisik, alergi atau pantangan |
+| Kuli Angkut | Kemampuan angkat beban, pengalaman, riwayat cedera punggung atau sendi, memiliki alat bantu (troli, gerobak) |
+| Perawatan & Pelayanan | Keahlian spesifik, alergi atau kondisi kulit yang relevan, pengalaman, membawa peralatan sendiri |
+| Supir Kendaraan | Jenis dan golongan SIM, masa berlaku SIM, jenis kendaraan yang dikuasai, kebutuhan kacamata, golongan darah, memiliki kendaraan sendiri |
+| Servis Elektronik & Mesin | Bidang servis, pengalaman, peralatan yang dimiliki, kesediaan datang ke lokasi |
+| Kesehatan & Pelayanan | Bidang layanan, pengalaman, kondisi kesehatan umum, riwayat penyakit menular yang relevan, riwayat vaksinasi, kesediaan dan jadwal kerja |
+| Teknologi & Pemrograman | Bidang keahlian, pengalaman, peralatan, kesediaan datang ke lokasi atau jarak jauh |
+| Manajemen & Akuntansi | Bidang keahlian, pengalaman, jenis dokumen atau perangkat lunak yang dikuasai, ketersediaan waktu paruh waktu |
+
+Catatan: data fisik dan kesehatan bersifat sensitif. Terapkan perlindungan seperti di bagian 10 dan jangan menampilkannya ke Customer.
+
+---
+
+## 8. Validasi Berkas dan Peninjauan
+
+### 8.1 Aturan Unggah
+- Unggah **per file lewat AJAX** dengan **pratinjau**, **indikator progres**, **hapus/ganti file**, dan **coba ulang** bila gagal.
+- Persyaratan jumlah dan jenis berkas **mengikuti tingkat** (tabel bagian 3) dan harus divalidasi di **frontend dan backend**. Backend adalah penentu akhir. Pengiriman ditolak bila persyaratan belum terpenuhi.
+- Validasi **tipe file sebenarnya (isi file, bukan hanya ekstensi)**:
+  - Foto: JPG, PNG, atau WebP.
+  - Sertifikasi: PDF atau gambar.
+  - Video: format umum seperti MP4, WebM, atau MOV.
+- **Durasi video minimal 15 detik** per video. Cek di frontend (metadata video) dan di backend bila lingkungan server memungkinkan. Bila durasi tidak bisa diverifikasi di server, catat sebagai keterbatasan di laporan.
+- Tetapkan **batas ukuran dan jumlah maksimum yang wajar** untuk foto, sertifikasi, dan video (misalnya foto dan sertifikasi beberapa MB per file, video puluhan MB), selaraskan dengan batas unggah server, tampilkan pesan yang jelas bila dilanggar, dan **jelaskan angka yang dipilih di laporan**.
+- Foto wajah (selfie) wajib sebagai bukti identitas dan sebagai foto profil. Foto KTP wajib.
+
+### 8.2 Penyimpanan Aman
+- Seluruh berkas, terutama **KTP, selfie, dan sertifikasi**, disimpan di **penyimpanan privat Laravel**, **bukan di penyimpanan publik**, tanpa tautan simbolik publik.
+- Gunakan **nama file acak** yang tidak bisa ditebak. Simpan di database hanya **jalur relatif**, bukan URL publik, beserta jenis berkas, tipe, ukuran, dan (untuk video) durasi.
+- Berkas disajikan lewat **endpoint terautentikasi dengan otorisasi**: hanya pemilik berkas dan admin yang berwenang. Pilih pendekatan yang aman dan konsisten dengan yang dipakai pada fitur chat (misalnya akses terautentikasi atau URL bertanda tangan sementara).
+- Foto profil yang dipakai di tempat lain (chat, katalog) hanya boleh dibuka setelah Mitra disetujui dan lewat mekanisme yang aman. Jelaskan pendekatannya di laporan.
+
+### 8.3 Dukungan untuk Peninjauan Admin (Tahap Berikutnya)
+Panel admin belum dibangun sekarang, tetapi data harus siap:
+- **Semua pendaftaran, di semua tingkat, masuk antrean peninjauan admin.** Tidak ada jalur persetujuan otomatis.
+- Cakupan peninjauan per tingkat: Umum memeriksa KTP, selfie, foto, dan video bukti. Menengah menambah sertifikasi. Tinggi memeriksa sertifikasi dan seluruh bukti.
+- Kolom penunjang peninjauan: waktu pengiriman, peninjau, waktu tinjau, dan alasan penolakan.
+
+---
+
+## 9. Status Pendaftaran
+
+- Saat dikirim, status pendaftaran adalah **pending**. **Mitra tidak langsung aktif** dan **belum dapat memasang katalog**.
+- Siapkan status yang memadai untuk tahap berikutnya: **draft** (belum dikirim), **pending**, **disetujui**, dan **ditolak** (dengan alasan).
+- **Hanya Mitra berstatus disetujui yang boleh tampil di katalog Customer** dan dapat menerima chat atau pesanan.
+- **Berlaku sama untuk semua tingkat, termasuk Umum:** status pendaftaran selalu **pending** setelah dikirim dan hanya berubah menjadi disetujui atau ditolak melalui peninjauan admin. **Jangan membuat mekanisme persetujuan otomatis.** Pesan menunggu verifikasi tampil sama untuk semua tingkat.
+- **Tampilkan di frontend kalimat yang menjelaskan bahwa verifikasi memerlukan waktu beberapa hari kerja**, misalnya:
+  > "Pendaftaran Anda berhasil dikirim dan sedang menunggu verifikasi. Proses ini memerlukan beberapa hari kerja. Anda baru dapat memasang katalog layanan setelah akun disetujui."
+  
+  Kalimat boleh disesuaikan agar sesuai gaya bahasa di `STYLE.md`, tetapi maknanya harus sama.
+- Buat **halaman status** untuk Mitra yang login saat berstatus draft atau pending: menampilkan status terkini, ringkasan pendaftaran, tanggal pengiriman, dan pesan di atas. Mitra draft diarahkan untuk melanjutkan pendaftaran. Mitra berstatus ditolak melihat alasan (bila ada) dengan arahan yang sopan. Bila halaman Mitra yang lain belum ada, cukup halaman status ini yang menjadi tujuan setelah login.
+- **Dummy Mitra dari tahap sebelumnya harus diberi status disetujui** agar katalog dan chat tetap berjalan seperti semula.
+
+---
+
+## 10. Keamanan dan Privasi Data
+
+Data NIK, foto KTP, selfie, dan data kesehatan adalah **data pribadi sensitif**. Terapkan:
+
+- **Enkripsi NIK di database** (enkripsi bawaan Laravel). Untuk memeriksa keunikan NIK tanpa menyimpannya terbuka, gunakan **hash terpisah** yang dapat dicari. Jelaskan pendekatannya di laporan.
+- **Tampilkan NIK sebagian saja** (misalnya empat digit terakhir) setelah dimasukkan, pada ringkasan dan halaman status. Jangan mengirim NIK utuh ke bagian yang tidak membutuhkannya.
+- NIK dan data pribadi **tidak boleh muncul di log, pesan error, atau respons API publik**, dan **tidak boleh terlihat oleh Customer**.
+- Semua endpoint pendaftaran dilindungi autentikasi Sanctum (kecuali pembuatan akun, pengecekan wilayah, dan pengecekan NIK yang bersifat publik) dan memakai **policy** agar Mitra hanya mengakses pendaftarannya sendiri.
+- Terapkan **validasi ketat**, **rate limiting** (terutama pembuatan akun, pengecekan NIK, dan unggah berkas), serta perlindungan terhadap pengiriman ganda.
+- Sediakan **persetujuan penggunaan data pribadi** pada langkah akhir, dengan penjelasan singkat tujuan penggunaan data.
+- Data dummy dan laporan **tidak boleh memuat data pribadi asli**. Gunakan NIK dan identitas rekaan.
+
+---
+
+## 11. Laporan Akhir — Wajib Membuat `REPORT.md`
+
+Setelah seluruh pengembangan **dan pengujian** selesai, AI Agent **wajib membuat `REPORT.md`**. Bila `REPORT.md` sudah ada dari tahap sebelumnya, **tambahkan bagian baru untuk tahap register ini tanpa menghapus isi lama**. Laporan harus jujur, akurat, dan mencerminkan kondisi kode sebenarnya, dalam Bahasa Indonesia yang jelas.
+
+### 11.1 Isi Minimal
 1. **Ringkasan pekerjaan** dan status akhir (selesai, sebagian, atau belum).
-2. **Daftar perubahan lengkap**, dipisahkan antara yang **dibuat baru** dan yang **diubah**, untuk migrasi, model, policy, event, controller, request/validasi, resource, route API, seeder, komponen dan halaman frontend, konfigurasi, serta dependensi. Untuk setiap item tulis: nama file, status (baru/diubah), **penjelasan fungsi dan alasannya**, dan untuk file yang diubah, apa yang berubah.
-3. **Penjelasan cara kerja** alur pesan teks, alur pesan foto (validasi, konversi WebP, penyimpanan privat, penyajian aman), otorisasi channel Pusher, penanda terbaca, dan badge belum dibaca.
-4. **Keputusan desain dan alasan**: aturan keunikan percakapan, pendekatan penyajian gambar privat, penanganan nomor telepon, tata letak bubble, dan asumsi yang diambil.
-5. **Kontrak API dan event realtime**: daftar endpoint, contoh parameter dan respons, serta nama channel dan event beserta bentuk datanya.
-6. **Konfigurasi yang diperlukan**: variabel lingkungan Pusher yang dipakai (hanya nama variabel, tanpa nilai rahasia), variabel yang ditambahkan atau perlu diisi manual (bila ada), hasil verifikasi koneksi Pusher, ekstensi server yang dibutuhkan, dan langkah menjalankan backend, frontend, dan seeder.
-7. **Data dummy dan akun uji.**
-8. **Hasil pengujian** untuk setiap skenario di bagian 8.
-9. **Kepatuhan terhadap instruksi**: daftar centang yang mencocokkan setiap poin `INSTRUCTURE.md` dengan hasil (selesai/sebagian/tidak) dan catatan.
-10. **Keterbatasan, masalah yang diketahui, dan saran tahap berikutnya.**
+2. **Daftar perubahan lengkap**, dipisahkan antara yang **dibuat baru** dan yang **diubah**, untuk migrasi, model, policy, controller, request/validasi, resource, route API, seeder, komponen dan halaman frontend, konfigurasi, dan dependensi. Untuk setiap item tulis: nama file, status (baru/diubah), **penjelasan fungsi dan alasannya**, dan untuk file yang diubah, apa yang berubah.
+3. **Penjelasan alur wizard** langkah demi langkah, termasuk cara kerja draft dan pelanjutan pendaftaran.
+4. **Penjelasan integrasi NIK**: apa yang terisi otomatis, apa yang manual, cara pencocokan wilayah berdasarkan kode, penanganan error atau layanan tidak tersedia, serta penegasan bahwa ini pemeriksaan struktur, bukan verifikasi Dukcapil.
+5. **Penjelasan integrasi wilayah**: pendekatan pengambilan data (langsung atau lewat backend dengan cache) beserta alasannya, dan cara kerja dropdown bertingkat serta opsi "sama dengan alamat KTP".
+6. **Penjelasan data fisik dinamis**: struktur penyimpanan pertanyaan dan jawaban, serta daftar pertanyaan per jenis pekerjaan.
+7. **Penjelasan validasi berkas**: aturan per tingkat, batas ukuran dan jumlah yang dipilih beserta alasannya, cara memvalidasi durasi video, penyimpanan privat, dan cara penyajian berkas yang aman.
+8. **Rancangan status dan kesiapan peninjauan admin**, termasuk penegasan bahwa seluruh tingkat (termasuk Umum) wajib diverifikasi admin, serta penyesuaian pada kode atau seeder tahap sebelumnya yang dulu mengasumsikan Umum otomatis tervalidasi.
+9. **Keputusan keamanan dan privasi**: enkripsi NIK, hash keunikan, penyamaran tampilan, dan akses berkas.
+10. **Keputusan desain dan asumsi** yang diambil.
+11. **Kontrak API**: daftar endpoint beserta contoh parameter dan respons.
+12. **Data dummy dan akun uji** (kredensial dan identitas rekaan).
+13. **Cara menjalankan dan menguji**, beserta **hasil pengujian** untuk setiap skenario di bagian 12.
+14. **Kepatuhan terhadap instruksi**: daftar centang yang mencocokkan setiap poin `INSTRUCTURE.md` dengan hasil (selesai/sebagian/tidak) dan catatan.
+15. **Keterbatasan, masalah yang diketahui, dan saran tahap berikutnya** (misalnya panel admin untuk verifikasi, verifikasi NIK resmi, dan pemasangan katalog oleh Mitra).
 
-### 9.2 Aturan Penulisan
+### 11.2 Aturan Penulisan
 - Jangan menyatakan sesuatu "selesai" bila belum benar-benar dibuat dan diuji. Sebutkan terus terang bagian yang gagal atau menyimpang beserta alasannya.
 - Gunakan Markdown yang rapi (judul bertingkat, tabel, blok kode).
-- **Jangan menyertakan rahasia** (secret Pusher, token, isi `.env`).
+- **Jangan menyertakan rahasia atau data pribadi asli** (token, isi `.env`, NIK asli).
 
 ---
 
-## 10. Checklist Penerimaan (Harus Lolos Semua)
+## 12. Panduan Pengujian
 
-- [ ] Semua file instruksi (`STYLE.md`, `STRUCTURE.md`, `.agents/`, dll.) dan project yang ada sudah dibaca dan diikuti.
-- [ ] Pusher memakai kredensial yang **sudah ada di `.env` backend** (tanpa mengubah atau membuat ulang), cluster `ap1`, secret hanya di backend, dan koneksi sudah diverifikasi berfungsi.
-- [ ] Otorisasi private channel bekerja dengan Sanctum.
-- [ ] Pesan teks terkirim dan diterima **realtime** antara Customer dan Mitra.
-- [ ] Bubble **Mitra di kiri**, **Customer di kanan**, warna berbeda sesuai `STYLE.md`, dan **foto profil** tampil dengan avatar cadangan.
-- [ ] **Top bar** menampilkan lawan bicara yang benar di sisi Customer dan sisi Mitra.
-- [ ] Lampiran foto maksimal **2 MB**, divalidasi di frontend dan backend, diunggah lewat **AJAX** dengan pratinjau dan progres.
-- [ ] Foto berhasil dikonversi ke **`.webp`**, bernama acak, dan disimpan di **penyimpanan privat Laravel** (bukan publik).
-- [ ] Foto hanya bisa dilihat peserta percakapan lewat endpoint terautentikasi atau URL bertanda tangan, dan tidak bisa diakses publik.
-- [ ] Hanya peserta percakapan yang bisa membaca, mengirim, mengikuti channel, dan melihat gambar.
-- [ ] Daftar percakapan, badge belum dibaca, penanda terbaca, dan pagination pesan lama berfungsi.
-- [ ] Tampilan responsif di mobile dan desktop, dengan state loading, kosong, dan error yang rapi.
-- [ ] Komponen chat bersifat global dan dipakai ulang oleh Customer dan Mitra.
-- [ ] Seeder menghasilkan percakapan, pesan teks, dan pesan foto dummy tanpa error.
+Uji minimal skenario berikut:
+
+**Alur dan tingkat**
+- Mendaftar penuh sebagai Mitra pada **masing-masing tiga tingkat** dan satu jenis di tiap tingkat. Pastikan syarat berkas berbeda sesuai tingkat.
+- Menutup halaman di tengah pendaftaran, login ulang, dan **melanjutkan dari langkah terakhir**.
+- Kembali ke langkah sebelumnya tanpa kehilangan data.
+
+**NIK**
+- NIK valid (contoh `3171014102900002`): tanggal lahir, jenis kelamin, provinsi, dan kabupaten/kota terisi benar, dan dropdown dipilihkan berdasarkan kode.
+- NIK kurang atau lebih dari 16 digit, mengandung huruf, kode wilayah tidak dikenal, dan NIK yang sudah terdaftar.
+- Layanan NIK tidak dapat dihubungi atau terkena batas laju: tampil pesan jelas dan **pengisian manual tetap bisa dilakukan**.
+- Mengubah NIK setelah terisi: isian otomatis dan pilihan wilayah ikut diperbarui.
+
+**Wilayah dan alamat**
+- Dropdown bertingkat memuat dan mengosongkan pilihan dengan benar, termasuk kondisi gagal muat dan coba ulang.
+- Checkbox "Sama dengan alamat KTP": dicentang menyalin dan mengunci, diubah alamat KTP ikut berubah, dan dihapus centang membuka kolom untuk diisi sendiri.
+
+**Data fisik dan berkas**
+- Pertanyaan data fisik berubah sesuai jenis pekerjaan.
+- Unggah berkas kurang dari syarat, file bukan gambar atau video yang menyamar, ukuran melebihi batas, dan video kurang dari 15 detik: semuanya ditolak dengan pesan jelas di frontend dan backend.
+- Berkas tersimpan di **penyimpanan privat**, tidak bisa diakses lewat URL publik atau tanpa login, dan tidak bisa diakses oleh pengguna lain.
+
+**Status dan dampak**
+- Setelah kirim: status **pending**, kalimat menunggu verifikasi beberapa hari kerja tampil, dan pengiriman ganda dicegah.
+- Mitra pending **tidak muncul di katalog** dan tidak bisa memasang katalog.
+- **Mitra dummy lama tetap muncul di katalog dan chat tetap berjalan.**
+- Customer tidak dapat melihat NIK atau data pribadi Mitra.
+
+**Umum**
+- Tampilan responsif di mobile dan desktop, serta state loading, kosong, dan error yang rapi.
+- Tidak ada error di console browser, log Laravel, maupun respons API, dan NIK tidak muncul di log.
+
+---
+
+## 13. Checklist Penerimaan (Harus Lolos Semua)
+
+- [ ] Semua file instruksi (`STYLE.md`, `STRUCTURE.md`, `.agents/`, dll.) dan tahap sebelumnya sudah dibaca dan diikuti.
+- [ ] Wizard register berjalan berurutan: pilih tingkat dan jenis, buat akun, identitas dan alamat KTP, domisili, data fisik, validasi berkas, tinjau dan kirim.
+- [ ] Tiga tingkat dan sembilan jenis pekerjaan memakai data yang sudah ada (tanpa duplikasi), dengan syarat berkas sesuai bagian 3.
+- [ ] NIK wajib 16 digit, dicek lewat backend ke layanan NIK, dan **tanggal lahir, jenis kelamin, provinsi, serta kabupaten/kota terisi otomatis**. Nama, tempat lahir, kecamatan, kelurahan/desa, dan alamat detail diisi manual.
+- [ ] Wilayah dicocokkan berdasarkan **kode** (bukan nama) dan tidak ada klaim "terverifikasi Dukcapil" di antarmuka.
+- [ ] Kegagalan layanan NIK atau wilayah tidak memblokir pendaftaran secara permanen (ada pengisian manual dan coba ulang).
+- [ ] Satu NIK hanya untuk satu akun Mitra.
+- [ ] Dropdown provinsi, kabupaten/kota, kecamatan, dan kelurahan/desa bertingkat dan berfungsi untuk alamat KTP dan domisili, lengkap dengan kolom alamat detail.
+- [ ] Checkbox "Sama dengan alamat KTP" berfungsi penuh.
+- [ ] Data fisik dinamis mengikuti jenis pekerjaan dan dikelola sebagai data.
+- [ ] Unggah berkas AJAX dengan pratinjau dan progres; syarat foto, sertifikasi, video (min. 15 detik), KTP, dan selfie divalidasi di frontend dan backend sesuai tingkat.
+- [ ] Berkas tersimpan di **penyimpanan privat**, bernama acak, dan hanya dapat diakses pemilik dan admin lewat endpoint terautentikasi.
+- [ ] Setelah dikirim, status **pending**, kalimat verifikasi beberapa hari kerja tampil di frontend, dan Mitra belum bisa memasang katalog.
+- [ ] Hanya Mitra berstatus disetujui yang tampil di katalog; **dummy Mitra lama sudah disetujui** dan fitur lama tidak rusak.
+- [ ] NIK terenkripsi, ditampilkan sebagian, tidak ada di log, dan tidak terlihat oleh Customer.
+- [ ] **Semua tingkat, termasuk Umum, wajib diverifikasi admin**: tidak ada persetujuan otomatis, dan sisa asumsi lama (Umum otomatis tervalidasi) sudah diselaraskan.
+- [ ] Struktur data siap untuk peninjauan admin tahap berikutnya.
+- [ ] Tampilan sesuai `STYLE.md`, responsif, dan memiliki state loading, kosong, serta error yang rapi.
 - [ ] Tidak ada error di console browser, log Laravel, maupun respons API.
-- [ ] **`REPORT.md` sudah dibuat/diperbarui**, akurat, dan memuat seluruh poin di bagian 9.
+- [ ] **`REPORT.md` sudah dibuat/diperbarui**, akurat, dan memuat seluruh poin di bagian 11.
