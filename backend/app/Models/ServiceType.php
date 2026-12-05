@@ -28,4 +28,10 @@ class ServiceType extends Model
     {
         return $this->hasMany(Service::class);
     }
+
+    /** @return HasMany<PhysicalQuestion, $this> */
+    public function physicalQuestions(): HasMany
+    {
+        return $this->hasMany(PhysicalQuestion::class);
+    }
 }

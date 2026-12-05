@@ -138,7 +138,13 @@ export default function Login() {
         <p className="mt-6 text-sm text-ink-500 text-center">
           Belum punya akun?{' '}
           <a href="/register" className="text-link font-semibold hover:underline">
-            Daftar sekarang
+            Daftar sebagai Customer
+          </a>
+        </p>
+        <p className="mt-2 text-sm text-ink-500 text-center">
+          Ingin jadi Mitra?{' '}
+          <a href="/daftar-mitra" className="text-link font-semibold hover:underline">
+            Daftar sebagai Mitra
           </a>
         </p>
       </main>

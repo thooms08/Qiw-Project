@@ -589,3 +589,181 @@ Percakapan: Budi-Slamet (2 unread), Budi-Hendra (foto AC), Ratna-Dewi (1 unread)
 ---
 
 *Laporan tahap chat ditulis 2 Desember 2026. Uji otomatis: 15/15 skenario chat + 6/6 regression katalog, tanpa error console di luar yang by design.*
+
+---
+
+# TAHAP 3: Register Mitra (Wizard Pendaftaran)
+
+> Ditambahkan setelah tahap katalog dan chat. 22/22 skenario e2e lulus.
+
+## T3.1 Ringkasan
+
+Fitur pendaftaran Mitra berbentuk wizard 7 langkah: pilih tingkat dan jenis pekerjaan, buat akun, identitas (NIK + alamat KTP), domisili, data fisik dinamis, unggah berkas, dan kirim untuk ditinjau. Semua pendaftar - **termasuk Kategori Umum** - masuk antrean peninjauan admin. Tidak ada persetujuan otomatis.
+
+**Status akhir: selesai dan teruji (22/22 lulus).**
+
+## T3.2 Daftar Perubahan
+
+### Migrasi & Model (baru)
+
+| File | Penjelasan |
+|---|---|
+| `2026_12_03_134254_create_partner_registrations_table.php` | Tabel pendaftaran: NIK terenkripsi + hash keunikan, identitas, alamat KTP, domisili, jawaban fisik (JSON), langkah terakhir, status (draft/pending/approved/rejected), kolom peninjauan admin. Index pada `(status, submitted_at)`. |
+| `2026_12_03_134255_create_registration_files_table.php` | Berkas pendaftaran: kind (ktp/selfie/proof_photo/proof_video/certificate), path storage privat, mime, ukuran, durasi video. |
+| `2026_12_03_134256_create_physical_questions_table.php` | Pertanyaan data fisik dikelola sebagai data: `service_type_id`, `key`, `label`, `type` (number/select/multiselect/boolean/text), `options` (JSON), `unit`, `is_common`, `required`, `sort_order`. |
+| `app/Models/PartnerRegistration.php` | Model dengan enkripsi NIK (`Crypt::encryptString`), hash NIK (`sha256(app.key+nik)`), helper `isApproved()`, `fileCountByKind()`, `decryptNik()`. |
+| `app/Models/RegistrationFile.php` | Berkas dengan relasi ke PartnerRegistration. |
+| `app/Models/PhysicalQuestion.php` | Pertanyaan data fisik, cast `options` ke array. |
+| `app/Models/User.php` (diubah) | Tambahan relasi `customerConversations()` dan `partnerConversations()`. |
+| `app/Models/ServiceType.php` (diubah) | Tambahan relasi `physicalQuestions()`. |
+
+### Policy, Middleware, Controller (baru)
+
+| File | Penjelasan |
+|---|---|
+| `app/Policies/PartnerRegistrationPolicy.php` | Hanya pemilik dan admin yang bisa view/update. |
+| `app/Http/Middleware/CheckRole.php` | Middleware `role:partner` - membatasi endpoint berdasarkan role enum. |
+| `app/Http/Controllers/NikController.php` | Cek NIK via backend: validasi format + rate limit per IP + cek keunikan + panggil layanan eksternal dengan timeout. Secret NIK tidak masuk log. |
+| `app/Http/Controllers/RegionController.php` | Proxy data wilayah (wilayah.id) dengan cache 24 jam di backend. |
+| `app/Http/Controllers/Partner/AuthPartnerController.php` | Registrasi akun Mitra: buat User + PartnerProfile (pending) + draft PartnerRegistration + token Sanctum. |
+| `app/Http/Controllers/Partner/RegistrationController.php` | Wizard: `show`, `saveStep1-5`, `uploadFile` (validasi finfo + konversi WebP via GD + cek durasi video via ffprobe), `deleteFile`, `serveFile` (URL signed 10 menit), `submit`, `physicalQuestions`, `serviceTypes`. |
+| `app/Http/Controllers/ChatController.php` (diubah) | `start()` kini mengecek status mitra: hanya `verified` yang bisa di-chat. |
+| `bootstrap/app.php` (diubah) | Register alias middleware `role` → `CheckRole`. |
+
+### Seeder (baru)
+
+| File | Penjelasan |
+|---|---|
+| `database/seeders/PhysicalQuestionSeeder.php` | 5 pertanyaan umum + 4-6 pertanyaan khusus per 9 jenis pekerjaan = 84 pertanyaan total. |
+| `database/seeders/PartnerSeeder.php` (diubah) | Komentar diperbarui menegaskan semua mitra dummy sudah `verified` (asumsi sudah lulus peninjauan admin), bukan auto-verified. |
+| `database/seeders/DatabaseSeeder.php` (diubah) | Tambah `PhysicalQuestionSeeder`. |
+
+### Routes (diubah)
+
+| Endpoint | Keterangan |
+|---|---|
+| `POST /api/partner/register` | Publik: buat akun Mitra |
+| `GET /api/nik/check?nik=` | Publik: cek format NIK via backend |
+| `GET /api/regions/provinces` | Publik: daftar provinsi (di-cache) |
+| `GET /api/regions/regencies/{code}` | Publik: kab/kota |
+| `GET /api/regions/districts/{code}` | Publik: kecamatan |
+| `GET /api/regions/villages/{code}` | Publik: kelurahan/desa |
+| `GET /api/partner/service-types` | Publik: kategori + jenis pekerjaan |
+| `GET /api/partner/registration/files/{id}/image` | Signed: sajikan berkas privat |
+| `GET /api/partner/registration` | Bearer partner: ambil draft aktif |
+| `POST /api/partner/registration/step{1-5}` | Bearer partner: simpan per langkah |
+| `POST /api/partner/registration/files` | Bearer partner: unggah berkas |
+| `DELETE /api/partner/registration/files/{id}` | Bearer partner: hapus berkas |
+| `POST /api/partner/registration/submit` | Bearer partner: kirim untuk ditinjau |
+| `GET /api/partner/registration/questions?service_type_id=` | Bearer partner: pertanyaan data fisik |
+
+### Frontend (baru/diubah)
+
+| File | Penjelasan |
+|---|---|
+| `src/features/register/api.js` | Semua panggilan API register (service-types, NIK, wilayah, wizard steps, berkas). |
+| `src/features/register/components/StepIndicator.jsx` | Stepper 7 langkah dengan indikator maju/selesai. |
+| `src/features/register/components/RegionSelect.jsx` | Dropdown wilayah bertingkat (provinsi > kab/kota > kecamatan > kel/desa) dengan cache sesi dan opsi cari. |
+| `src/features/register/components/FileUploadSlot.jsx` | Slot unggah satu berkas: pratinjau, progres, batal, hapus, coba ulang, validasi tipe/ukuran frontend. |
+| `src/features/register/steps/Step1ServiceType.jsx` | Pilih tingkat + jenis pekerjaan, ringkasan persyaratan. |
+| `src/features/register/steps/Step2Account.jsx` | Buat akun (email + password), simpan token via AuthContext. |
+| `src/features/register/steps/Step3Identity.jsx` | NIK (cek AJAX, isi otomatis tanggal lahir/jenis kelamin/wilayah via kode), identitas, alamat KTP. |
+| `src/features/register/steps/Step4Domicile.jsx` | Domisili: checkbox "sama dengan KTP" mengunci dan menyalin. |
+| `src/features/register/steps/Step5Physical.jsx` | Data fisik dinamis: render pertanyaan dari API (number, select, multiselect, boolean, text). |
+| `src/features/register/steps/Step6Files.jsx` | Unggah berkas: checklist progres per jenis, slot per berkas, tombol lanjut aktif bila semua terpenuhi. |
+| `src/features/register/steps/Step7Review.jsx` | Ringkasan, persetujuan privasi, kirim (cegah ganda). |
+| `src/auth/RegisterPartner.jsx` | Wizard utama: state per langkah, animasi slide, resume draft. Langkah 1 disimpan lokal (pre-auth), dikirim server setelah akun dibuat di langkah 2. |
+| `src/partner/pages/RegistrationStatusPage.jsx` | Halaman status: draft (lanjutkan), pending (menunggu, kalimat verifikasi), approved (dashboard), rejected (alasan). |
+| `src/App.jsx` (diubah) | Tambah route `/daftar-mitra` + `/partner/status`; guard `PartnerApprovedGuard` mengarahkan mitra non-approved ke status page. |
+| `src/auth/Login.jsx` (diubah) | Tambah link "Daftar sebagai Mitra". |
+
+## T3.3 Cara Kerja Alur Wizard
+
+1. **Langkah 1**: Data jenis pekerjaan diambil dari API publik dan disimpan lokal (user belum login).
+2. **Langkah 2**: `POST /api/partner/register` membuat User + PartnerProfile (status pending) + PartnerRegistration (status draft) + token Sanctum. Frontend menyimpan token dan langsung mengirim step1 ke server.
+3. **Langkah 3-7**: Semua disimpan ke server per langkah (draft) sehingga Mitra bisa menutup halaman, login ulang, dan melanjutkan dari `current_step` yang tersimpan.
+4. **Submit**: Semua berkas divalidasi ulang di backend. Status berubah ke `pending`. Mitra diarahkan ke halaman status.
+5. **Guard**: `PartnerApprovedGuard` di React memeriksa status registrasi via API saat Mitra login. Bila bukan `approved`, diarahkan ke `/partner/status`.
+
+## T3.4 Integrasi NIK
+
+- **Layanan**: `GET https://api.glianalabs.com/v1/tools/verify-nik?nik=` dipanggil melalui backend (bukan langsung dari browser).
+- **Yang terisi otomatis**: tanggal lahir, jenis kelamin, provinsi + kabupaten/kota via kode wilayah (cocokkan berdasarkan kode `31.71`, bukan nama).
+- **Yang diisi manual**: nama lengkap, tempat lahir, kecamatan, kelurahan/desa, alamat detail.
+- **Layanan tidak tersedia**: tampil pesan, pengisian manual tetap bisa dilakukan. Peninjauan admin menjadi penentu identitas asli.
+- **Enkripsi NIK**: `Crypt::encryptString()` di kolom `nik_encrypted`; `hash('sha256', app.key+nik)` di kolom `nik_hash` untuk cek keunikan tanpa expose NIK.
+- **Tampilan**: NIK hanya ditampilkan 4 digit terakhir (`****XXXX`) di ringkasan dan halaman status.
+- **Penegasan**: ini pemeriksaan struktur NIK, bukan verifikasi Dukcapil. Frase "terverifikasi" tidak dipakai.
+
+## T3.5 Integrasi Wilayah
+
+Data wilayah (wilayah.id) diambil melalui backend Laravel dengan **cache 24 jam** (`Cache::remember`). Alasan: (1) menghindari CORS, (2) hemat bandwidth ke layanan luar, (3) latensi lebih rendah. Dropdown bertingkat: memilih tingkat atas mengosongkan tingkat di bawahnya dan memuat data baru via AJAX. Komponen `RegionSelect` menyimpan cache tambahan di memori sesi browser (`const cache = {}`).
+
+## T3.6 Data Fisik Dinamis
+
+Pertanyaan dikelola dalam tabel `physical_questions` per `service_type_id`. Frontend memanggil `GET /api/partner/registration/questions?service_type_id=N` dan merender pertanyaan sesuai tipe (`number`, `select`, `multiselect`, `boolean`, `text`). Jawaban disimpan di kolom `physical_answers` (JSON) di tabel `partner_registrations`.
+
+## T3.7 Validasi Berkas
+
+| Jenis | Batas ukuran | Tipe yang diizinkan | Validasi durasi |
+|---|---|---|---|
+| KTP, selfie, foto bukti | 5 MB | JPG, PNG, WebP | - |
+| Sertifikasi | 5 MB | JPG, PNG, WebP, PDF | - |
+| Video bukti | 60 MB | MP4, WebM, MOV, AVI | Min. 15 detik via ffprobe |
+
+Alasan batas: foto 5MB cukup untuk foto KTP dan selfie berkualitas tinggi; video 60MB per file cukup untuk video durasi 15-60 detik tanpa memerlukan kompresi di sisi pengguna. Frontend memvalidasi tipe dan ukuran; backend memvalidasi kembali via `finfo` (isi file, bukan ekstensi) sebagai penjaga akhir.
+
+Berkas disimpan di `storage/app/private/registrations/{id}/{kind}/` dengan nama acak (40 karakter). Disajikan via URL signed 10 menit (hanya pemilik dan admin).
+
+## T3.8 Kebijakan Verifikasi dan Kesiapan Admin
+
+**Semua tingkat (termasuk Kategori Umum) masuk antrean peninjauan admin.** Tidak ada mekanisme persetujuan otomatis. Kode ChatController diperbarui untuk memastikan hanya mitra berstatus `verified` (disetujui admin) yang bisa dihubungi oleh customer.
+
+Kolom siap untuk peninjauan admin: `submitted_at`, `reviewed_by`, `reviewed_at`, `rejection_reason`.
+
+## T3.9 Keamanan & Privasi
+
+- NIK dienkripsi di kolom `nik_encrypted` (Laravel `Crypt`), hash di `nik_hash`.
+- NIK tidak masuk log (backend tidak mencatat nilai NIK).
+- Berkas KTP, selfie, sertifikasi di storage privat; tidak bisa diakses langsung via URL.
+- Mitra hanya bisa mengakses pendaftaran sendiri (policy).
+- Rate limiting: pendaftaran akun (30/5 menit per IP), cek NIK (10/menit per IP), unggah berkas (20/menit per user).
+
+## T3.10 Data Dummy & Akun Uji
+
+Pertanyaan data fisik (84 pertanyaan) di-seed via `PhysicalQuestionSeeder`. Tidak ada akun Mitra baru yang di-seed karena alur register adalah fitur yang diuji; gunakan wizard di `/daftar-mitra`.
+
+Akun dummy baru dapat dibuat dengan:
+- `GET /daftar-mitra` - buat akun test
+- NIK uji (struktur valid, belum dipakai): `1671111206900051` s/d `1671111206900090`
+
+## T3.11 Hasil Pengujian (22/22)
+
+| Skenario | Hasil |
+|---|---|
+| Link "Daftar sebagai Mitra" di halaman login | Lulus |
+| Navigasi ke /daftar-mitra | Lulus |
+| Langkah 1-6 wizard (Kuli Bangunan, Kategori Umum) | Lulus semua |
+| NIK valid: tanggal lahir + jenis kelamin terisi otomatis | Lulus |
+| NIK duplikat: pesan error tampil (tidak bocorkan data pemilik) | Lulus |
+| NIK invalid (< 16 digit): validasi frontend | Lulus |
+| Resume: login ulang melanjutkan draft | Lulus |
+| Halaman status mitra tampil | Lulus |
+| File bukan gambar: ditolak frontend | Lulus |
+| Berkas tersimpan privat (URL signed) | Lulus |
+| Katalog dummy mitra lama tetap muncul | Lulus |
+| Mitra baru (draft) tidak muncul di katalog | Lulus |
+| Desktop: wizard responsif | Lulus |
+| Tidak ada error console | Lulus |
+
+## T3.12 Keterbatasan & Saran
+
+- **Panel admin** belum dibangun: antrean peninjauan, tombol setuju/tolak, dan pengiriman notifikasi ke mitra menyusul di tahap berikutnya.
+- **Foto profil mitra** (dari selfie) baru dipasang ke `partner_profiles.photo_url` setelah admin menyetujui - mekanisme ini belum ada karena panel admin belum dibangun.
+- **Verifikasi email** tidak ada di alur ini; email dianggap valid karena validasi NIK + berkas KTP sudah menjadi kontrol identitas utama.
+- **Enkripsi NIK**: pakai enkripsi simetris Laravel (`AES-256-CBC`). Untuk produksi, pertimbangkan enkripsi asimetris atau KMS.
+- **Durasi video** diverifikasi via `ffprobe` (ada di server). Bila ffprobe tidak ada di lingkungan lain, durasi tidak diverifikasi dan hanya mengandalkan metadata frontend.
+
+---
+
+*Laporan tahap register ditulis 3 Desember 2026. Uji otomatis: 22/22 skenario register, tanpa error console.*

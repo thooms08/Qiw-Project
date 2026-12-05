@@ -1,7 +1,9 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './features/auth/AuthContext';
+import { useEffect, useState } from 'react';
 import RequireAuth from './features/auth/RequireAuth';
 import Login from './auth/Login';
+import RegisterPartner from './auth/RegisterPartner';
 import CustomerLayout from './customer/CustomerLayout';
 import HomePage from './customer/pages/HomePage';
 import CatalogPage from './customer/pages/CatalogPage';
@@ -15,7 +17,9 @@ import PartnerHomePage from './partner/pages/HomePage';
 import PartnerChatPage from './partner/pages/ChatPage';
 import PartnerProfilPage from './partner/pages/ProfilPage';
 import PartnerPlaceholderPage from './partner/pages/PlaceholderPage';
+import RegistrationStatusPage from './partner/pages/RegistrationStatusPage';
 import { ChatRoomPanel } from './features/chat/components/ChatScreen';
+import { getRegistrationRequest } from './features/register/api';
 
 /**
  * RootRedirect — pengguna yang sudah login tapi buka "/" akan diarahkan
@@ -36,6 +40,17 @@ export default function App() {
         <Routes>
           {/* Halaman publik */}
           <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+          <Route path="/daftar-mitra" element={<RegisterPartner />} />
+
+          {/* Halaman status pendaftaran Mitra (sebelum approved) */}
+          <Route
+            path="/partner/status"
+            element={
+              <RequireAuth requiredRole="partner">
+                <RegistrationStatusPage />
+              </RequireAuth>
+            }
+          />
 
           {/* Area customer */}
           <Route
@@ -57,12 +72,12 @@ export default function App() {
             <Route path="profil" element={<ProfilPage />} />
           </Route>
 
-          {/* Area mitra */}
+          {/* Area mitra: hanya mitra berstatus approved */}
           <Route
             path="/partner"
             element={
               <RequireAuth requiredRole="partner">
-                <PartnerLayout />
+                <PartnerApprovedGuard />
               </RequireAuth>
             }
           >
@@ -80,6 +95,33 @@ export default function App() {
       </AuthProvider>
     </BrowserRouter>
   );
+}
+
+/**
+ * Guard: mitra yang belum approved diarahkan ke halaman status.
+ * Dicek lewat API saat mount agar selalu sinkron dengan backend.
+ */
+/**
+ * Guard: mitra yang belum approved diarahkan ke halaman status.
+ */
+function PartnerApprovedGuard() {
+  const navigate = useNavigate();
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    getRegistrationRequest()
+      .then((reg) => {
+        if (reg.status !== 'approved') {
+          navigate('/partner/status', { replace: true });
+        } else {
+          setReady(true);
+        }
+      })
+      .catch(() => setReady(true));
+  }, [navigate]);
+
+  if (!ready) return null;
+  return <PartnerLayout />;
 }
 
 /**

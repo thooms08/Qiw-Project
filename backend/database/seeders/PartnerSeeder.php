@@ -13,7 +13,13 @@ use Illuminate\Support\Facades\Hash;
 
 /**
  * Seeder mitra: akun user + profil, media bukti, sertifikasi,
- * dan status verifikasi (umum otomatis, menengah/tinggi manual).
+ * dan status verifikasi.
+ *
+ * KEBIJAKAN: sejak tahap register, SEMUA tingkat (termasuk Umum)
+ * wajib diverifikasi admin. Mitra dummy di sini berstatus verified
+ * karena diasumsikan SUDAH lulus peninjauan admin sebelumnya
+ * (agar katalog & chat dari tahap sebelumnya tetap berjalan).
+ * Tidak ada mekanisme persetujuan otomatis di alur register.
  */
 class PartnerSeeder extends Seeder
 {

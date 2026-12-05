@@ -1,0 +1,628 @@
+<?php
+
+namespace App\Http\Controllers\Partner;
+
+use App\Http\Controllers\Controller;
+use App\Models\Category;
+use App\Models\PartnerRegistration;
+use App\Models\PhysicalQuestion;
+use App\Models\RegistrationFile;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
+
+/**
+ * Alur wizard pendaftaran Mitra (langkah 1–7).
+ * Setiap langkah disimpan ke server (draft) sehingga Mitra bisa resume.
+ */
+class RegistrationController extends Controller
+{
+    // Batas ukuran berkas
+    private const MAX_PHOTO_MB = 5;     // KTP, selfie, foto bukti, sertifikasi
+
+    private const MAX_VIDEO_MB = 60;    // video bukti
+
+    private const MIN_VIDEO_SECONDS = 15;
+
+    // Jumlah berkas per tingkat (sesuai instruksi)
+    private const REQUIREMENTS = [
+        'low' => ['proof_photo' => 3, 'proof_video' => 1, 'certificate' => 0],
+        'medium' => ['proof_photo' => 4, 'proof_video' => 1, 'certificate' => 1],
+        'high' => ['proof_photo' => 5, 'proof_video' => 2, 'certificate' => 2],
+    ];
+
+    // -------------------------------------------------------------------------
+    // Ambil / buat pendaftaran aktif Mitra
+    // -------------------------------------------------------------------------
+
+    public function show(Request $request): JsonResponse
+    {
+        $registration = $this->getOrCreateRegistration($request->user()->id);
+        $registration->load(['serviceType.category', 'files']);
+
+        return response()->json([
+            'registration' => $this->registrationPayload($registration),
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Langkah 1: pilih tingkat + jenis pekerjaan
+    // -------------------------------------------------------------------------
+
+    public function saveStep1(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'service_type_id' => ['required', 'integer', 'exists:service_types,id'],
+        ]);
+
+        $registration = $this->getOrCreateRegistration($request->user()->id);
+
+        $registration->update([
+            'service_type_id' => $validated['service_type_id'],
+            'current_step' => max($registration->current_step, 2),
+        ]);
+
+        $registration->load('serviceType.category');
+
+        return response()->json([
+            'registration' => $this->registrationPayload($registration),
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Langkah 3: identitas (NIK) + alamat KTP
+    // -------------------------------------------------------------------------
+
+    public function saveStep3(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'nik' => ['required', 'digits:16'],
+            'full_name' => ['required', 'string', 'max:100'],
+            'birth_place' => ['nullable', 'string', 'max:60'],
+            'birth_date' => ['nullable', 'date'],
+            'gender' => ['nullable', 'in:L,P'],
+            'ktp_province_code' => ['required', 'string', 'max:10'],
+            'ktp_province_name' => ['required', 'string', 'max:100'],
+            'ktp_regency_code' => ['required', 'string', 'max:10'],
+            'ktp_regency_name' => ['required', 'string', 'max:100'],
+            'ktp_district_code' => ['nullable', 'string', 'max:20'],
+            'ktp_district_name' => ['nullable', 'string', 'max:100'],
+            'ktp_village_code' => ['nullable', 'string', 'max:20'],
+            'ktp_village_name' => ['nullable', 'string', 'max:100'],
+            'ktp_address_detail' => ['required', 'string', 'max:255'],
+            'ktp_postal_code' => ['nullable', 'string', 'max:10'],
+        ]);
+
+        $registration = $this->getOrCreateRegistration($request->user()->id);
+
+        // Cek keunikan NIK (kecuali untuk pendaftaran ini sendiri)
+        $nikHash = PartnerRegistration::nikHash($validated['nik']);
+        $taken = PartnerRegistration::where('nik_hash', $nikHash)
+            ->where('id', '!=', $registration->id)
+            ->exists();
+
+        if ($taken) {
+            return response()->json([
+                'message' => 'Validasi gagal.',
+                'errors' => ['nik' => ['NIK ini sudah terdaftar pada satu akun Mitra. Gunakan NIK lain atau hubungi bantuan.']],
+            ], 422);
+        }
+
+        $registration->update([
+            'nik_encrypted' => PartnerRegistration::encryptNik($validated['nik']),
+            'nik_hash' => $nikHash,
+            'full_name' => $validated['full_name'],
+            'birth_place' => $validated['birth_place'] ?? null,
+            'birth_date' => $validated['birth_date'] ?? null,
+            'gender' => $validated['gender'] ?? null,
+            'ktp_province_code' => $validated['ktp_province_code'],
+            'ktp_province_name' => $validated['ktp_province_name'],
+            'ktp_regency_code' => $validated['ktp_regency_code'],
+            'ktp_regency_name' => $validated['ktp_regency_name'],
+            'ktp_district_code' => $validated['ktp_district_code'] ?? null,
+            'ktp_district_name' => $validated['ktp_district_name'] ?? null,
+            'ktp_village_code' => $validated['ktp_village_code'] ?? null,
+            'ktp_village_name' => $validated['ktp_village_name'] ?? null,
+            'ktp_address_detail' => $validated['ktp_address_detail'],
+            'ktp_postal_code' => $validated['ktp_postal_code'] ?? null,
+            'current_step' => max($registration->current_step, 4),
+        ]);
+
+        // Update nama di tabel users
+        $request->user()->update(['name' => $validated['full_name']]);
+
+        return response()->json([
+            'registration' => $this->registrationPayload($registration->fresh()),
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Langkah 4: alamat domisili
+    // -------------------------------------------------------------------------
+
+    public function saveStep4(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'domicile_same_as_ktp' => ['required', 'boolean'],
+            'domicile_province_code' => ['required_if:domicile_same_as_ktp,false', 'nullable', 'string', 'max:10'],
+            'domicile_province_name' => ['required_if:domicile_same_as_ktp,false', 'nullable', 'string', 'max:100'],
+            'domicile_regency_code' => ['required_if:domicile_same_as_ktp,false', 'nullable', 'string', 'max:10'],
+            'domicile_regency_name' => ['required_if:domicile_same_as_ktp,false', 'nullable', 'string', 'max:100'],
+            'domicile_district_code' => ['nullable', 'string', 'max:20'],
+            'domicile_district_name' => ['nullable', 'string', 'max:100'],
+            'domicile_village_code' => ['nullable', 'string', 'max:20'],
+            'domicile_village_name' => ['nullable', 'string', 'max:100'],
+            'domicile_address_detail' => ['required_if:domicile_same_as_ktp,false', 'nullable', 'string', 'max:255'],
+            'domicile_postal_code' => ['nullable', 'string', 'max:10'],
+        ]);
+
+        $registration = $this->getOrCreateRegistration($request->user()->id);
+        $registration->update(array_merge($validated, [
+            'current_step' => max($registration->current_step, 5),
+        ]));
+
+        return response()->json([
+            'registration' => $this->registrationPayload($registration->fresh()),
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Langkah 5: data fisik
+    // -------------------------------------------------------------------------
+
+    public function saveStep5(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'physical_answers' => ['present', 'array'],
+        ]);
+
+        $registration = $this->getOrCreateRegistration($request->user()->id);
+        $registration->update([
+            'physical_answers' => $validated['physical_answers'],
+            'current_step' => max($registration->current_step, 6),
+        ]);
+
+        return response()->json([
+            'registration' => $this->registrationPayload($registration->fresh()),
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Langkah 6: unggah berkas
+    // -------------------------------------------------------------------------
+
+    public function uploadFile(Request $request): JsonResponse
+    {
+        $request->validate([
+            'kind' => ['required', 'in:ktp,selfie,proof_photo,proof_video,certificate'],
+            'file' => ['required', 'file'],
+        ]);
+
+        // Rate limit unggah per user
+        if (RateLimiter::tooManyAttempts('upload-reg:'.$request->user()->id, 20)) {
+            return response()->json([
+                'message' => 'Terlalu banyak unggahan. Tunggu sebentar.',
+            ], 429);
+        }
+        RateLimiter::hit('upload-reg:'.$request->user()->id, 60);
+
+        $registration = $this->getOrCreateRegistration($request->user()->id);
+
+        $file = $request->file('file');
+        $kind = $request->input('kind');
+
+        // Validasi tipe isi file (bukan ekstensi)
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath());
+        $isImage = in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true);
+        $isPdf = $mime === 'application/pdf';
+        $isVideo = in_array($mime, ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo'], true);
+
+        // Validasi tipe sesuai kind
+        if (in_array($kind, ['ktp', 'selfie', 'proof_photo'], true) && ! $isImage) {
+            return response()->json([
+                'message' => 'File harus berupa gambar (JPG, PNG, atau WebP).',
+            ], 422);
+        }
+        if ($kind === 'certificate' && ! $isImage && ! $isPdf) {
+            return response()->json([
+                'message' => 'Sertifikasi harus berupa gambar (JPG, PNG, WebP) atau PDF.',
+            ], 422);
+        }
+        if ($kind === 'proof_video' && ! $isVideo) {
+            return response()->json([
+                'message' => 'Video harus berformat MP4, WebM, MOV, atau AVI.',
+            ], 422);
+        }
+
+        // Validasi ukuran
+        $maxBytes = $kind === 'proof_video'
+            ? self::MAX_VIDEO_MB * 1024 * 1024
+            : self::MAX_PHOTO_MB * 1024 * 1024;
+        if ($file->getSize() > $maxBytes) {
+            $limitMb = $kind === 'proof_video' ? self::MAX_VIDEO_MB : self::MAX_PHOTO_MB;
+
+            return response()->json([
+                'message' => "Ukuran file maksimal {$limitMb} MB.",
+            ], 422);
+        }
+
+        // Durasi video via ffprobe
+        $durationSeconds = null;
+        if ($kind === 'proof_video') {
+            $durationSeconds = $this->getVideoDuration($file->getRealPath());
+            if ($durationSeconds !== null && $durationSeconds < self::MIN_VIDEO_SECONDS) {
+                return response()->json([
+                    'message' => 'Durasi video minimal '.self::MIN_VIDEO_SECONDS.' detik.',
+                ], 422);
+            }
+        }
+
+        // Simpan ke storage privat dengan nama acak
+        $ext = match (true) {
+            $isImage => 'webp',
+            $isPdf => 'pdf',
+            default => $file->getClientOriginalExtension() ?: 'bin',
+        };
+        $folder = "registrations/{$registration->id}/{$kind}";
+        $filename = Str::random(40).".{$ext}";
+        $storagePath = "{$folder}/{$filename}";
+
+        // Konversi gambar ke WebP saat menyimpan (kecuali PDF)
+        if ($isImage) {
+            $this->saveAsWebp($file->getRealPath(), $mime, $storagePath);
+        } else {
+            Storage::disk('local')->put($storagePath, file_get_contents($file->getRealPath()));
+        }
+
+        // Selfie tersimpan sebagai berkas pendaftaran; foto profil
+        // (dipakai chat/katalog) baru dipasang SETELAH akun disetujui admin.
+        // (Tahap peninjauan admin yang memasangnya - lihat REPORT.)
+
+        $regFile = RegistrationFile::create([
+            'registration_id' => $registration->id,
+            'kind' => $kind,
+            'path' => $storagePath,
+            'mime' => $mime,
+            'size' => $file->getSize(),
+            'duration_seconds' => $durationSeconds,
+        ]);
+
+        return response()->json([
+            'file' => [
+                'id' => $regFile->id,
+                'kind' => $regFile->kind,
+                'size' => $regFile->size,
+                'duration_seconds' => $regFile->duration_seconds,
+                'url' => $this->signedFileUrl($regFile->id),
+            ],
+        ], 201);
+    }
+
+    public function deleteFile(Request $request, int $fileId): JsonResponse
+    {
+        $registration = $this->getOrCreateRegistration($request->user()->id);
+        $file = RegistrationFile::where('id', $fileId)
+            ->where('registration_id', $registration->id)
+            ->firstOrFail();
+
+        Storage::disk('local')->delete($file->path);
+        $file->delete();
+
+        return response()->json(['deleted' => true]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Ambil berkas via URL signed
+    // -------------------------------------------------------------------------
+
+    public function serveFile(Request $request, int $fileId)
+    {
+        abort_unless($request->hasValidSignature(), 403, 'Tautan berkas tidak valid atau kedaluwarsa.');
+
+        $file = RegistrationFile::findOrFail($fileId);
+        $registration = $file->registration;
+
+        if ($registration->user_id !== $request->user()->id) {
+            abort(403, 'Tidak berhak mengakses berkas ini.');
+        }
+
+        if (! Storage::disk('local')->exists($file->path)) {
+            abort(404, 'Berkas tidak ditemukan.');
+        }
+
+        $contentType = match (true) {
+            $file->mime === 'application/pdf' => 'application/pdf',
+            str_contains($file->path, '.webp') => 'image/webp',
+            str_contains($file->path, '.mp4') => 'video/mp4',
+            str_contains($file->path, '.webm') => 'video/webm',
+            default => 'application/octet-stream',
+        };
+
+        return response()->file(
+            Storage::disk('local')->path($file->path),
+            ['Content-Type' => $contentType, 'Cache-Control' => 'private, max-age=600']
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Langkah 7: submit (kirim untuk ditinjau)
+    // -------------------------------------------------------------------------
+
+    public function submit(Request $request): JsonResponse
+    {
+        $request->validate([
+            'consent' => ['required', 'accepted'],
+        ]);
+
+        $registration = $this->getOrCreateRegistration($request->user()->id);
+        $registration->load(['serviceType.category', 'files']);
+
+        if (! $registration->isDraft()) {
+            return response()->json([
+                'message' => 'Pendaftaran sudah dikirim.',
+            ], 422);
+        }
+
+        // Validasi kelengkapan berkas
+        $errors = $this->validateRequirements($registration);
+        if (! empty($errors)) {
+            return response()->json([
+                'message' => 'Berkas belum lengkap.',
+                'requirement_errors' => $errors,
+            ], 422);
+        }
+
+        DB::transaction(function () use ($registration) {
+            $registration->update([
+                'status' => 'pending',
+                'submitted_at' => now(),
+                'current_step' => 7,
+            ]);
+        });
+
+        return response()->json([
+            'registration' => $this->registrationPayload($registration->fresh()),
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Helper: ambil data fisik untuk jenis pekerjaan
+    // -------------------------------------------------------------------------
+
+    public function physicalQuestions(Request $request): JsonResponse
+    {
+        $serviceTypeId = (int) $request->query('service_type_id');
+        if (! $serviceTypeId) {
+            return response()->json(['questions' => []]);
+        }
+
+        $questions = PhysicalQuestion::where('service_type_id', $serviceTypeId)
+            ->orderBy('sort_order')
+            ->get();
+
+        return response()->json([
+            'questions' => $questions->map(fn ($q) => [
+                'key' => $q->key,
+                'label' => $q->label,
+                'type' => $q->type,
+                'options' => $q->options,
+                'unit' => $q->unit,
+                'is_common' => $q->is_common,
+                'required' => $q->required,
+            ]),
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Daftar kategori + jenis pekerjaan (untuk langkah 1)
+    // -------------------------------------------------------------------------
+
+    public function serviceTypes(): JsonResponse
+    {
+        $categories = Category::query()
+            ->with(['serviceTypes' => fn ($q) => $q->orderBy('sort_order')])
+            ->orderBy('sort_order')
+            ->get();
+
+        return response()->json([
+            'categories' => $categories->map(fn ($cat) => [
+                'name' => $cat->name,
+                'slug' => $cat->slug,
+                'risk_level' => $cat->risk_level,
+                'min_photos' => $cat->min_photos,
+                'min_videos' => $cat->min_videos,
+                'min_certificates' => $cat->min_certificates,
+                'types' => $cat->serviceTypes->map(fn ($t) => [
+                    'id' => $t->id,
+                    'name' => $t->name,
+                    'slug' => $t->slug,
+                    'icon' => $t->icon,
+                ])->values(),
+            ]),
+        ]);
+    }
+
+    // =========================================================================
+    // Private helpers
+    // =========================================================================
+
+    private function getOrCreateRegistration(int $userId): PartnerRegistration
+    {
+        return PartnerRegistration::firstOrCreate(
+            ['user_id' => $userId],
+            [
+                'nik_encrypted' => PartnerRegistration::encryptNik('PENDING-'.$userId),
+                'nik_hash' => PartnerRegistration::nikHash('PENDING-'.$userId),
+                'full_name' => 'Mitra',
+            ]
+        );
+    }
+
+    private function validateRequirements(PartnerRegistration $registration): array
+    {
+        $errors = [];
+        $riskLevel = $registration->serviceType?->category?->risk_level ?? 'low';
+        $req = self::REQUIREMENTS[$riskLevel] ?? self::REQUIREMENTS['low'];
+        $counts = $registration->fileCountByKind();
+
+        if ($counts['ktp'] < 1) {
+            $errors[] = 'Foto KTP belum diunggah.';
+        }
+        if ($counts['selfie'] < 1) {
+            $errors[] = 'Foto wajah (selfie) belum diunggah.';
+        }
+        if ($counts['proof_photo'] < $req['proof_photo']) {
+            $errors[] = "Foto bukti kurang. Butuh minimal {$req['proof_photo']}, baru ada {$counts['proof_photo']}.";
+        }
+        if ($counts['proof_video'] < $req['proof_video']) {
+            $errors[] = "Video bukti kurang. Butuh minimal {$req['proof_video']}, baru ada {$counts['proof_video']}.";
+        }
+        if ($req['certificate'] > 0 && $counts['certificate'] < $req['certificate']) {
+            $errors[] = "Sertifikasi kurang. Butuh minimal {$req['certificate']}, baru ada {$counts['certificate']}.";
+        }
+        if (empty($registration->full_name) || $registration->nik_hash === PartnerRegistration::nikHash('PENDING-'.$registration->user_id)) {
+            $errors[] = 'Data identitas (NIK dan nama lengkap) belum diisi.';
+        }
+        if (! $registration->service_type_id) {
+            $errors[] = 'Jenis pekerjaan belum dipilih.';
+        }
+
+        return $errors;
+    }
+
+    private function registrationPayload(PartnerRegistration $registration): array
+    {
+        $riskLevel = $registration->serviceType?->category?->risk_level ?? null;
+        $req = $riskLevel ? (self::REQUIREMENTS[$riskLevel] ?? self::REQUIREMENTS['low']) : null;
+        $counts = $registration->files->isNotEmpty() ? $registration->fileCountByKind() : null;
+
+        // NIK: tampilkan 4 digit terakhir saja
+        $nikMasked = null;
+        try {
+            if ($registration->nik_encrypted && ! str_starts_with($registration->decryptNik(), 'PENDING-')) {
+                $nik = $registration->decryptNik();
+                $nikMasked = str_repeat('*', 12).substr($nik, -4);
+            }
+        } catch (\Throwable) {
+        }
+
+        return [
+            'id' => $registration->id,
+            'status' => $registration->status,
+            'current_step' => $registration->current_step,
+            'nik_masked' => $nikMasked,
+            'full_name' => $registration->full_name,
+            'birth_date' => $registration->birth_date?->toDateString(),
+            'gender' => $registration->gender,
+            'birth_place' => $registration->birth_place,
+            'ktp' => [
+                'province_code' => $registration->ktp_province_code,
+                'province_name' => $registration->ktp_province_name,
+                'regency_code' => $registration->ktp_regency_code,
+                'regency_name' => $registration->ktp_regency_name,
+                'district_code' => $registration->ktp_district_code,
+                'district_name' => $registration->ktp_district_name,
+                'village_code' => $registration->ktp_village_code,
+                'village_name' => $registration->ktp_village_name,
+                'address_detail' => $registration->ktp_address_detail,
+                'postal_code' => $registration->ktp_postal_code,
+            ],
+            'domicile_same_as_ktp' => $registration->domicile_same_as_ktp,
+            'domicile' => [
+                'province_code' => $registration->domicile_province_code,
+                'province_name' => $registration->domicile_province_name,
+                'regency_code' => $registration->domicile_regency_code,
+                'regency_name' => $registration->domicile_regency_name,
+                'district_code' => $registration->domicile_district_code,
+                'district_name' => $registration->domicile_district_name,
+                'village_code' => $registration->domicile_village_code,
+                'village_name' => $registration->domicile_village_name,
+                'address_detail' => $registration->domicile_address_detail,
+                'postal_code' => $registration->domicile_postal_code,
+            ],
+            'physical_answers' => $registration->physical_answers,
+            'service_type' => $registration->serviceType ? [
+                'id' => $registration->serviceType->id,
+                'name' => $registration->serviceType->name,
+                'slug' => $registration->serviceType->slug,
+                'category' => [
+                    'name' => $registration->serviceType->category?->name,
+                    'risk_level' => $riskLevel,
+                ],
+            ] : null,
+            'files' => $registration->files->map(fn ($f) => [
+                'id' => $f->id,
+                'kind' => $f->kind,
+                'size' => $f->size,
+                'duration_seconds' => $f->duration_seconds,
+                'url' => $this->signedFileUrl($f->id),
+            ])->values(),
+            'requirements' => $req ? array_merge($req, ['ktp' => 1, 'selfie' => 1]) : null,
+            'file_counts' => $counts,
+            'submitted_at' => $registration->submitted_at?->toISOString(),
+            'reviewed_at' => $registration->reviewed_at?->toISOString(),
+            'rejection_reason' => $registration->rejection_reason,
+        ];
+    }
+
+    private function signedFileUrl(int $fileId): string
+    {
+        return URL::temporarySignedRoute('partner.registration.file', now()->addMinutes(10), ['fileId' => $fileId]);
+    }
+
+    /** Konversi gambar ke WebP (GD, buang EXIF, max 1280px). */
+    private function saveAsWebp(string $realPath, string $mime, string $storagePath): void
+    {
+        $image = match ($mime) {
+            'image/jpeg' => @imagecreatefromjpeg($realPath),
+            'image/png' => @imagecreatefrompng($realPath),
+            'image/webp' => @imagecreatefromwebp($realPath),
+            default => null,
+        };
+
+        if (! $image) {
+            Storage::disk('local')->put($storagePath, file_get_contents($realPath));
+
+            return;
+        }
+
+        $maxDim = 1280;
+        $w = imagesx($image);
+        $h = imagesy($image);
+        if ($w > $maxDim || $h > $maxDim) {
+            $scale = min($maxDim / $w, $maxDim / $h);
+            $resized = imagescale($image, (int) round($w * $scale), (int) round($h * $scale));
+            if ($resized) {
+                imagedestroy($image);
+                $image = $resized;
+            }
+        }
+
+        $fullPath = Storage::disk('local')->path($storagePath);
+        $dir = dirname($fullPath);
+        if (! is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        imagewebp($image, $fullPath, 82);
+        imagedestroy($image);
+    }
+
+    /** Dapatkan durasi video lewat ffprobe. */
+    private function getVideoDuration(string $filePath): ?int
+    {
+        $ffprobe = shell_exec(sprintf(
+            'ffprobe -v error -show_entries format=duration -of csv=p=0 %s 2>/dev/null',
+            escapeshellarg($filePath)
+        ));
+
+        if ($ffprobe && is_numeric(trim($ffprobe))) {
+            return (int) floor((float) trim($ffprobe));
+        }
+
+        return null;
+    }
+}

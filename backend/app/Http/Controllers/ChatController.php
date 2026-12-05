@@ -77,11 +77,18 @@ class ChatController extends Controller
         ]);
 
         $user = $request->user();
-        $partner = User::findOrFail($validated['partner_id']);
+        $partner = User::with('profile')->findOrFail($validated['partner_id']);
 
         if ($partner->role->value !== 'partner') {
             return response()->json([
                 'message' => 'Pengguna tersebut bukan mitra.',
+            ], 422);
+        }
+
+        // Mitra harus sudah terverifikasi admin (semua tingkat, tanpa pengecualian)
+        if ($partner->profile?->verification_status !== 'verified') {
+            return response()->json([
+                'message' => 'Mitra ini belum selesai diverifikasi sehingga belum bisa dihubungi.',
             ], 422);
         }
 
