@@ -32,5 +32,7 @@ class DatabaseSeeder extends Seeder
             'password' => Hash::make('password'),
             'role' => Role::Partner,
         ]);
+
+        $this->call([ProfileSeeder::class]);
     }
 }

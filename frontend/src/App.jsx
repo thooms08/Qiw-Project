@@ -4,6 +4,8 @@ import RequireAuth from './features/auth/RequireAuth';
 import Login from './auth/Login';
 import CustomerApp from './customer/App';
 import PartnerApp from './partner/App';
+import CustomerProfilePage from './features/profile/pages/CustomerProfilePage';
+import PartnerProfilePage from './features/profile/pages/PartnerProfilePage';
 
 /**
  * RootRedirect — pengguna yang sudah login tapi buka "/" akan diarahkan
@@ -35,12 +37,32 @@ export default function App() {
             }
           />
 
+          {/* Profil customer */}
+          <Route
+            path="/profil"
+            element={
+              <RequireAuth requiredRole="customer">
+                <CustomerProfilePage />
+              </RequireAuth>
+            }
+          />
+
           {/* Beranda partner */}
           <Route
             path="/partner"
             element={
               <RequireAuth requiredRole="partner">
                 <PartnerApp />
+              </RequireAuth>
+            }
+          />
+
+          {/* Profil partner */}
+          <Route
+            path="/partner/profil"
+            element={
+              <RequireAuth requiredRole="partner">
+                <PartnerProfilePage />
               </RequireAuth>
             }
           />
