@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdditionalProofController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\CatalogController;
@@ -7,16 +8,19 @@ use App\Http\Controllers\ChatController;
 use App\Http\Controllers\NikController;
 use App\Http\Controllers\Partner\AuthPartnerController;
 use App\Http\Controllers\Partner\RegistrationController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProfilePasswordController;
+use App\Http\Controllers\ProfilePhotoController;
+use App\Http\Controllers\ProfileUsernameController;
 use App\Http\Controllers\RegionController;
 use App\Http\Controllers\ServiceDetailController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| API Routes
+| Auth
 |--------------------------------------------------------------------------
 */
-
 Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'login'])->name('auth.login');
 
@@ -26,7 +30,60 @@ Route::prefix('auth')->group(function () {
     });
 });
 
-// Otorisasi private channel Pusher (dipakai Laravel Echo frontend)
+/*
+|--------------------------------------------------------------------------
+| Profil pengguna
+|--------------------------------------------------------------------------
+*/
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
+    Route::patch('/profile/info', [ProfileController::class, 'updateInfo'])->name('profile.info');
+    Route::patch('/profile/domicile', [ProfileController::class, 'updateDomicile'])->name('profile.domicile');
+    Route::patch('/profile/physical', [ProfileController::class, 'updatePhysical'])->name('profile.physical');
+
+    Route::get('/profile/username/check', [ProfileUsernameController::class, 'check'])->name('profile.username.check');
+    Route::patch('/profile/username', [ProfileUsernameController::class, 'update'])->name('profile.username.update');
+
+    Route::patch('/profile/password', [ProfilePasswordController::class, 'update'])->name('profile.password');
+
+    Route::post('/profile/photo', [ProfilePhotoController::class, 'upload'])->name('profile.photo.upload');
+    Route::delete('/profile/photo', [ProfilePhotoController::class, 'delete'])->name('profile.photo.delete');
+
+    Route::get('/profile/proofs', [AdditionalProofController::class, 'index'])->name('profile.proofs.index');
+    Route::post('/profile/proofs', [AdditionalProofController::class, 'upload'])->name('profile.proofs.upload');
+    Route::delete('/profile/proofs/{proofId}', [AdditionalProofController::class, 'destroy'])
+        ->whereNumber('proofId')
+        ->name('profile.proofs.destroy');
+
+    Route::get('/regions/{level}', [ProfileController::class, 'regions'])
+        ->where('level', 'provinces')
+        ->name('regions.provinces');
+    Route::get('/regions/{level}/{code}', [ProfileController::class, 'regions'])
+        ->where('level', 'regencies|districts|villages')
+        ->where('code', '[0-9.]+')
+        ->name('regions.level');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Penyajian foto profil & bukti via URL signed
+|--------------------------------------------------------------------------
+*/
+Route::get('/profile/photos/{userId}', [ProfilePhotoController::class, 'serve'])
+    ->middleware('signed')
+    ->whereNumber('userId')
+    ->name('profile.photo');
+
+Route::get('/profile/proofs/{proofId}/file', [AdditionalProofController::class, 'serve'])
+    ->middleware('signed')
+    ->whereNumber('proofId')
+    ->name('profile.proof.serve');
+
+/*
+|--------------------------------------------------------------------------
+| Broadcasting (Pusher)
+|--------------------------------------------------------------------------
+*/
 Route::post('/broadcasting/auth', [BroadcastController::class, 'authenticate'])
     ->middleware('auth:sanctum')
     ->name('broadcasting.auth');
@@ -38,14 +95,12 @@ Route::post('/broadcasting/auth', [BroadcastController::class, 'authenticate'])
 */
 Route::post('/partner/register', [AuthPartnerController::class, 'register'])->name('partner.register');
 Route::get('/nik/check', [NikController::class, 'check'])->name('nik.check');
-Route::get('/regions/provinces', [RegionController::class, 'provinces'])->name('regions.provinces');
+Route::get('/regions/provinces', [RegionController::class, 'provinces'])->name('regions.provinces.legacy');
 Route::get('/regions/regencies/{code}', [RegionController::class, 'regencies'])->where('code', '[0-9.]+')->name('regions.regencies');
 Route::get('/regions/districts/{code}', [RegionController::class, 'districts'])->where('code', '[0-9.]+')->name('regions.districts');
 Route::get('/regions/villages/{code}', [RegionController::class, 'villages'])->where('code', '[0-9.]+')->name('regions.villages');
-// Daftar kategori + jenis pekerjaan untuk langkah 1 (publik, data tidak sensitif)
 Route::get('/partner/service-types', [RegistrationController::class, 'serviceTypes'])->name('partner.registration.serviceTypes');
 
-// Penyajian berkas pendaftaran: URL signed + auth (pemilik saja)
 Route::get('/partner/registration/files/{fileId}', [RegistrationController::class, 'serveFile'])
     ->middleware(['signed', 'auth:sanctum'])
     ->whereNumber('fileId')
@@ -96,10 +151,6 @@ Route::middleware('auth:sanctum')->prefix('chat')->group(function () {
     Route::get('/unread-count', [ChatController::class, 'unreadCount'])->name('chat.unreadCount');
 });
 
-// Penyajian gambar chat: URL signed sementara.
-// <img> tidak bisa mengirim Bearer header, jadi otorisasi dilakukan
-// lewat tanda tangan: URL hanya diterbitkan oleh API untuk peserta
-// percakapan dan kedaluwarsa dalam 10 menit.
 Route::get('/chat/messages/{message}/image', [ChatController::class, 'image'])
     ->middleware('signed')
     ->whereNumber('message')
@@ -107,11 +158,10 @@ Route::get('/chat/messages/{message}/image', [ChatController::class, 'image'])
 
 /*
 |--------------------------------------------------------------------------
-| Katalog layanan (sisi customer)
+| Katalog layanan
 |--------------------------------------------------------------------------
 */
 Route::get('/home', [CatalogController::class, 'home'])->name('catalog.home');
-
 Route::get('/catalog', [CatalogController::class, 'index'])->name('catalog.index');
 
 Route::get('/services/{slug}', [ServiceDetailController::class, 'show'])

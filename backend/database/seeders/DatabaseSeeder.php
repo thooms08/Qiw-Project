@@ -25,5 +25,7 @@ class DatabaseSeeder extends Seeder
             ChatSeeder::class,
             PhysicalQuestionSeeder::class,
         ]);
+
+        $this->call([ProfileSeeder::class]);
     }
 }
