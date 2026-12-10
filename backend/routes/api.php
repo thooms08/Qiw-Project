@@ -194,6 +194,7 @@ Route::get('/terms', [TermsController::class, 'show'])->name('terms.show');
 |--------------------------------------------------------------------------
 */
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/orders/quote', [OrderController::class, 'quote'])->name('orders.quote');
     Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{code}', [OrderController::class, 'show'])

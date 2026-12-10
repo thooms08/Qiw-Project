@@ -286,3 +286,66 @@ Semua kegagalan Xendit ditangani di `WithdrawalController` — penarikan gagal a
 ---
 
 *Panduan penarikan saldo ditambahkan 10 Desember 2026.*
+
+
+---
+
+## 11. Pemecahan Masalah Checkout & Webhook Uji
+
+### 11.1 Hasil Uji Webhook `"Unknown external_id."` Itu Normal
+
+Saat menekan tombol **Test and Save** / **Send Test Notification** di **Dashboard Xendit → Developers → Webhooks**, Xendit mengirim data contoh (biasanya dengan `external_id` seperti `invoice_123124123`).
+
+- Jika endpoint `POST /api/xendit/webhook/invoice` membalas **HTTP 200** dengan isi `{"message": "Unknown external_id."}`, itu berarti **webhook kamu sudah terhubung dengan benar dan token callback cocok** — `external_id` contoh dari Xendit memang tidak ada di database QIW.
+- **Jangan ubah perilaku ini**, dan **bedakan** dengan error saat checkout:
+  - **Webhook uji:** Xendit → Aplikasi kamu (`POST /api/xendit/webhook/invoice`).
+  - **Pembuatan invoice saat checkout:** Aplikasi kamu → Server API Xendit (`POST https://api.xendit.co/v2/invoices`).
+
+### 11.2 Perbedaan `XENDIT_BASE_URL` dan URL Webhook / Ngrok
+
+Kesalahan paling umum yang menyebabkan error *"Layanan pembayaran tidak dapat dihubungi"* saat checkout adalah mengisi `XENDIT_BASE_URL` dengan URL ngrok aplikasi sendiri.
+
+- **`XENDIT_BASE_URL`** adalah alamat **server API milik Xendit**. Nilai standarnya harus selalu:
+  ```env
+  XENDIT_BASE_URL=https://api.xendit.co
+  ```
+- **URL ngrok** (`https://xxxx.ngrok-free.dev`) diletakkan di `APP_URL` di `.env` dan didaftarkan di **Dashboard Xendit → Developers → Webhooks**, **bukan** di `XENDIT_BASE_URL`.
+- Aplikasi kini menolak dan mencatat log kesalahan konfigurasi jika `XENDIT_BASE_URL` bernilai sama dengan domain `APP_URL`.
+
+### 11.3 Langkah Pemecahan Masalah Gagal Membuat Invoice
+
+Bila halaman checkout menampilkan pesan gagal membuat pembayaran Xendit, cek satu baris log terbaru di `backend/storage/logs/laravel.log` (cari `Xendit createInvoice`) lalu ikuti langkah berikut sesuai penyebabnya:
+
+1. **`XENDIT_BASE_URL matches APP_URL` atau `exception_type: timeout` / `connection`**
+   - Pastikan `XENDIT_BASE_URL=https://api.xendit.co` di `backend/.env`.
+   - Jalankan `php artisan config:clear` dan restart `php artisan serve`.
+   - Pastikan mesin lokal memiliki akses internet ke `https://api.xendit.co`.
+
+2. **`exception_type: ssl` (`cURL error 60` / SSL certificate problem di PHP lokal)**
+   - Jangan mematikan verifikasi SSL di kode. Unduh berkas `cacert.pem` resmi dari [curl.se/docs/caextract.html](https://curl.se/docs/caextract.html).
+   - Simpan di komputer lokal (misal `/etc/ssl/certs/cacert.pem` atau `C:\php\extras\ssl\cacert.pem`), lalu arahkan di `php.ini`:
+     ```ini
+     curl.cainfo = "/path/ke/cacert.pem"
+     openssl.cafile = "/path/ke/cacert.pem"
+     ```
+   - Restart `php artisan serve` setelah mengubah `php.ini`.
+
+3. **`http_status: 401` atau `403` (Autentikasi / Izin Kunci API)**
+   - Pastikan `XENDIT_SECRET_KEY` di `backend/.env` sesuai dengan mode yang dipakai (`xnd_development_...` untuk Test/Sandbox atau `xnd_production_...` untuk Live), tanpa spasi atau tanda kutip berlebih.
+   - Di Dashboard Xendit → **Settings → API Keys**, pastikan kunci memiliki izin **Money-In / Invoices** (`Write`).
+   - Jalankan `php artisan config:clear` setelah memperbarui `.env`.
+
+4. **`http_status: 400` atau `422` (Validasi Payload Xendit)**
+   - Periksa `error_code` dan `xendit_message` pada baris log `Xendit createInvoice: API error`.
+   - Jika terkait `success_redirect_url` / `failure_redirect_url`: pastikan `APP_URL` di `backend/.env` berisi URL `https://` yang valid (misal URL ngrok aktif).
+   - Jika terkait nominal minimum: pastikan DP (40% dari total) minimal sebesar `XENDIT_MINIMUM_DP_AMOUNT` (default `10000` / Rp 10.000).
+
+5. **Setelah memperbaiki `.env`, selalu jalankan:**
+   ```bash
+   cd backend
+   php artisan config:clear
+   ```
+
+---
+
+*Panduan troubleshooting checkout & webhook ditambahkan 10 Desember 2026.*

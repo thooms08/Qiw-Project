@@ -33,14 +33,18 @@ class XenditWebhookController extends Controller
         }
 
         $data = $request->all();
-        $status = strtolower($data['status'] ?? '');
+        $status = strtolower((string) ($data['status'] ?? ''));
         $externalId = $data['external_id'] ?? null;
         $eventId = $data['id'] ?? null;
 
         Log::info('Xendit invoice webhook', ['status' => $status, 'external_id' => $externalId]);
 
-        // 3. Cari payment berdasarkan external_id
-        $payment = Payment::where('xendit_external_id', $externalId)->first();
+        if (empty($externalId)) {
+            return response()->json(['message' => 'Unknown external_id.'], 200);
+        }
+
+        // 3. Cari payment berdasarkan external_id (ekspres: tanpa transaksi/lock jika tidak dikenal)
+        $payment = Payment::with('order')->where('xendit_external_id', $externalId)->first();
         if (! $payment) {
             return response()->json(['message' => 'Unknown external_id.'], 200);
         }
@@ -52,13 +56,29 @@ class XenditWebhookController extends Controller
 
         $order = $payment->order;
 
-        return DB::transaction(function () use ($payment, $order, $data, $status, $eventId, $xendit, $stateService) {
+        // 5. Pengecekan balik ke Xendit di luar DB transaction agar tidak menahan lock baris
+        if (($status === 'paid' || $status === 'settled') && $payment->xendit_invoice_id) {
+            try {
+                $invoiceCheck = $xendit->getInvoice($payment->xendit_invoice_id, 5);
+                $confirmedStatus = $invoiceCheck['status'];
+                if (! in_array($confirmedStatus, ['paid', 'settled'], true)) {
+                    Log::warning('Xendit webhook: re-check status mismatch', ['confirmed' => $confirmedStatus]);
+
+                    return response()->json(['message' => 'Status mismatch on re-check.'], 200);
+                }
+            } catch (\Throwable $e) {
+                Log::error('Xendit webhook: re-check failed', ['error' => $e->getMessage()]);
+                // Lanjutkan saja jika re-check gagal (layanan eksternal)
+            }
+        }
+
+        return DB::transaction(function () use ($payment, $order, $data, $status, $eventId, $stateService) {
             // Lock baris untuk mencegah race condition
             $order = Order::where('id', $order->id)->lockForUpdate()->first();
             $payment = Payment::where('id', $payment->id)->lockForUpdate()->first();
 
             if ($status === 'paid' || $status === 'settled') {
-                // 5. Validasi nominal dari Xendit
+                // 6. Validasi nominal dari Xendit
                 $paidAmount = (int) ($data['paid_amount'] ?? $data['amount'] ?? 0);
                 if ($paidAmount !== $order->dp_amount) {
                     Log::warning('Xendit webhook: amount mismatch', [
@@ -70,20 +90,6 @@ class XenditWebhookController extends Controller
                     $payment->update(['webhook_data' => $data, 'webhook_event_id' => $eventId]);
 
                     return response()->json(['message' => 'Amount mismatch logged.'], 200);
-                }
-
-                // 6. Pengecekan balik ke Xendit (defense in depth)
-                try {
-                    $invoiceCheck = $xendit->getInvoice($payment->xendit_invoice_id);
-                    $confirmedStatus = $invoiceCheck['status'];
-                    if (! in_array($confirmedStatus, ['paid', 'settled'], true)) {
-                        Log::warning('Xendit webhook: re-check status mismatch', ['confirmed' => $confirmedStatus]);
-
-                        return response()->json(['message' => 'Status mismatch on re-check.'], 200);
-                    }
-                } catch (\Throwable $e) {
-                    Log::error('Xendit webhook: re-check failed', ['error' => $e->getMessage()]);
-                    // Lanjutkan saja jika re-check gagal (layanan eksternal)
                 }
 
                 if ($payment->status === 'paid') {
@@ -105,10 +111,10 @@ class XenditWebhookController extends Controller
 
                 $order->update(['payment_status' => 'paid']);
 
-                // Pindahkan status ke waiting_confirmation
+                // Pindahkan status ke waiting_confirmation (broadcast ditunda setelah respons terkirim)
                 if ($order->status === 'waiting_payment') {
                     try {
-                        $stateService->transition($order, 'waiting_confirmation', null, 'payment_received');
+                        $stateService->transition($order, 'waiting_confirmation', null, 'payment_received', null, true);
                     } catch (\Throwable $e) {
                         Log::error('Xendit webhook: state transition failed', ['error' => $e->getMessage()]);
                     }
@@ -121,7 +127,7 @@ class XenditWebhookController extends Controller
                 $payment->update(['status' => 'expired', 'webhook_data' => $data, 'webhook_event_id' => $eventId]);
 
                 try {
-                    $stateService->transition($order, 'expired', null, 'payment_expired');
+                    $stateService->transition($order, 'expired', null, 'payment_expired', null, true);
                 } catch (\Throwable $e) {
                     Log::error('Xendit webhook: expire transition failed', ['error' => $e->getMessage()]);
                 }

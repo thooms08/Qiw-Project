@@ -256,15 +256,17 @@ export default function CustomerOrderDetailPage() {
       <AnimatePresence>
         {switchDpOpen && (
           <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 z-50 flex items-end bg-ink-900/50 md:items-center">
-            <motion.div initial={{y:100}} animate={{y:0}} exit={{y:100}} className="w-full rounded-t-3xl bg-canvas p-6 md:mx-auto md:max-w-sm md:rounded-2xl">
-              <p className="text-lg font-bold text-ink-900 mb-2">Ubah ke Bayar DP?</p>
-              <p className="text-sm text-ink-500 mb-4">Kamu akan diarahkan ke halaman pembayaran Xendit untuk membayar DP.</p>
-              <div className="mb-4 rounded-2xl bg-surface p-4 flex flex-col gap-1.5 text-sm">
-                <div className="flex justify-between"><span className="text-ink-500">Total biaya</span><span className="font-semibold">{formatRupiah(order.total)}</span></div>
-                <div className="flex justify-between"><span className="text-ink-500">DP sekarang (40%)</span><span className="font-bold text-ink-900">{formatRupiah(Math.floor(order.total * 0.4))}</span></div>
-                <div className="flex justify-between"><span className="text-ink-500">Sisa ke Mitra setelah selesai</span><span className="font-semibold text-accent-dark">{formatRupiah(order.total - Math.floor(order.total * 0.4))}</span></div>
+            <motion.div initial={{y:100}} animate={{y:0}} exit={{y:100}} className="flex max-h-[85dvh] w-full flex-col rounded-t-3xl bg-canvas p-6 md:mx-auto md:max-w-sm md:rounded-2xl">
+              <div className="overflow-y-auto">
+                <p className="text-lg font-bold text-ink-900 mb-2">Ubah ke Bayar DP?</p>
+                <p className="text-sm text-ink-500 mb-4">Kamu akan diarahkan ke halaman pembayaran Xendit untuk membayar DP.</p>
+                <div className="mb-4 rounded-2xl bg-surface p-4 flex flex-col gap-1.5 text-sm">
+                  <div className="flex justify-between"><span className="text-ink-500">Total biaya</span><span className="font-semibold tabular-nums">{formatRupiah(order.total)}</span></div>
+                  <div className="flex justify-between"><span className="text-ink-500">DP sekarang (40%)</span><span className="font-bold tabular-nums text-ink-900">{formatRupiah(Math.floor(order.total * 0.4))}</span></div>
+                  <div className="flex justify-between"><span className="text-ink-500">Sisa ke Mitra setelah selesai</span><span className="font-semibold tabular-nums text-accent-dark">{formatRupiah(order.total - Math.floor(order.total * 0.4))}</span></div>
+                </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex shrink-0 gap-2 border-t border-line pt-3 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
                 <button onClick={() => setSwitchDpOpen(false)} className="h-11 flex-1 rounded-btn bg-surface text-sm font-semibold text-ink-700 hover:bg-line">Batal</button>
                 <button onClick={handleSwitchToDp} disabled={switchingDp}
                   className="h-11 flex-1 rounded-btn bg-brand text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50">

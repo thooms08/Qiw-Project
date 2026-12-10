@@ -38,8 +38,9 @@ class OrderStateService
         ?int $changedBy = null,
         ?string $reasonCode = null,
         ?string $reasonText = null,
+        bool $deferBroadcast = false,
     ): Order {
-        return DB::transaction(function () use ($order, $toStatus, $changedBy, $reasonCode, $reasonText) {
+        $result = DB::transaction(function () use ($order, $toStatus, $changedBy, $reasonCode, $reasonText, $deferBroadcast) {
             // Lock baris agar satu permintaan menang
             $locked = Order::where('id', $order->id)->lockForUpdate()->first();
 
@@ -87,15 +88,29 @@ class OrderStateService
                 'by' => $changedBy,
             ]);
 
-            // Broadcast ke kedua pihak via Pusher
-            try {
-                broadcast(new OrderStatusChanged($locked->fresh()))->toOthers();
-            } catch (\Throwable $e) {
-                Log::warning('OrderStatusChanged broadcast failed', ['error' => $e->getMessage()]);
+            $fresh = $locked->fresh();
+
+            if (! $deferBroadcast) {
+                $this->safeBroadcast($fresh);
             }
 
-            return $locked->fresh();
+            return $fresh;
         });
+
+        if ($deferBroadcast) {
+            dispatch(fn () => $this->safeBroadcast($result))->afterResponse();
+        }
+
+        return $result;
+    }
+
+    private function safeBroadcast(Order $order): void
+    {
+        try {
+            broadcast(new OrderStatusChanged($order))->toOthers();
+        } catch (\Throwable $e) {
+            Log::warning('OrderStatusChanged broadcast failed', ['error' => $e->getMessage()]);
+        }
     }
 
     /**

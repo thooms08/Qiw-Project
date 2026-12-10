@@ -614,3 +614,140 @@ Lihat `XENDIT.md` untuk panduan mengaktifkan keduanya.
 ---
 
 *Laporan perbaikan Tahap 6 ditulis 10 Desember 2026.*
+
+
+---
+
+# TAHAP 7: Perbaikan Lanjutan Checkout dan Pembayaran DP
+
+> Cabang perbaikan: `order` (digabungkan ke `main`). 12/12 PHPUnit feature test (69 assertion) lulus; `npm run build` dan ESLint file yang diubah lulus.
+
+## T7.1 Ringkasan dan Status Akhir
+
+| Perbaikan | Status | Ringkasan |
+|---|---|---|
+| Perbaikan A — Error "Layanan pembayaran tidak dapat dihubungi" & Webhook | Selesai | Akar masalah ditemukan (`XENDIT_BASE_URL` di `.env` mengarah ke URL ngrok sendiri), ditambah klasifikasi error `XenditException`, logging diagnostik aman, pengaman nominal minimum/nol, perbaikan race/timeout webhook, dan rollback transaksi bersih tanpa order setengah jadi. |
+| Perbaikan B — Tombol "Pesan dan Bayar DP" Rp 0 & Posisi Fixed | Selesai | Build SPA lama di `main:backend/public/` diperbarui, endpoint `GET /api/orders/quote` ditambahkan sebagai sumber kebenaran tunggal, `OrderCheckoutPage` dan `PriceSummary` memakai objek `quote` yang sama, bilah aksi checkout dibuat benar-benar `fixed` di mobile, tablet, dan desktop, plus scroll otomatis saat validasi gagal. |
+
+## T7.2 Hasil Reproduksi dan Pemeriksaan Cabang / Build / Cache
+
+1. **Pemeriksaan cabang & build (`main` vs `order`):**
+   - Cabang `main` lokal berada di `ee9cde8` (`Merge branch 'order'`), sedangkan `origin/main` masih di `a8358a1`.
+   - Di `main`, `backend/routes/web.php` menyajikan SPA dari `backend/public/index.html` dan `backend/public/assets/index-Bo-V0AXP.js` (hasil build dari commit `14b1d63` sebelum perbaikan Tahap 6).
+   - Verifikasi isi bundle `main:backend/public/assets/index-Bo-V0AXP.js` membuktikan kode yang berjalan di URL ngrok pengguna **masih memuat bug lama `priceRates`** (yang menghasilkan `Rp 0`) dan tata letak lama (checkbox masih di dalam form dan tombol belum berada di bilah fixed).
+   - Di `backend/bootstrap/cache/`, hanya terdapat `packages.php` dan `services.php` (tidak ada `config.php` ter-cache yang usang).
+
+2. **Bukti reproduksi di log Laravel (`backend/storage/logs/laravel.log`):**
+   - Entri `local.ERROR` pada `2026-12-10 04:40:31`, `04:43:59`, `04:51:33`, `04:51:52`, dan `06:04:19` mencatat:
+     `Xendit createInvoice: connection failed {"error":"cURL error 28: Operation timed out after 15002 milliseconds with 0 bytes received ... for https://<host-ngrok>/v2/invoices"}`.
+   - Ini membuktikan panggilan pembuatan invoice benar-benar gagal akibat timeout koneksi ke URL ngrok milik aplikasi sendiri, bukan ditolak oleh API Xendit.
+
+## T7.3 Akar Masalah
+
+### (a) Error "Layanan pembayaran tidak dapat dihubungi" saat memesan Xendit
+- **Konfigurasi lingkungan (`backend/.env` & `config/xendit.php`):** `XENDIT_BASE_URL` diisi dengan URL ngrok aplikasi sendiri alih-alih `https://api.xendit.co` (diduga tertukar dengan konsep `XENDIT_WEBHOOK_URL` pada dokumentasi lama). Saat `php artisan serve` (single-threaded) memanggil `/v2/invoices` ke URL ngrok dirinya sendiri, permintaan saling menunggu hingga timeout 15 detik (`cURL error 28`).
+- **Penanganan error & transaksi (`OrderController.php` & `XenditService.php`):**
+  - `OrderController::store()` melempar ulang `\RuntimeException` dari dalam `DB::transaction()` sehingga Laravel membalas HTTP 500, sementara `RateLimiter::hit()` sudah dijalankan sebelum transaksi sehingga percobaan ulang yang gagal ikut menghabiskan kuota rate limit.
+  - `OrderController::continuePayment()` tidak menangkap exception Xendit sama sekali (HTTP 500).
+  - `OrderController::switchToDp()` memetakan seluruh error menjadi HTTP 503 `"Layanan pembayaran belum dapat dihubungi..."` termasuk penolakan 4xx atau 401/403.
+  - `XenditService::createInvoice()` tidak memiliki pengaman blokir nominal `<= 0` / `< minimum_dp_amount`, tidak memeriksa apakah `XENDIT_BASE_URL` mengarah ke `APP_URL`, serta tidak membedakan error jaringan/timeout/SSL vs 401/403 vs 4xx vs 5xx.
+- **Laten bug di `ExpireOrderJob.php`:** Job tidak memeriksa apakah `payment_deadline` atau `partner_response_deadline` benar-benar sudah lewat. Saat `QUEUE_CONNECTION=sync` (misalnya di pengujian otomatis), order langsung berubah menjadi `expired` sesaat setelah dibuat.
+
+### (b) Tombol "Pesan dan Bayar DP Rp 0"
+- **Build lama di `main`:** `backend/public/assets/index-Bo-V0AXP.js` masih memakai `service.priceRates?.()[unit]` (`undefined` di JSON -> `NaN` -> `Rp 0`).
+- **Duplikasi di `OrderCheckoutPage.jsx`:** Ringkasan dan label tombol tidak membaca dari satu sumber nilai `quote` hasil backend; query parameter `unit` dan `duration` dari halaman detail juga sempat tertimpa oleh `base_unit` dan `min_duration` setelah fetch layanan selesai.
+
+### (c) Tombol Checkout Tidak Fixed
+- **Build lama di `main`:** Bundel yang disajikan lewat ngrok belum memuat bilah sticky Tahap 6.
+- **Kelas responsif di `OrderCheckoutPage.jsx`:** Kelas `lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none` menonaktifkan posisi `fixed` pada layar desktop (`>= 1024px`), sehingga pada desktop tombol kembali mengikuti aliran halaman di bawah konten.
+
+## T7.4 Penjelasan Webhook Uji ("Unknown external_id") dan Performa
+
+- **Respons `{"message": "Unknown external_id."}` (HTTP 200) adalah NORMAL:** Hasil tersebut berasal dari tombol uji webhook di Dashboard Xendit yang mengirim data contoh ke `POST /api/xendit/webhook/invoice` milik aplikasi ini. Karena `external_id` contoh memang tidak ada di tabel `payments`, controller membalas `200` tanpa efek samping setelah memverifikasi `X-CALLBACK-TOKEN`. Ini **bukan** respons Xendit terhadap `createInvoice` dan **bukan** penyebab gagalnya pembuatan invoice.
+- **Penyebab kelambatan webhook (~4 detik) dan perbaikannya:**
+  1. Untuk notifikasi uji (`external_id` tidak dikenal), waktu tempuh mencakup tunnel ngrok + inisialisasi Laravel + `RateLimiter` (`CACHE_STORE=database`) + query `Payment`. Kini ditambahkan *early-exit* langsung bila `external_id` kosong atau `Payment` tidak ditemukan tanpa membuka transaksi database.
+  2. Untuk webhook pembayaran nyata, `XenditWebhookController::invoice()` sebelumnya memanggil `$xendit->getInvoice()` (timeout 15 detik) **di dalam `DB::transaction()` yang memegang `lockForUpdate()`**, serta `OrderStateService::transition()` memanggil `broadcast(new OrderStatusChanged)` (`ShouldBroadcastNow`, request HTTPS sinkron ke Pusher) di dalam transaksi. Kini pengecekan balik `getInvoice()` dipindah ke luar `DB::transaction()` dengan timeout 5 detik, dan broadcast status pada webhook ditunda setelah respons terkirim via `dispatch(...)->afterResponse()`.
+
+## T7.5 Daftar Perubahan Lengkap
+
+### File Baru
+| File | Penjelasan | Alasan |
+|---|---|---|
+| `backend/app/Exceptions/XenditException.php` | Exception terklasifikasi (`category`, `httpStatus`) untuk panggilan Xendit | Membedakan error konfigurasi, autentikasi/izin (401/403), validasi (4xx), koneksi/timeout/SSL, dan gangguan server (5xx) dengan pesan aman ke pengguna. |
+| `backend/database/migrations/2026_12_10_100000_fix_unpaid_zero_dp_orders.php` | Migrasi idempoten koreksi order lama `waiting_payment` ber-DP `<= 0` | Menangani data order lama yang belum dibayar agar tidak mengirim tagihan Rp 0 tanpa mengubah order yang sudah dibayar atau final. |
+| `backend/tests/Feature/OrderCheckoutAndXenditTest.php` | 10 skenario PHPUnit feature test alur quote, checkout Xendit, error handling, log aman, webhook, dan regresi | Memverifikasi seluruh skenario bagian 5 secara otomatis dan terisolasi. |
+| `backend/public/index.html` & `backend/public/assets/*` | Hasil build produksi frontend terbaru (`vite build`) | Memastikan `php artisan serve` (dan URL ngrok pada `main`) menyajikan UI dan logika checkout terbaru, menggantikan build lama `index-Bo-V0AXP.js`. |
+
+### File Diubah
+| File | Perubahan | Alasan |
+|---|---|---|
+| `backend/.env` *(lokal, tidak di-commit)* | `XENDIT_BASE_URL` diubah dari URL ngrok ke `https://api.xendit.co` | Memperbaiki akar penyebab timeout pembuatan invoice. |
+| `backend/config/xendit.php` | Tambah fallback `base_url` aman, `frontend_url`, `connect_timeout_seconds` (10), `timeout_seconds` (30) | Mencegah `base_url` kosong dan mengatur batas waktu koneksi/respons secara eksplisit. |
+| `backend/app/Services/XenditService.php` | Deteksi `XENDIT_BASE_URL` yang keliru sama dengan `APP_URL`, pengaman blokir nominal `<= 0` atau `< minimum_dp_amount`, validasi email pelanggan, klasifikasi error koneksi (`ssl`/`timeout`/`dns`/`connection`) dan respons HTTP (`401/403`/`4xx`/`5xx`), logging diagnostik aman tanpa rahasia/PII, serta timeout override untuk `getInvoice()` | Mencegah request 0/invalid terkirim ke Xendit, mencegah self-loop ke `APP_URL`, dan menghasilkan log satu baris yang jelas untuk diagnosa. |
+| `backend/app/Http/Controllers/OrderController.php` | Tambah `quote()` dan helper tunggal `calculatePricing()`, idempotensi `client_request_id`, rollback transaksi bersih saat `XenditException`, `RateLimiter::hit` dipindah setelah sukses, `resolveRedirectBaseUrl()`, pengaman DP 0 pada `continuePayment()`, dan penanganan `XenditException` pada `continuePayment()` & `switchToDp()` | Menjadikan backend sumber kebenaran tunggal, mencegah order setengah jadi/ganda, dan menghilangkan HTTP 500 saat Xendit gagal. |
+| `backend/app/Http/Controllers/XenditWebhookController.php` | Early-exit cepat untuk `external_id` kosong/tidak dikenal, memindah `getInvoice()` ke luar `DB::transaction()` (timeout 5 detik), dan memakai `deferBroadcast = true` | Mengurangi durasi respons webhook dan mencegah lock database tertahan saat panggilan HTTP eksternal. |
+| `backend/app/Services/OrderStateService.php` | Tambah parameter opsional `bool $deferBroadcast = false` via `afterResponse()` | Memastikan notifikasi realtime Pusher tetap berjalan setelah respons webhook terkirim cepat. |
+| `backend/app/Jobs/ExpireOrderJob.php` | Cek `payment_deadline` / `partner_response_deadline` masih `isFuture()` sebelum menandai `expired` | Mencegah order kedaluwarsa prematur bila job dieksekusi sinkron atau lebih cepat dari jadwal. |
+| `backend/database/migrations/2026_12_06_013703_create_partner_profiles_table.php` | Bungkus query `information_schema.COLUMNS` dengan cek driver `mysql`/`mariadb` | Menjaga kompatibilitas migrasi untuk database pengujian SQLite di `phpunit.xml` tanpa mengubah perilaku MySQL. |
+| `backend/routes/api.php` | Tambah `GET /api/orders/quote` (`orders.quote`) | Menyediakan endpoint sumber kebenaran tunggal perhitungan total, DP 40%, dan sisa bayar. |
+| `backend/routes/web.php` | Sinkronisasi fallback SPA `index.html` dari `main` ke cabang `order` | Menjamin route non-API melayani React SPA terbaru setelah merge ke `main`. |
+| `frontend/src/features/orders/api.js` | Tambah `getOrderQuoteRequest()` | Mengambil perhitungan biaya resmi dari backend. |
+| `frontend/src/features/orders/components/PriceSummary.jsx` | Menerima objek `quote` tunggal dan menambahkan `tabular-nums` | Menjamin ringkasan biaya dan tombol bayar memakai sumber angka yang sama. |
+| `frontend/src/features/orders/pages/OrderCheckoutPage.jsx` | Sinkronisasi `quote` dengan `/api/orders/quote`, menjaga query param `unit`/`duration`, menghapus `lg:static` agar bilah aksi selalu `fixed` di mobile hingga desktop, ringkasan nominal di bilah bawah, keterangan tombol nonaktif, scroll otomatis ke field bermasalah, dan idempotensi `client_request_id` + `submittingRef` | Mengatasi tampilan Rp 0, tombol tidak fixed di desktop, klik ganda, dan memudahkan pengisian ulang saat validasi gagal. |
+| `frontend/src/features/orders/pages/CustomerOrderDetailPage.jsx` | Dialog konfirmasi "Ubah ke Bayar DP" diberi tinggi maksimum `max-h-[85dvh]` dengan area tombol tetap terlihat (`shrink-0`) | Menjamin tombol konfirmasi pada dialog tetap terlihat tanpa menggulir pada layar kecil tanpa mengubah logikanya. |
+
+## T7.6 Penanganan Error & Pencatatan Log Diagnostik Aman
+
+- Semua kegagalan pembuatan invoice dicatat dengan `order_id`, `order_code`, `external_id`, `amount`, serta:
+  - Untuk error HTTP Xendit: `http_status`, `error_code`, dan `xendit_message`.
+  - Untuk error koneksi: `exception_type` (`ssl`, `timeout`, `dns`, atau `connection`) dan `base_url`.
+- **Tidak ada** `secret_key`, header `Authorization`, `X-CALLBACK-TOKEN`, atau email/nama pelanggan yang ditulis ke log (diverifikasi oleh `test_diagnostic_logs_never_contain_secret_key_or_callback_token`).
+
+## T7.7 Hasil Pengujian
+
+| Pengujian | Metode | Hasil | Keterangan |
+|---|---|---|---|
+| Perhitungan `quote` (Rp 180.000/hari, jam, menit, tunai) | PHPUnit (`OrderCheckoutAndXenditTest`) | Lulus | Total 180.000, DP 72.000, sisa 108.000; `dp_amount + remaining_amount === total`. |
+| Pembuatan order Xendit + invoice 40% + tanpa batas >3 order + klik ganda | PHPUnit (`Http::fake()`) | Lulus | 5 order aktif berhasil dibuat; klik ganda `client_request_id` sama tidak membuat order baru. |
+| Blokir DP di bawah minimum (`< Rp 10.000`) | PHPUnit (`Http::fake()`) | Lulus | Ditolak HTTP 422 sebelum memanggil Xendit (`assertNothingSent`). |
+| Salah konfigurasi `XENDIT_BASE_URL` = `APP_URL` | PHPUnit (`Http::fake()`) | Lulus | Gagal cepat HTTP 503 (`error_category: config`) tanpa loop ke diri sendiri dan tanpa order tersisa. |
+| Error koneksi/timeout, 401/403, 400 Xendit + retry bersih + log tanpa secret | PHPUnit (`Http::fake()`, `Log::spy()`) | Lulus | Transaksi di-rollback penuh (`Order::count() === 0`), retry sukses membuat tepat 1 order. |
+| Webhook uji (`Unknown external_id`), token salah (`401`), dan webhook `PAID` idempoten | PHPUnit (`Http::fake()`) | Lulus | `Unknown external_id` membalas 200 tanpa efek samping; `PAID` memindahkan status ke `waiting_confirmation` dan idempoten. |
+| Koreksi order lama DP 0 di `continuePayment` & error handling 422 | PHPUnit (`Http::fake()`) | Lulus | DP dikoreksi ke 72.000 sebelum membuat invoice; kegagalan Xendit tidak menjadi HTTP 500. |
+| Regresi: detail layanan katalog, order tunai, dan pembatalan | PHPUnit | Lulus | Semua 12 test (69 assertion) pada `php artisan test` lulus. |
+| Build produksi frontend & ESLint file checkout | `npm run build`, `npx eslint` | Lulus | Build bersih tanpa error; nol URL ngrok maupun secret key di `dist/`. |
+
+**Bagian yang tidak dapat diuji live di lingkungan agen:**
+- Pembuatan invoice **live ke server Xendit Sandbox sungguhan** melalui URL publik **ngrok** dan pengecekan visual di browser terhadap MySQL lokal tidak dapat dijalankan langsung dari sandbox agen karena akses jaringan keluar diblokir dan daemon MySQL lokal tidak aktif di sesi sandbox. Alur HTTP ke Xendit telah diverifikasi penuh memakai `Http::fake()`, sedangkan konfigurasi `backend/.env` (`XENDIT_BASE_URL=https://api.xendit.co`) dan aset SPA `backend/public/` telah diperbaiki agar siap diuji langsung oleh pengguna melalui ngrok.
+
+## T7.8 Langkah Setelah Merge untuk Pengguna
+
+Setelah menarik cabang `main` terbaru di mesin lokal yang menjalankan server & ngrok, jalankan langkah berikut secara berurutan:
+
+```bash
+# 1. Pastikan backend/.env memiliki XENDIT_BASE_URL=https://api.xendit.co
+#    (JANGAN diisi URL ngrok; lihat XENDIT.md bagian 11)
+
+# 2. Masuk ke backend, bersihkan cache konfigurasi, dan jalankan migrasi data DP 0
+cd backend
+php artisan config:clear
+php artisan cache:clear
+php artisan migrate
+
+# 3. (Opsional jika ingin membangun ulang frontend secara manual)
+cd ../frontend
+npm run build
+# lalu salin isi frontend/dist/* ke backend/public/
+
+# 4. Restart server Laravel (php artisan serve) dan queue worker (php artisan queue:work)
+#    Lalu lakukan hard refresh (Ctrl+Shift+R) di browser / bersihkan cache PWA
+```
+
+## T7.9 Keterbatasan dan Masalah yang Diketahui
+
+- Jika pengguna menjalankan Vite dev server (`npm run dev` di port `5173`) alih-alih membuka lewat ngrok/Laravel (`php artisan serve`), pastikan `frontend/.env.local` `VITE_BACKEND_URL` menunjuk ke `http://localhost:8000` (atau server backend yang sedang berjalan).
+- Pengujian visual tata letak fixed bar di berbagai ukuran layar ponsel nyata perlu dikonfirmasi sekali lagi oleh pengguna setelah hard refresh browser pada URL ngrok.
+
+---
+
+*Laporan perbaikan lanjutan Tahap 7 ditulis 10 Desember 2026.*

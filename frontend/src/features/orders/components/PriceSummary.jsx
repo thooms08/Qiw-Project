@@ -4,15 +4,16 @@ const UNIT_LABELS = { minute: 'menit', hour: 'jam', day: 'hari' };
 
 /**
  * Ringkasan biaya order: tarif, durasi, total, DP, sisa.
+ * Membaca dari objek quote tunggal agar selalu konsisten dengan tombol bayar dan backend.
  */
-export default function PriceSummary({ service, unit, duration, paymentMethod, className = '' }) {
+export default function PriceSummary({ service, unit, duration, paymentMethod, quote, className = '' }) {
   if (!service || !duration) return null;
 
   const rateMap = { minute: service.price.per_minute, hour: service.price.per_hour, day: service.price.per_day };
-  const rate = rateMap[unit] ?? service.price.per_hour;
-  const total = rate * duration;
-  const dp = paymentMethod === 'xendit' ? Math.floor(total * 0.4) : 0;
-  const remaining = total - dp;
+  const rate = quote?.rate ?? rateMap[unit] ?? service.price.per_hour;
+  const total = quote?.total ?? Math.ceil(rate * duration);
+  const dp = quote?.dp_amount ?? (paymentMethod === 'xendit' ? Math.floor(total * 0.4) : 0);
+  const remaining = quote?.remaining_amount ?? (total - dp);
 
   return (
     <div className={`rounded-2xl bg-surface p-4 ${className}`}>
@@ -42,7 +43,7 @@ function Row({ label, value, bold, highlight }) {
   return (
     <div className={`flex items-center justify-between gap-4 ${highlight ? 'rounded-btn bg-accent-light px-2 py-1' : ''}`}>
       <span className="text-ink-500">{label}</span>
-      <span className={`${bold ? 'text-base font-bold text-ink-900' : 'font-semibold text-ink-900'} ${highlight ? 'text-accent-dark' : ''}`}>
+      <span className={`tabular-nums ${bold ? 'text-base font-bold text-ink-900' : 'font-semibold text-ink-900'} ${highlight ? 'text-accent-dark' : ''}`}>
         {value}
       </span>
     </div>

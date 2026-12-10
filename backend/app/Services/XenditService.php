@@ -2,16 +2,17 @@
 
 namespace App\Services;
 
+use App\Exceptions\XenditException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Klien Xendit (Invoice API).
+ * Klien Xendit (Invoice & Disbursement API).
  *
  * Memakai HTTP Basic Auth: secret key sebagai username, password kosong.
- * Semua panggilan memakai timeout dan error handling rapi.
- * Secret key tidak pernah ditulis ke log.
+ * Semua panggilan memakai timeout dan error handling terklasifikasi.
+ * Secret key, token, dan data pribadi tidak pernah ditulis ke log.
  */
 class XenditService
 {
@@ -19,12 +20,17 @@ class XenditService
 
     private string $secretKey;
 
-    private int $timeoutSeconds = 15;
+    private int $connectTimeoutSeconds;
+
+    private int $timeoutSeconds;
 
     public function __construct()
     {
-        $this->baseUrl = rtrim((string) config('xendit.base_url', 'https://api.xendit.co'), '/');
-        $this->secretKey = (string) config('xendit.secret_key', '');
+        $configuredBase = trim((string) config('xendit.base_url', 'https://api.xendit.co'));
+        $this->baseUrl = rtrim($configuredBase !== '' ? $configuredBase : 'https://api.xendit.co', '/');
+        $this->secretKey = trim((string) config('xendit.secret_key', ''));
+        $this->connectTimeoutSeconds = max(3, (int) config('xendit.connect_timeout_seconds', 10));
+        $this->timeoutSeconds = max(10, (int) config('xendit.timeout_seconds', 30));
     }
 
     /** Apakah kunci Xendit sudah dikonfigurasi. */
@@ -37,6 +43,8 @@ class XenditService
      * Buat Invoice Xendit untuk pembayaran DP.
      *
      * @param  array{
+     *   order_id?: int|null,
+     *   order_code?: string|null,
      *   external_id: string,
      *   amount: int,
      *   description: string,
@@ -48,45 +56,159 @@ class XenditService
      * }  $params
      * @return array{id: string, invoice_url: string, expiry_date: string}
      *
-     * @throws \RuntimeException
+     * @throws XenditException
      */
     public function createInvoice(array $params): array
     {
         $this->assertConfigured();
 
-        $expiryDate = now()->addMinutes($params['expiry_minutes'] ?? 60)->toISOString();
+        $orderId = $params['order_id'] ?? null;
+        $orderCode = $params['order_code'] ?? null;
+        $externalId = (string) ($params['external_id'] ?? '');
+        $amount = (int) ($params['amount'] ?? 0);
+        $minDp = (int) config('xendit.minimum_dp_amount', 10000);
+
+        if ($amount <= 0 || $amount < $minDp) {
+            Log::warning('Xendit createInvoice: invalid amount blocked', [
+                'order_id' => $orderId,
+                'order_code' => $orderCode,
+                'external_id' => $externalId,
+                'amount' => $amount,
+                'minimum_dp' => $minDp,
+            ]);
+
+            throw new XenditException(
+                'Nominal DP tidak valid atau di bawah batas minimum pembayaran (Rp '.number_format($minDp, 0, ',', '.').').',
+                'validation',
+                422
+            );
+        }
+
+        $customerName = trim((string) ($params['customer_name'] ?? '')) ?: 'Pelanggan QIW';
+        $customerEmail = trim((string) ($params['customer_email'] ?? ''));
+
+        if ($customerEmail === '' || ! filter_var($customerEmail, FILTER_VALIDATE_EMAIL)) {
+            Log::warning('Xendit createInvoice: invalid customer email', [
+                'order_id' => $orderId,
+                'order_code' => $orderCode,
+                'external_id' => $externalId,
+                'amount' => $amount,
+            ]);
+
+            throw new XenditException(
+                'Email pelanggan pada akun tidak valid untuk pembayaran online.',
+                'validation',
+                422
+            );
+        }
+
+        $expiryMinutes = max(5, (int) ($params['expiry_minutes'] ?? 60));
+        $expiryDate = now()->addMinutes($expiryMinutes)->toISOString();
 
         $payload = [
-            'external_id' => $params['external_id'],
-            'amount' => $params['amount'],
-            'description' => $params['description'],
+            'external_id' => $externalId,
+            'amount' => $amount,
+            'description' => trim((string) ($params['description'] ?? '')) ?: "Pembayaran DP QIW ({$externalId})",
             'customer' => [
-                'given_names' => $params['customer_name'],
-                'email' => $params['customer_email'],
+                'given_names' => $customerName,
+                'email' => $customerEmail,
             ],
             'currency' => 'IDR',
-            'invoice_duration' => ($params['expiry_minutes'] ?? 60) * 60,
+            'invoice_duration' => $expiryMinutes * 60,
             'success_redirect_url' => $params['success_redirect_url'],
             'failure_redirect_url' => $params['failure_redirect_url'],
         ];
 
         try {
             $response = Http::withBasicAuth($this->secretKey, '')
+                ->connectTimeout($this->connectTimeoutSeconds)
                 ->timeout($this->timeoutSeconds)
                 ->withHeaders(['Accept' => 'application/json'])
                 ->post("{$this->baseUrl}/v2/invoices", $payload);
         } catch (ConnectionException $e) {
-            Log::error('Xendit createInvoice: connection failed', ['error' => $e->getMessage()]);
-            throw new \RuntimeException('Layanan pembayaran tidak dapat dihubungi. Coba lagi dalam beberapa saat.');
+            $exceptionType = $this->classifyConnectionError($e->getMessage());
+
+            Log::error('Xendit createInvoice: connection failed', [
+                'exception_type' => $exceptionType,
+                'order_id' => $orderId,
+                'order_code' => $orderCode,
+                'external_id' => $externalId,
+                'amount' => $amount,
+                'base_url' => $this->baseUrl,
+                'error' => $e->getMessage(),
+            ]);
+
+            if ($exceptionType === 'ssl') {
+                throw new XenditException(
+                    'Sambungan aman ke layanan pembayaran gagal. Periksa sertifikat SSL server atau hubungi administrator.',
+                    'ssl',
+                    503
+                );
+            }
+
+            throw new XenditException(
+                'Layanan pembayaran tidak dapat dihubungi. Coba lagi dalam beberapa saat.',
+                $exceptionType,
+                503
+            );
         }
 
         if (! $response->successful()) {
+            $status = $response->status();
             $body = $response->json();
-            Log::error('Xendit createInvoice: failed', ['status' => $response->status(), 'error_code' => $body['error_code'] ?? null]);
-            throw new \RuntimeException('Gagal membuat halaman pembayaran: '.($body['message'] ?? 'unknown error'));
+            $bodyArray = is_array($body) ? $body : [];
+            $errorCode = $bodyArray['error_code'] ?? null;
+            $xenditMessage = $bodyArray['message'] ?? $response->reason();
+
+            Log::error('Xendit createInvoice: API error', [
+                'http_status' => $status,
+                'error_code' => $errorCode,
+                'xendit_message' => $xenditMessage,
+                'order_id' => $orderId,
+                'order_code' => $orderCode,
+                'external_id' => $externalId,
+                'amount' => $amount,
+            ]);
+
+            if (in_array($status, [401, 403], true)) {
+                throw new XenditException(
+                    'Konfigurasi izin layanan pembayaran bermasalah. Hubungi administrator.',
+                    'auth',
+                    503
+                );
+            }
+
+            if ($status >= 400 && $status < 500) {
+                throw new XenditException(
+                    'Pembayaran tidak dapat dibuat saat ini. Periksa kembali detail pesanan atau pilih metode tunai.',
+                    'validation',
+                    422
+                );
+            }
+
+            throw new XenditException(
+                'Layanan pembayaran sedang mengalami gangguan. Coba lagi dalam beberapa saat.',
+                'server',
+                502
+            );
         }
 
         $data = $response->json();
+        if (! is_array($data) || empty($data['id']) || empty($data['invoice_url'])) {
+            Log::error('Xendit createInvoice: malformed response', [
+                'http_status' => $response->status(),
+                'order_id' => $orderId,
+                'order_code' => $orderCode,
+                'external_id' => $externalId,
+                'amount' => $amount,
+            ]);
+
+            throw new XenditException(
+                'Respons layanan pembayaran tidak lengkap. Coba lagi dalam beberapa saat.',
+                'server',
+                502
+            );
+        }
 
         return [
             'id' => $data['id'],
@@ -98,22 +220,25 @@ class XenditService
     /**
      * Ambil status invoice langsung dari Xendit (pengecekan balik).
      *
-     * @return array{status: string, paid_amount: int|null, payment_channel: string|null}
+     * @return array{status: string, paid_amount: int|null, payment_channel: string|null, payment_method: string|null}
      */
-    public function getInvoice(string $invoiceId): array
+    public function getInvoice(string $invoiceId, int $timeoutOverrideSeconds = 0): array
     {
         $this->assertConfigured();
 
+        $timeout = $timeoutOverrideSeconds > 0 ? $timeoutOverrideSeconds : $this->timeoutSeconds;
+
         try {
             $response = Http::withBasicAuth($this->secretKey, '')
-                ->timeout($this->timeoutSeconds)
+                ->connectTimeout(min($this->connectTimeoutSeconds, $timeout))
+                ->timeout($timeout)
                 ->get("{$this->baseUrl}/v2/invoices/{$invoiceId}");
         } catch (ConnectionException $e) {
-            throw new \RuntimeException('Gagal memverifikasi status pembayaran: koneksi gagal.');
+            throw new XenditException('Gagal memverifikasi status pembayaran: koneksi gagal.', 'connection', 503);
         }
 
         if (! $response->successful()) {
-            throw new \RuntimeException('Gagal memverifikasi status pembayaran dari Xendit.');
+            throw new XenditException('Gagal memverifikasi status pembayaran dari Xendit.', 'server', 502);
         }
 
         $data = $response->json();
@@ -137,6 +262,7 @@ class XenditService
 
         try {
             $response = Http::withBasicAuth($this->secretKey, '')
+                ->connectTimeout($this->connectTimeoutSeconds)
                 ->timeout($this->timeoutSeconds)
                 ->post("{$this->baseUrl}/invoices/{$invoiceId}/expire");
 
@@ -162,6 +288,7 @@ class XenditService
 
         try {
             $response = Http::withBasicAuth($this->secretKey, '')
+                ->connectTimeout($this->connectTimeoutSeconds)
                 ->timeout($this->timeoutSeconds)
                 ->withHeaders(['Idempotency-key' => $params['idempotency_key']])
                 ->post("{$this->baseUrl}/refunds", array_merge($payload, [
@@ -188,7 +315,7 @@ class XenditService
         $body = $response->json();
         $errorCode = $body['error_code'] ?? '';
 
-        // Channel tidak mendukung auto-refund → proses manual
+        // Channel tidak mendukung auto-refund -> proses manual
         $manualCodes = [
             'REFUND_NOT_SUPPORTED_FOR_PAYMENT_METHOD',
             'REFUND_NOT_SUPPORTED',
@@ -239,12 +366,13 @@ class XenditService
 
         try {
             $response = Http::withBasicAuth($this->secretKey, '')
+                ->connectTimeout($this->connectTimeoutSeconds)
                 ->timeout($this->timeoutSeconds)
                 ->withHeaders(['X-IDEMPOTENCY-KEY' => $params['idempotency_key']])
                 ->post("{$this->baseUrl}/disbursements", $payload);
         } catch (ConnectionException $e) {
             Log::error('Xendit createDisbursement: connection failed', ['error' => $e->getMessage()]);
-            throw new \RuntimeException('Gagal menghubungi layanan pembayaran. Coba lagi nanti.');
+            throw new XenditException('Gagal menghubungi layanan pembayaran. Coba lagi nanti.', 'connection', 503);
         }
 
         if ($response->successful()) {
@@ -261,10 +389,57 @@ class XenditService
         throw new \RuntimeException($errorCode);
     }
 
+    private function classifyConnectionError(string $message): string
+    {
+        $lower = strtolower($message);
+
+        if (str_contains($lower, 'ssl') || str_contains($lower, 'certificate') || str_contains($lower, 'curl error 60')) {
+            return 'ssl';
+        }
+
+        if (str_contains($lower, 'timed out') || str_contains($lower, 'curl error 28')) {
+            return 'timeout';
+        }
+
+        if (str_contains($lower, 'could not resolve host') || str_contains($lower, 'curl error 6')) {
+            return 'dns';
+        }
+
+        return 'connection';
+    }
+
     private function assertConfigured(): void
     {
         if (! $this->isConfigured()) {
-            throw new \RuntimeException('Xendit belum dikonfigurasi. Hubungi administrator.');
+            Log::error('Xendit configuration error: secret_key is empty');
+            throw new XenditException('Layanan pembayaran belum dikonfigurasi. Hubungi administrator.', 'config', 503);
+        }
+
+        $baseHost = parse_url($this->baseUrl, PHP_URL_HOST);
+        $baseScheme = parse_url($this->baseUrl, PHP_URL_SCHEME);
+        $appHost = parse_url((string) config('app.url', ''), PHP_URL_HOST);
+
+        if (! $baseHost || ! in_array($baseScheme, ['http', 'https'], true)) {
+            Log::error('Xendit configuration error: invalid base_url', [
+                'base_url' => $this->baseUrl,
+            ]);
+            throw new XenditException(
+                'Konfigurasi alamat layanan pembayaran tidak valid. Hubungi administrator.',
+                'config',
+                503
+            );
+        }
+
+        if ($appHost && strcasecmp($baseHost, $appHost) === 0) {
+            Log::error('Xendit configuration error: XENDIT_BASE_URL matches APP_URL instead of Xendit API', [
+                'base_url' => $this->baseUrl,
+                'expected_base_url' => 'https://api.xendit.co',
+            ]);
+            throw new XenditException(
+                'Konfigurasi alamat layanan pembayaran keliru. Hubungi administrator.',
+                'config',
+                503
+            );
         }
     }
 }
