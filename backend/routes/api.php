@@ -6,14 +6,20 @@ use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\NikController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\OrderProofController;
 use App\Http\Controllers\Partner\AuthPartnerController;
 use App\Http\Controllers\Partner\RegistrationController;
+use App\Http\Controllers\PartnerLedgerController;
+use App\Http\Controllers\PartnerOrderController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfilePasswordController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\ProfileUsernameController;
 use App\Http\Controllers\RegionController;
 use App\Http\Controllers\ServiceDetailController;
+use App\Http\Controllers\TermsController;
+use App\Http\Controllers\XenditWebhookController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -101,6 +107,7 @@ Route::get('/regions/districts/{code}', [RegionController::class, 'districts'])-
 Route::get('/regions/villages/{code}', [RegionController::class, 'villages'])->where('code', '[0-9.]+')->name('regions.villages');
 Route::get('/partner/service-types', [RegistrationController::class, 'serviceTypes'])->name('partner.registration.serviceTypes');
 
+// Penyajian berkas pendaftaran: URL signed + auth (pemilik saja)
 Route::get('/partner/registration/files/{fileId}', [RegistrationController::class, 'serveFile'])
     ->middleware(['signed', 'auth:sanctum'])
     ->whereNumber('fileId')
@@ -171,3 +178,90 @@ Route::get('/services/{slug}', [ServiceDetailController::class, 'show'])
 Route::get('/services/{slug}/reviews', [ServiceDetailController::class, 'reviews'])
     ->where('slug', '[a-z0-9-]+')
     ->name('services.reviews');
+
+/*
+|--------------------------------------------------------------------------
+| Syarat & Ketentuan (publik)
+|--------------------------------------------------------------------------
+*/
+Route::get('/terms', [TermsController::class, 'show'])->name('terms.show');
+
+/*
+|--------------------------------------------------------------------------
+| Order (Customer)
+|--------------------------------------------------------------------------
+*/
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{code}', [OrderController::class, 'show'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('orders.show');
+    Route::post('/orders/{code}/cancel', [OrderController::class, 'cancel'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('orders.cancel');
+    Route::post('/orders/{code}/continue-payment', [OrderController::class, 'continuePayment'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('orders.continue-payment');
+
+    // Foto bukti Customer
+    Route::post('/orders/{code}/proofs/customer', [OrderProofController::class, 'uploadCustomerProof'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('orders.proofs.customer');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Order (Mitra)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(function () {
+    Route::get('/orders', [PartnerOrderController::class, 'index'])->name('partner.orders.index');
+    Route::get('/orders/{code}', [PartnerOrderController::class, 'show'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('partner.orders.show');
+    Route::post('/orders/{code}/accept', [PartnerOrderController::class, 'accept'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('partner.orders.accept');
+    Route::post('/orders/{code}/reject', [PartnerOrderController::class, 'reject'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('partner.orders.reject');
+    Route::post('/orders/{code}/start-work', [PartnerOrderController::class, 'startWork'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('partner.orders.start-work');
+    Route::post('/orders/{code}/confirm-complete', [PartnerOrderController::class, 'confirmComplete'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('partner.orders.confirm-complete');
+    Route::post('/orders/{code}/cancel', [PartnerOrderController::class, 'cancelByPartner'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('partner.orders.cancel');
+
+    // Foto konfirmasi selesai Mitra
+    Route::post('/orders/{code}/proofs/partner', [OrderProofController::class, 'uploadPartnerProof'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('partner.orders.proofs');
+
+    // Saldo Mitra
+    Route::get('/ledger/summary', [PartnerLedgerController::class, 'summary'])->name('partner.ledger.summary');
+    Route::get('/ledger/transactions', [PartnerLedgerController::class, 'transactions'])->name('partner.ledger.transactions');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Penyajian foto bukti order via URL signed
+|--------------------------------------------------------------------------
+*/
+Route::get('/orders/proofs/{proof}', [OrderProofController::class, 'serve'])
+    ->middleware(['signed', 'auth:sanctum'])
+    ->whereNumber('proof')
+    ->name('orders.proofs.serve');
+
+/*
+|--------------------------------------------------------------------------
+| Webhook Xendit (tidak memakai auth:sanctum)
+|--------------------------------------------------------------------------
+*/
+Route::prefix('xendit')->group(function () {
+    Route::post('/webhook/invoice', [XenditWebhookController::class, 'invoice'])->name('xendit.webhook.invoice');
+    Route::post('/webhook/refund', [XenditWebhookController::class, 'refund'])->name('xendit.webhook.refund');
+});

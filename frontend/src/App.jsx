@@ -20,6 +20,13 @@ import { ChatRoomPanel } from './features/chat/components/ChatScreen';
 import { getRegistrationRequest } from './features/register/api';
 import CustomerProfilePage from './features/profile/pages/CustomerProfilePage';
 import PartnerProfilePage from './features/profile/pages/PartnerProfilePage';
+import OrderCheckoutPage from './features/orders/pages/OrderCheckoutPage';
+import CustomerOrdersPage from './features/orders/pages/CustomerOrdersPage';
+import CustomerOrderDetailPage from './features/orders/pages/CustomerOrderDetailPage';
+import PartnerOrdersPage from './features/orders/pages/PartnerOrdersPage';
+import PartnerOrderDetailPage from './features/orders/pages/PartnerOrderDetailPage';
+import PartnerSaldoPage from './features/orders/pages/PartnerSaldoPage';
+import TermsPage from './features/orders/pages/TermsPage';
 
 function RootRedirect() {
   const { user, isLoading } = useAuth();
@@ -48,6 +55,19 @@ export default function App() {
             }
           />
 
+          {/* Syarat & Ketentuan – publik */}
+          <Route path="/syarat-ketentuan" element={<TermsPage />} />
+
+          {/* Checkout – butuh login customer, tapi di luar CustomerLayout (fullscreen) */}
+          <Route
+            path="/pesan/:slug"
+            element={
+              <RequireAuth requiredRole="customer">
+                <OrderCheckoutPage />
+              </RequireAuth>
+            }
+          />
+
           {/* Area customer */}
           <Route
             path="/"
@@ -64,7 +84,8 @@ export default function App() {
             <Route path="chat" element={<ChatPage />}>
               <Route path=":uuid" element={<ChatRoomPanel basePath="/chat" />} />
             </Route>
-            <Route path="pesanan" element={<PlaceholderPage />} />
+            <Route path="pesanan" element={<CustomerOrdersPage />} />
+            <Route path="pesanan/:code" element={<CustomerOrderDetailPage />} />
             <Route path="profil" element={<CustomerProfilePage />} />
           </Route>
 
@@ -81,7 +102,9 @@ export default function App() {
             <Route path="chat" element={<PartnerChatPage />}>
               <Route path=":uuid" element={<ChatRoomPanel basePath="/partner/chat" />} />
             </Route>
-            <Route path="pesanan" element={<PartnerPlaceholderPage />} />
+            <Route path="pesanan" element={<PartnerOrdersPage />} />
+            <Route path="pesanan/:code" element={<PartnerOrderDetailPage />} />
+            <Route path="saldo" element={<PartnerSaldoPage />} />
             <Route path="profil" element={<PartnerProfilePage />} />
           </Route>
 
