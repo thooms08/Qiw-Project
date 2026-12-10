@@ -533,10 +533,7 @@ export default function ServiceDetailPage() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setToast('Fitur pemesanan akan hadir di pembaruan berikutnya.');
-              window.setTimeout(() => setToast(''), 3000);
-            }}
+            onClick={() => navigate(`/pesan/${service.slug}?unit=${unit}&duration=${duration}`)}
             className="h-12 flex-1 rounded-btn bg-brand px-6 text-base font-semibold text-white transition-all hover:bg-brand-hover active:scale-[0.98] lg:flex-none"
           >
             Pesan sekarang

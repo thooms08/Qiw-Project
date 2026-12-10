@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+#[Fillable([
+    'order_id', 'payment_id', 'idempotency_key',
+    'amount', 'reason', 'status',
+    'xendit_refund_id', 'xendit_reference_id',
+    'failure_reason', 'xendit_response', 'processed_at',
+])]
+class Refund extends Model
+{
+    protected function casts(): array
+    {
+        return [
+            'amount' => 'integer',
+            'processed_at' => 'datetime',
+            'xendit_response' => 'array',
+        ];
+    }
+
+    /** @return BelongsTo<Order, $this> */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    /** @return BelongsTo<Payment, $this> */
+    public function payment(): BelongsTo
+    {
+        return $this->belongsTo(Payment::class);
+    }
+
+    public function isSucceeded(): bool
+    {
+        return $this->status === 'succeeded';
+    }
+
+    public function isManual(): bool
+    {
+        return $this->status === 'manual';
+    }
+}

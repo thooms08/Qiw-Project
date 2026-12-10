@@ -1,0 +1,128 @@
+import api from '../../lib/axios';
+
+/** Buat order baru. */
+export async function createOrderRequest(payload) {
+  const { data } = await api.post('/orders', payload);
+  return data;
+}
+
+/** Daftar order Customer. tab: pending|traveling|processing|completed|history */
+export async function getCustomerOrdersRequest(tab = 'pending', page = 1) {
+  const { data } = await api.get('/orders', { params: { tab, page } });
+  return data;
+}
+
+/** Detail order (Customer & Mitra). */
+export async function getOrderRequest(code, partnerCoords = null) {
+  const params = partnerCoords
+    ? { partner_lat: partnerCoords.lat, partner_lng: partnerCoords.lng }
+    : {};
+  const { data } = await api.get(`/orders/${code}`, { params });
+  return data.order;
+}
+
+/** Batalkan order (Customer). */
+export async function cancelOrderRequest(code, payload) {
+  const { data } = await api.post(`/orders/${code}/cancel`, payload);
+  return data;
+}
+
+/** Lanjutkan pembayaran DP. */
+export async function continuePaymentRequest(code) {
+  const { data } = await api.post(`/orders/${code}/continue-payment`);
+  return data;
+}
+
+/** Upload foto bukti Customer. */
+export async function uploadCustomerProofRequest(code, file, coords, onProgress) {
+  const form = new FormData();
+  form.append('photo', file);
+  if (coords) {
+    form.append('latitude', coords.lat);
+    form.append('longitude', coords.lng);
+  }
+  const { data } = await api.post(`/orders/${code}/proofs/customer`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress: (e) => {
+      if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100));
+    },
+  });
+  return data;
+}
+
+// ---- Mitra ----
+
+/** Daftar pesanan Mitra. tab: new|traveling|processing|completed|history */
+export async function getPartnerOrdersRequest(tab = 'new', page = 1) {
+  const { data } = await api.get('/partner/orders', { params: { tab, page } });
+  return data;
+}
+
+/** Detail pesanan Mitra. */
+export async function getPartnerOrderRequest(code, partnerCoords = null) {
+  const params = partnerCoords
+    ? { partner_lat: partnerCoords.lat, partner_lng: partnerCoords.lng }
+    : {};
+  const { data } = await api.get(`/partner/orders/${code}`, { params });
+  return data.order;
+}
+
+export async function acceptOrderRequest(code) {
+  const { data } = await api.post(`/partner/orders/${code}/accept`);
+  return data;
+}
+
+export async function rejectOrderRequest(code, payload) {
+  const { data } = await api.post(`/partner/orders/${code}/reject`, payload);
+  return data;
+}
+
+export async function startWorkRequest(code, coords = null) {
+  const payload = coords ? { latitude: coords.lat, longitude: coords.lng } : {};
+  const { data } = await api.post(`/partner/orders/${code}/start-work`, payload);
+  return data;
+}
+
+export async function confirmCompleteRequest(code) {
+  const { data } = await api.post(`/partner/orders/${code}/confirm-complete`);
+  return data;
+}
+
+export async function cancelByPartnerRequest(code, reasonText) {
+  const { data } = await api.post(`/partner/orders/${code}/cancel`, { reason_text: reasonText });
+  return data;
+}
+
+export async function uploadPartnerProofRequest(code, file, coords, onProgress) {
+  const form = new FormData();
+  form.append('photo', file);
+  if (coords) {
+    form.append('latitude', coords.lat);
+    form.append('longitude', coords.lng);
+  }
+  const { data } = await api.post(`/partner/orders/${code}/proofs/partner`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress: (e) => {
+      if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100));
+    },
+  });
+  return data;
+}
+
+// ---- Saldo Mitra ----
+
+export async function getLedgerSummaryRequest() {
+  const { data } = await api.get('/partner/ledger/summary');
+  return data;
+}
+
+export async function getLedgerTransactionsRequest(page = 1) {
+  const { data } = await api.get('/partner/ledger/transactions', { params: { page } });
+  return data;
+}
+
+// ---- Syarat & Ketentuan ----
+export async function getTermsRequest() {
+  const { data } = await api.get('/terms');
+  return data;
+}

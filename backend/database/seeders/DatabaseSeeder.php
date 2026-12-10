@@ -27,5 +27,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $this->call([ProfileSeeder::class]);
+
+        $this->call([OrderSeeder::class]);
     }
 }

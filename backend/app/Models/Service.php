@@ -58,8 +58,10 @@ class Service extends Model
      */
     public function scopeVerifiedPartner(Builder $query): Builder
     {
+        // Status mitra: 'verified' di partner_profiles (branch lama) ATAU
+        // 'approved' yang dipakai oleh kode baru. Cek keduanya agar kompatibel.
         return $query->whereHas('partner.profile', function (Builder $q): void {
-            $q->where('verification_status', 'verified');
+            $q->whereIn('verification_status', ['verified', 'approved']);
         });
     }
 

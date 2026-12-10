@@ -1,7 +1,8 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { Home, MessageCircle, Package, User } from 'lucide-react';
+import { Home, MessageCircle, Package, User, Wallet } from 'lucide-react';
 import BottomNav from '../components/layout/BottomNav';
 import { useChatUnread } from '../hooks/useChatUnread';
+import { useOrderUnread } from '../hooks/useOrderUnread';
 
 /**
  * Kerangka area mitra: bottom nav (mobile) + top nav (desktop).
@@ -9,18 +10,21 @@ import { useChatUnread } from '../hooks/useChatUnread';
  */
 export default function PartnerLayout() {
   const { unread } = useChatUnread();
+  const { unread: orderUnread } = useOrderUnread();
 
   const navItems = [
     { to: '/partner', label: 'Beranda', icon: <Home size={22} strokeWidth={1.75} />, end: true },
     { to: '/partner/chat', label: 'Chat', icon: <MessageCircle size={22} strokeWidth={1.75} />, badge: unread },
-    { to: '/partner/pesanan', label: 'Pesanan', icon: <Package size={22} strokeWidth={1.75} /> },
+    { to: '/partner/pesanan', label: 'Pesanan', icon: <Package size={22} strokeWidth={1.75} />, badge: orderUnread },
+    { to: '/partner/saldo', label: 'Saldo', icon: <Wallet size={22} strokeWidth={1.75} /> },
     { to: '/partner/profil', label: 'Profil', icon: <User size={22} strokeWidth={1.75} /> },
   ];
 
   const desktopItems = [
     { to: '/partner', label: 'Beranda', end: true },
     { to: '/partner/chat', label: 'Chat', badge: unread },
-    { to: '/partner/pesanan', label: 'Pesanan' },
+    { to: '/partner/pesanan', label: 'Pesanan', badge: orderUnread },
+    { to: '/partner/saldo', label: 'Saldo' },
     { to: '/partner/profil', label: 'Profil' },
   ];
 

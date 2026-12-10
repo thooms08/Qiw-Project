@@ -1,0 +1,25 @@
+<?php
+
+return [
+    /*
+    |--------------------------------------------------------------------------
+    | Xendit Configuration
+    |--------------------------------------------------------------------------
+    |
+    | Konfigurasi dibaca lewat config(), bukan env() langsung di kode aplikasi.
+    | Secret key tidak boleh keluar dari backend.
+    |
+    */
+
+    'secret_key' => env('XENDIT_SECRET_KEY', ''),
+
+    'callback_token' => env('XENDIT_CALLBACK_TOKEN', ''),
+
+    'base_url' => env('XENDIT_BASE_URL', 'https://api.xendit.co'),
+
+    // Masa berlaku invoice DP (menit). Bisa dikonfigurasi.
+    'invoice_expiry_minutes' => env('XENDIT_INVOICE_EXPIRY_MINUTES', 60),
+
+    // Nominal minimum DP yang diterima Xendit (Rupiah)
+    'minimum_dp_amount' => (int) env('XENDIT_MINIMUM_DP_AMOUNT', 10000),
+];

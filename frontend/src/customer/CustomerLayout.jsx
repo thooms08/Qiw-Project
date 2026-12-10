@@ -2,19 +2,22 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { BookOpen, Home, MessageCircle, Package, Search, User } from 'lucide-react';
 import BottomNav from '../components/layout/BottomNav';
 import { useChatUnread } from '../hooks/useChatUnread';
+import { useOrderUnread } from '../hooks/useOrderUnread';
 
 /**
  * Kerangka area customer: bottom nav (mobile) + top nav (desktop),
- * lengkap badge chat belum dibaca.
+ * lengkap badge chat dan pesanan belum ditindaklanjuti.
  */
 export default function CustomerLayout() {
   const { unread } = useChatUnread();
+  const { unread: orderUnread } = useOrderUnread();
 
   const navItems = [
     { to: '/', label: 'Beranda', icon: <Home size={22} strokeWidth={1.75} />, end: true },
     { to: '/katalog', label: 'Katalog', icon: <BookOpen size={22} strokeWidth={1.75} /> },
     { to: '/cari', label: 'Cari', icon: <Search size={22} strokeWidth={1.75} /> },
     { to: '/chat', label: 'Chat', icon: <MessageCircle size={22} strokeWidth={1.75} />, badge: unread },
+    { to: '/pesanan', label: 'Pesanan', icon: <Package size={22} strokeWidth={1.75} />, badge: orderUnread },
     { to: '/profil', label: 'Profil', icon: <User size={22} strokeWidth={1.75} /> },
   ];
 
@@ -23,6 +26,7 @@ export default function CustomerLayout() {
     { to: '/katalog', label: 'Katalog' },
     { to: '/cari', label: 'Cari' },
     { to: '/chat', label: 'Chat', badge: unread },
+    { to: '/pesanan', label: 'Pesanan', badge: orderUnread },
     { to: '/profil', label: 'Profil' },
   ];
 
