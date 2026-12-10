@@ -57,17 +57,17 @@ class PartnerSeeder extends Seeder
         ['name' => 'Joko Susilo', 'email' => 'joko@qiw.test', 'img' => 51, 'city' => 'Bantul', 'lat' => -7.8884, 'lng' => 110.3283, 'exp' => 3, 'jobs' => 41, 'status' => 'verified'],
         ['name' => 'Parto Wijaya', 'email' => 'parto@qiw.test', 'img' => 60, 'city' => 'Sleman', 'lat' => -7.7596, 'lng' => 110.4177, 'exp' => 10, 'jobs' => 158, 'status' => 'verified'],
 
-        // Kategori menengah: mayoritas disetujui admin, satu menunggu
+        // Kategori menengah: semua disetujui admin
         ['name' => 'Dewi Lestari', 'email' => 'dewi@qiw.test', 'img' => 44, 'city' => 'Kota Yogyakarta', 'lat' => -7.7812, 'lng' => 110.3634, 'exp' => 6, 'jobs' => 203, 'status' => 'verified'],
         ['name' => 'Agus Prasetyo', 'email' => 'agus@qiw.test', 'img' => 15, 'city' => 'Kota Yogyakarta', 'lat' => -7.8104, 'lng' => 110.3542, 'exp' => 12, 'jobs' => 310, 'status' => 'verified'],
         ['name' => 'Hendra Gunawan', 'email' => 'hendra@qiw.test', 'img' => 68, 'city' => 'Sleman', 'lat' => -7.7123, 'lng' => 110.4210, 'exp' => 9, 'jobs' => 174, 'status' => 'verified'],
-        ['name' => 'Siti Rahmawati', 'email' => 'siti@qiw.test', 'img' => 47, 'city' => 'Kota Yogyakarta', 'lat' => -7.7982, 'lng' => 110.3762, 'exp' => 4, 'jobs' => 57, 'status' => 'pending'],
+        ['name' => 'Siti Rahmawati', 'email' => 'siti@qiw.test', 'img' => 47, 'city' => 'Kota Yogyakarta', 'lat' => -7.7982, 'lng' => 110.3762, 'exp' => 4, 'jobs' => 57, 'status' => 'verified'],
 
-        // Kategori tinggi: mayoritas disetujui admin, satu menunggu
+        // Kategori tinggi: semua disetujui admin
         ['name' => 'Maya Anggraini', 'email' => 'maya@qiw.test', 'img' => 32, 'city' => 'Sleman', 'lat' => -7.7712, 'lng' => 110.3990, 'exp' => 7, 'jobs' => 92, 'status' => 'verified'],
         ['name' => 'Rizky Pratama', 'email' => 'rizky@qiw.test', 'img' => 11, 'city' => 'Sleman', 'lat' => -7.7463, 'lng' => 110.4265, 'exp' => 5, 'jobs' => 118, 'status' => 'verified'],
         ['name' => 'Budi Hartono', 'email' => 'hartono@qiw.test', 'img' => 59, 'city' => 'Bantul', 'lat' => -7.8250, 'lng' => 110.3400, 'exp' => 11, 'jobs' => 137, 'status' => 'verified'],
-        ['name' => 'Andi Saputra', 'email' => 'andi@qiw.test', 'img' => 14, 'city' => 'Kota Yogyakarta', 'lat' => -7.7648, 'lng' => 110.4065, 'exp' => 2, 'jobs' => 19, 'status' => 'pending'],
+        ['name' => 'Andi Saputra', 'email' => 'andi@qiw.test', 'img' => 14, 'city' => 'Kota Yogyakarta', 'lat' => -7.7648, 'lng' => 110.4065, 'exp' => 2, 'jobs' => 19, 'status' => 'verified'],
     ];
 
     public function run(): void
