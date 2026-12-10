@@ -249,26 +249,32 @@ export default function OrderCheckoutPage() {
           <p>Jangan bertransaksi di luar aplikasi. Saat Mitra bekerja, kamu wajib memotret minimal 3 foto sebagai bukti.</p>
         </div>
 
-        {/* Syarat & Ketentuan */}
-        <label className="mb-6 flex cursor-pointer items-start gap-3">
-          <input type="checkbox" checked={tosAgreed} onChange={(e) => setTosAgreed(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-brand" required />
-          <span className="text-sm text-ink-700">
-            Saya telah membaca dan menyetujui{' '}
-            <Link to="/syarat-ketentuan" target="_blank" className="font-semibold text-link hover:underline inline-flex items-center gap-0.5">
-              Syarat dan Ketentuan <ExternalLink size={12} strokeWidth={2} aria-hidden="true" />
-            </Link>.
-          </span>
-        </label>
+        {/* Ruang kosong agar konten tidak tertutup sticky bar */}
+        <div className="h-36" />
 
-        {/* Sticky action bar */}
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-canvas/90 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md lg:static lg:border-0 lg:p-0">
+        {/* Sticky action bar: TOS + tombol pesan */}
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-canvas/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+          {/* Checkbox Syarat & Ketentuan */}
+          <label className="mb-3 flex cursor-pointer items-start gap-3">
+            <input type="checkbox" checked={tosAgreed} onChange={(e) => setTosAgreed(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-brand" required />
+            <span className="text-sm text-ink-700">
+              Saya telah membaca dan menyetujui{' '}
+              <Link to="/syarat-ketentuan" target="_blank" className="font-semibold text-link hover:underline inline-flex items-center gap-0.5">
+                Syarat dan Ketentuan <ExternalLink size={12} strokeWidth={2} aria-hidden="true" />
+              </Link>.
+            </span>
+          </label>
+
           <button type="submit" disabled={submitting || !tosAgreed}
             className="h-14 w-full rounded-btn bg-brand text-base font-bold text-white transition-all hover:bg-brand-hover active:scale-[0.98] disabled:opacity-50">
             {submitting ? 'Memproses...'
               : paymentMethod === 'xendit'
-                ? `Pesan dan Bayar DP ${formatRupiah(Math.floor((service.priceRates?.()[unit] ?? 0) * duration * 0.4))}`
+                ? `Pesan dan Bayar DP ${formatRupiah(Math.floor(({ minute: service.price.per_minute, hour: service.price.per_hour, day: service.price.per_day }[unit] ?? service.price.per_hour) * duration * 0.4))}`
                 : 'Pesan (Bayar Tunai di Tempat)'}
           </button>
+          {!tosAgreed && (
+            <p className="mt-1.5 text-center text-xs text-ink-500">Setujui Syarat dan Ketentuan untuk melanjutkan</p>
+          )}
         </div>
       </form>
     </div>

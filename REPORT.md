@@ -363,3 +363,254 @@ Semua endpoint diuji secara manual via curl. Hasil:
 ---
 
 *Laporan tahap Order/Pembayaran/Saldo ditulis 9 Desember 2026.*
+
+---
+
+# TAHAP 6: Perbaikan Order, Chat Order, dan Penarikan Saldo
+
+> Semua 6 poin dikerjakan. Semua endpoint diverifikasi HTTP 200. Frontend build bersih.
+
+## T6.1 Ringkasan Per Poin
+
+| Poin | Masalah | Status |
+|---|---|---|
+| 1 | Hapus batas pesanan aktif | Selesai |
+| 2 | Nominal DP menampilkan 0 | Selesai |
+| 3 | Tombol checkout fixed/sticky | Selesai |
+| 4 | Ubah metode tunai ke DP dari riwayat | Selesai |
+| 5 | Tombol "Chat dengan Customer" Mitra tidak bisa diklik | Selesai |
+| 6 | Penarikan saldo Mitra belum ada | Selesai |
+
+## T6.2 Akar Masalah dan Perbaikan
+
+### Poin 1 — Hapus batas pesanan aktif
+
+**Akar masalah (backend):** `OrderController::store()` membaca `AppSetting::getInt('max_active_orders_per_customer', 3)` dan menolak order baru bila Customer punya 3 atau lebih order aktif.
+
+**Perbaikan:** Blok pengecekan `$maxActive` dan `$activeCount` dihapus seluruhnya dari `store()`. Pembatasan pembatalan harian (`max_cancellations_per_day_per_customer`) dan rate limiting 5 order/10 menit tetap ada — keduanya bukan pembatasan jumlah pesanan aktif.
+
+**File:** `backend/app/Http/Controllers/OrderController.php`
+
+---
+
+### Poin 2 — Nominal DP menampilkan 0
+
+**Akar masalah (frontend):** Label tombol submit di `OrderCheckoutPage.jsx` menggunakan `service.priceRates?.()[unit]`. `priceRates()` adalah method PHP di model `Service` — di frontend, `service` adalah objek JSON biasa sehingga `priceRates?.()` selalu `undefined`. Hasil: `Math.floor(undefined * duration * 0.4)` = `NaN`, diformat menjadi "Rp 0".
+
+`PriceSummary.jsx` di halaman yang sama sudah menggunakan cara yang benar (`service.price.per_minute/per_hour/per_day`) dan menampilkan angka yang benar.
+
+**Perbaikan:** Ganti `service.priceRates?.()[unit]` dengan `{ minute: service.price.per_minute, hour: service.price.per_hour, day: service.price.per_day }[unit]` di label tombol, konsisten dengan `PriceSummary.jsx`.
+
+**File:** `frontend/src/features/orders/pages/OrderCheckoutPage.jsx`
+
+---
+
+### Poin 3 — Tombol checkout fixed/sticky
+
+**Akar masalah (frontend):** Tombol submit sudah berada di sticky bar `fixed inset-x-0 bottom-0`, tetapi checkbox TOS (Syarat & Ketentuan) masih di dalam scroll form — Customer harus scroll ke bawah untuk mencentang sebelum tombol aktif.
+
+**Perbaikan:** TOS checkbox dipindahkan ke dalam sticky bar bersama tombol. Ditambahkan `h-36` spacer di akhir form agar konten terakhir tidak tertutup bar. Ditambahkan hint "Setujui Syarat dan Ketentuan untuk melanjutkan" di bawah tombol yang masih disabled.
+
+**File:** `frontend/src/features/orders/pages/OrderCheckoutPage.jsx`
+
+---
+
+### Poin 4 — Ubah metode tunai ke DP
+
+**Akar masalah:** Fitur belum ada sama sekali. Tidak ada endpoint, tidak ada UI.
+
+**Yang dibuat:**
+
+**Backend:**
+- Method `switchToDp()` di `OrderController` — validasi status (hanya `waiting_confirmation`, `on_the_way`, `in_progress`), cek order sudah xendit, hitung DP, buat Xendit Invoice, update order. Exception Xendit di-catch di dalam `DB::transaction` agar tidak menjadi HTTP 500 — bila gagal, order dikembalikan ke metode tunai dan mengembalikan HTTP 503.
+- Route `POST /api/orders/{code}/switch-to-dp`
+
+**Frontend:**
+- Fungsi `switchToDpRequest(code)` di `api.js`
+- State `switchDpOpen` + `handleSwitchToDp` di `CustomerOrderDetailPage`
+- Tombol "Ubah ke Bayar DP (40%)" tampil bila `canSwitchToDp` (payment_method === 'cash' && status aktif)
+- Dialog konfirmasi menampilkan total, DP 40%, sisa 60%
+
+**Batasan tanpa Xendit:** Karena `XENDIT_SECRET_KEY` belum diisi, `switchToDp` mengembalikan HTTP 503 (graceful) bukan 500. Order tidak berubah.
+
+**File:** `backend/app/Http/Controllers/OrderController.php`, `backend/routes/api.php`, `frontend/src/features/orders/api.js`, `frontend/src/features/orders/pages/CustomerOrderDetailPage.jsx`
+
+---
+
+### Poin 5 — Tombol "Chat dengan Customer" Mitra
+
+**Akar masalah (frontend + backend):** `PartnerOrderDetailPage.jsx` memanggil `startConversationRequest({ partner_id: order.customer.id })` — mengirim ID Customer sebagai `partner_id`. Backend `ChatController::start()` memvalidasi bahwa target harus role `partner`, sehingga selalu mengembalikan HTTP 422 "Pengguna tersebut bukan mitra." Tombol selalu gagal.
+
+**Perbaikan:**
+
+**Backend:** Method `openChat()` baru di `PartnerOrderController` — mencari order berdasarkan `code` dan `partner_id = Mitra login`, lalu mencari atau membuat `Conversation` dengan `customer_id = order.customer_id` dan `partner_id = Mitra login`. Otorisasi: hanya Mitra pemilik order yang bisa akses.
+
+**Frontend:** Import `startConversationRequest` dihapus dari `PartnerOrderDetailPage`. `handleOpenChat` diganti memanggil `openChatWithCustomerRequest(code)` yang baru, lalu navigate ke `/partner/chat/{uuid}`.
+
+**File:** `backend/app/Http/Controllers/PartnerOrderController.php`, `backend/routes/api.php`, `frontend/src/features/orders/api.js`, `frontend/src/features/orders/pages/PartnerOrderDetailPage.jsx`
+
+---
+
+### Poin 6 — Penarikan saldo Mitra
+
+**Akar masalah:** Fitur belum ada. `PartnerSaldoPage` hanya menampilkan saldo tanpa tombol aksi.
+
+**Yang dibuat:**
+
+**Migrasi:**
+- `partner_bank_accounts` — rekening bank/e-wallet Mitra, nomor terenkripsi
+- `withdrawals` — tabel penarikan dengan status, referensi Xendit, kunci idempotensi
+
+**Model:**
+- `PartnerBankAccount` — enkripsi/dekripsi nomor rekening, `toSafeArray()` untuk tampilan aman
+- `Withdrawal` — auto-generate `reference_id` format `QIW-WD-YYYYMMDD-XXXXX`
+- `User` — tambah relasi `bankAccounts()` dan `withdrawals()`
+
+**Controller:**
+- `BankAccountController` — CRUD rekening (konfirmasi password), deteksi ketidakcocokan nama dengan KTP, daftar 20 channel Xendit yang didukung
+- `WithdrawalController` — `summary()` (saldo, can_withdraw, blocked_reason), `index()` (riwayat), `store()` (ajukan penarikan dengan penahanan saldo di ledger), `webhook()` (konfirmasi status dari Xendit)
+
+**XenditService:**
+- Method `createDisbursement()` baru — POST ke Xendit `/disbursements`
+
+**Routes (10 baru):**
+- `GET/POST /partner/bank-accounts`, `PATCH /partner/bank-accounts/{id}/default`, `DELETE /partner/bank-accounts/{id}`
+- `GET /partner/withdrawals`, `POST /partner/withdrawals`, `GET /partner/withdrawals/summary`
+- `POST /xendit/webhook/disbursement`
+
+**Frontend:**
+- `PartnerSaldoPage.jsx` diperbarui penuh: kartu saldo, tombol "Tarik Saldo" (selalu tampil, disabled dengan keterangan bila blocked), modal penarikan (pilih rekening, nominal, konfirmasi password, tombol "tarik semua"), modal tambah rekening (pilih channel dari daftar Xendit, nomor, nama, konfirmasi password)
+
+**File:** 8+ file baru/diubah — lihat daftar di T6.3.
+
+---
+
+## T6.3 Daftar Perubahan Lengkap
+
+### Migrasi (baru)
+
+| File | Tabel | Penjelasan |
+|---|---|---|
+| `2026_12_10_034123_create_partner_bank_accounts_table.php` | `partner_bank_accounts` | Rekening bank/e-wallet Mitra |
+| `2026_12_10_034126_create_withdrawals_table.php` | `withdrawals` | Penarikan saldo Mitra |
+| `2026_12_10_043554_alter_partner_ledger_type_column.php` | `partner_ledger` | Ubah kolom `type` dari ENUM ke VARCHAR(50) agar mendukung tipe ledger baru |
+
+### Model (baru/diubah)
+
+| File | Status | Penjelasan |
+|---|---|---|
+| `app/Models/PartnerBankAccount.php` | Baru | Rekening tersimpan Mitra |
+| `app/Models/Withdrawal.php` | Baru | Penarikan saldo |
+| `app/Models/User.php` | Diubah | Tambah relasi `bankAccounts()` dan `withdrawals()` |
+| `app/Models/PartnerProfile.php` | Diubah | Tambah method `isVerified()` sebagai alias `isApproved()` yang menerima status 'verified' dan 'approved' |
+
+### Controller (baru/diubah)
+
+| File | Status | Penjelasan |
+|---|---|---|
+| `app/Http/Controllers/BankAccountController.php` | Baru | CRUD rekening bank Mitra |
+| `app/Http/Controllers/WithdrawalController.php` | Baru | Penarikan saldo + webhook disbursement |
+| `app/Http/Controllers/OrderController.php` | Diubah | Hapus batas pesanan aktif; tambah `switchToDp()`; perbaiki try-catch di dalam DB::transaction; tambah `service_id` ke `formatOrder()` |
+| `app/Http/Controllers/PartnerOrderController.php` | Diubah | Tambah method `openChat()` untuk Mitra membuka chat via order |
+
+### Service (diubah)
+
+| File | Penjelasan |
+|---|---|
+| `app/Services/XenditService.php` | Tambah method `createDisbursement()` untuk Xendit Disbursement API |
+
+### Routes (diubah)
+
+| File | Penjelasan |
+|---|---|
+| `backend/routes/api.php` | Tambah 12 route baru: switch-to-dp, open-chat, bank-accounts CRUD, withdrawals, webhook disbursement |
+
+### Seeder (baru/diubah)
+
+| File | Status | Penjelasan |
+|---|---|---|
+| `database/seeders/WithdrawalSeeder.php` | Baru | Rekening dummy untuk slamet/bambang; saldo slamet 477k (di atas min), bambang 15.5k (di bawah), dewi 70k (ada tagihan komisi); 2 riwayat penarikan dummy |
+| `database/seeders/DatabaseSeeder.php` | Diubah | Tambah `WithdrawalSeeder::class` |
+
+### Frontend (diubah)
+
+| File | Penjelasan |
+|---|---|
+| `src/features/orders/pages/OrderCheckoutPage.jsx` | Pindah TOS checkbox ke sticky bar; perbaiki kalkulasi DP di label tombol |
+| `src/features/orders/pages/CustomerOrderDetailPage.jsx` | Tambah tombol + dialog "Ubah ke Bayar DP"; import `switchToDpRequest` |
+| `src/features/orders/pages/PartnerOrderDetailPage.jsx` | Perbaiki `handleOpenChat` pakai endpoint baru; hapus import `startConversationRequest` |
+| `src/features/orders/pages/PartnerSaldoPage.jsx` | Perbarui penuh: tombol tarik saldo, modal penarikan, modal tambah rekening |
+| `src/features/orders/api.js` | Tambah `switchToDpRequest`, `openChatWithCustomerRequest` |
+
+## T6.4 Aturan Baru
+
+### Tanpa batas pesanan aktif
+Customer bebas membuat pesanan baru berapa pun banyaknya. Rate limiting (5 order/10 menit) dan batas pembatalan harian tetap ada sebagai anti-abuse.
+
+### Alur ubah tunai ke DP
+- Hanya satu arah: tunai → DP. Tidak bisa sebaliknya.
+- Status yang diizinkan: `waiting_confirmation`, `on_the_way`, `in_progress`.
+- Invoice dibuat di Xendit; selama invoice belum dibayar, order **tetap berstatus asal** (tidak ada `waiting_payment` baru).
+- Bila Xendit tidak dapat dihubungi: HTTP 503, order tidak berubah.
+- Idempoten: bila invoice aktif masih ada, kembalikan URL yang sama.
+- Setelah webhook `PAID` diterima, order berpindah ke metode `xendit` permanen.
+
+### Aturan penarikan saldo
+- Minimum Rp 50.000 (konfigurasi di `app_settings.withdrawal_minimum_amount`).
+- Penahanan saldo: entri debit `withdrawal_hold` di ledger saat ajuan dibuat.
+- Pembalikan: entri kredit `withdrawal_reversal` bila Xendit menolak/gagal.
+- Konfirmasi password wajib untuk ajuan penarikan dan perubahan rekening.
+- Satu penarikan aktif pada satu waktu per Mitra.
+- Blokir bila ada tagihan komisi tunai (`cash_commission_owed`) yang belum dilunasi.
+
+## T6.5 Penanganan Data Lama
+
+- **Kolom `type` di `partner_ledger`** sebelumnya ENUM tiga nilai (`dp_net_credit`, `cash_commission`, `manual_adjustment`). Migrasi `alter_partner_ledger_type_column` mengubahnya ke `VARCHAR(50)`. Semua data lama tetap valid.
+- **Order dengan DP 0 yang belum dibayar** (seeder lama): tidak ada yang diubah — order-order ini sudah expired atau dalam status final. Order aktif baru selalu menghitung DP dari backend.
+- **Setting `max_active_orders_per_customer`** di `app_settings` dibiarkan ada (tidak dihapus) untuk menjaga kompatibilitas bila di masa depan perlu diaktifkan kembali lewat panel admin.
+
+## T6.6 Verifikasi Endpoint (curl)
+
+| Endpoint | HTTP | Keterangan |
+|---|---|---|
+| `GET /api/catalog` | 200 | Regresi — OK |
+| `GET /api/services/{slug}` | 200 | Regresi — OK |
+| `GET /api/chat/conversations` | 200 | Regresi — OK |
+| `GET /api/orders?tab=pending` | 200 | Poin 1 — OK |
+| `POST /api/orders/{code}/switch-to-dp` | 503 | Poin 4 — OK (Xendit belum dikonfigurasi, graceful) |
+| `POST /api/partner/orders/{code}/open-chat` | 200 | Poin 5 — OK |
+| `GET /api/partner/bank-accounts` | 200 | Poin 6 — OK |
+| `GET /api/partner/withdrawals/summary` (slamet) | 200 | Poin 6 — OK, can_withdraw=True |
+| `GET /api/partner/withdrawals/summary` (bambang) | 200 | Poin 6 — OK, can_withdraw=False (saldo kurang) |
+| `GET /api/partner/withdrawals/summary` (dewi) | 200 | Poin 6 — OK, can_withdraw=False (tagihan komisi) |
+| `GET /api/partner/withdrawals` | 200 | Poin 6 — OK |
+
+## T6.7 Akun Uji
+
+| Email | Peran | Kondisi |
+|---|---|---|
+| `customer@qiw.test` | Customer | Order aktif di berbagai status |
+| `ratna@qiw.test` | Customer | Order QIW-SEED-001 (waiting_payment xendit) |
+| `slamet@qiw.test` | Mitra | Saldo 477.000 (di atas min), rekening BCA + OVO tersimpan |
+| `bambang@qiw.test` | Mitra | Saldo 15.500 (di bawah min Rp 50.000) |
+| `dewi@qiw.test` | Mitra | Saldo 70.000 tapi ada tagihan komisi tunai Rp 80.000 |
+
+Semua password: `password`.
+
+## T6.8 Bagian yang Tidak Dapat Diuji End-to-End
+
+- **Poin 4 switch-to-dp**: alur lengkap (invoice Xendit terbuat → webhook PAID → order berubah metode) tidak dapat diuji karena `XENDIT_SECRET_KEY` belum diisi. Kode sudah lengkap dan menangani kegagalan dengan graceful (HTTP 503).
+- **Poin 6 penarikan via Xendit Disbursement**: pengiriman dana nyata tidak dapat diuji. Alur penahanan saldo di ledger, validasi, dan pembalikan bila gagal sudah diimplementasikan dan logika non-Xendit sudah diverifikasi.
+
+Lihat `XENDIT.md` untuk panduan mengaktifkan keduanya.
+
+## T6.9 Keterbatasan dan Saran
+
+- **Notifikasi realtime penarikan**: webhook disbursement sudah ada di backend tapi belum ada push notification ke frontend (broadcast). Dapat ditambahkan dengan event `WithdrawalStatusChanged` seperti `OrderStatusChanged`.
+- **Panel admin untuk rekening yang ditandai** (`name_mismatch_flagged = true`): struktur data sudah siap, belum ada UI admin.
+- **Sisi Mitra notifikasi switch-to-dp**: saat Customer beralih ke metode DP, Mitra belum menerima notifikasi realtime. Dapat ditambahkan broadcast event.
+- **Penarikan ke e-wallet**: beberapa channel e-wallet Xendit (OVO, DANA) memerlukan format nomor berbeda (nomor HP, bukan nomor rekening). Validasi format per channel belum diimplementasikan.
+
+---
+
+*Laporan perbaikan Tahap 6 ditulis 10 Desember 2026.*

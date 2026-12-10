@@ -4,10 +4,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Camera, CheckCircle, ChevronLeft, ExternalLink, MessageCircle, X } from 'lucide-react';
 import {
   acceptOrderRequest, cancelByPartnerRequest, confirmCompleteRequest,
-  getPartnerOrderRequest, rejectOrderRequest, startWorkRequest,
+  getPartnerOrderRequest, openChatWithCustomerRequest, rejectOrderRequest, startWorkRequest,
   uploadPartnerProofRequest,
 } from '../api';
-import { startConversationRequest } from '../../chat/api';
 import { useGeolocation } from '../../../hooks/useGeolocation';
 import OrderStatusBadge from '../components/OrderStatusBadge';
 import SlideToConfirm from '../components/SlideToConfirm';
@@ -79,12 +78,13 @@ export default function PartnerOrderDetailPage() {
   };
 
   const handleOpenChat = async () => {
-    if (!order?.customer?.id) return;
-    // Mitra membuka percakapan via start
-    try { const c = await startConversationRequest({ partner_id: order.customer.id, service_id: order.service_id }); navigate(`/partner/chat/${c.uuid}`); }
-    catch { showToast('Gagal membuka chat.'); }
+    try {
+      const { uuid } = await openChatWithCustomerRequest(code);
+      navigate(`/partner/chat/${uuid}`);
+    } catch {
+      showToast('Gagal membuka chat.');
+    }
   };
-
   const isCashInfo = order.payment_method === 'cash'
     ? `Rp ${formatRupiah(order.total)} tunai dari Customer`
     : `Sisa Rp ${formatRupiah(order.remaining_amount)} tunai dari Customer`;
