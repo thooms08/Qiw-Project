@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Jobs\ProcessRefundJob;
 use App\Jobs\SettleOrderJob;
 use App\Models\AppSetting;
+use App\Models\Conversation;
 use App\Models\Order;
 use App\Models\Refund;
 use App\Services\OrderStateService;
@@ -304,6 +305,50 @@ class PartnerOrderController extends Controller
             'is_estimate' => true,
             'maps_url' => "https://www.google.com/maps/dir/?api=1&destination={$order->location_latitude},{$order->location_longitude}",
         ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Buka / temukan percakapan dengan Customer terkait order
+    // -------------------------------------------------------------------------
+
+    /**
+     * Mitra membuka percakapan dengan Customer dari halaman detail order.
+     * Bila percakapan sudah ada (customer_id + partner_id), kembalikan yang ada.
+     * Bila belum, buat baru.
+     * Otorisasi: Mitra hanya boleh jika ia adalah Mitra pada order tersebut.
+     */
+    public function openChat(Request $request, string $code): JsonResponse
+    {
+        $partner = $request->user();
+        $order = Order::with(['customer', 'service'])
+            ->where('code', $code)
+            ->where('partner_id', $partner->id)
+            ->firstOrFail();
+
+        $customer = $order->customer;
+        if (! $customer) {
+            return response()->json(['message' => 'Data Customer tidak ditemukan.'], 422);
+        }
+
+        // Cari percakapan yang sudah ada (keunikan: customer_id + partner_id)
+        $conversation = Conversation::with(['customer.profile', 'partner.profile', 'service.serviceType'])
+            ->where('customer_id', $customer->id)
+            ->where('partner_id', $partner->id)
+            ->first();
+
+        if (! $conversation) {
+            $conversation = Conversation::create([
+                'customer_id' => $customer->id,
+                'partner_id' => $partner->id,
+                'service_id' => $order->service_id,
+                'last_message_at' => now(),
+            ]);
+            $conversation->load(['customer.profile', 'partner.profile', 'service.serviceType']);
+        }
+
+        return response()->json([
+            'uuid' => $conversation->uuid,
+        ], $conversation->wasRecentlyCreated ? 201 : 200);
     }
 
     private function haversineMeters(float $lat1, float $lng1, float $lat2, float $lng2): float

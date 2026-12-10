@@ -93,6 +93,18 @@ export async function cancelByPartnerRequest(code, reasonText) {
   return data;
 }
 
+/** Mitra membuka / membuat percakapan dengan Customer dari order. */
+export async function openChatWithCustomerRequest(code) {
+  const { data } = await api.post(`/partner/orders/${code}/open-chat`);
+  return data;
+}
+
+/** Ubah metode pembayaran dari tunai ke DP (Customer). */
+export async function switchToDpRequest(code) {
+  const { data } = await api.post(`/orders/${code}/switch-to-dp`);
+  return data;
+}
+
 export async function uploadPartnerProofRequest(code, file, coords, onProgress) {
   const form = new FormData();
   form.append('photo', file);

@@ -6,6 +6,7 @@ import {
   cancelOrderRequest,
   continuePaymentRequest,
   getOrderRequest,
+  switchToDpRequest,
   uploadCustomerProofRequest,
 } from '../api';
 import { startConversationRequest } from '../../chat/api';
@@ -31,6 +32,10 @@ export default function CustomerOrderDetailPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [cancelText, setCancelText] = useState('');
   const [cancelling, setCancelling] = useState(false);
+
+  // Ubah ke DP
+  const [switchDpOpen, setSwitchDpOpen] = useState(false);
+  const [switchingDp, setSwitchingDp] = useState(false);
 
   // Foto bukti
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -107,6 +112,24 @@ export default function CustomerOrderDetailPage() {
     }
   };
 
+  const handleSwitchToDp = async () => {
+    setSwitchingDp(true);
+    try {
+      const result = await switchToDpRequest(code);
+      setSwitchDpOpen(false);
+      if (result.invoice_url) {
+        window.location.href = result.invoice_url;
+      } else {
+        showToast(result.message ?? 'Metode diubah ke DP.');
+        load();
+      }
+    } catch (err) {
+      showToast(err.response?.data?.message ?? 'Gagal mengubah metode pembayaran.');
+    } finally {
+      setSwitchingDp(false);
+    }
+  };
+
   const handleOpenChat = async () => {
     if (!order?.partner?.id) return;
     try {
@@ -123,6 +146,8 @@ export default function CustomerOrderDetailPage() {
   const proofCount = order.customer_proofs_count ?? 0;
   const canUploadProof = order.status === 'in_progress' && proofCount < 10;
   const canCancel = order.status === 'waiting_payment' || order.status === 'waiting_confirmation';
+  const canSwitchToDp = order.payment_method === 'cash'
+    && ['waiting_confirmation', 'on_the_way', 'in_progress'].includes(order.status);
 
   return (
     <div className="min-h-dvh bg-surface">
@@ -191,6 +216,12 @@ export default function CustomerOrderDetailPage() {
               Batalkan Pesanan
             </button>
           )}
+
+          {canSwitchToDp && (
+            <button onClick={() => setSwitchDpOpen(true)} className="flex h-11 items-center justify-center gap-2 rounded-btn border border-link bg-link-light text-sm font-semibold text-link-dark hover:bg-link/10 active:scale-95">
+              Ubah ke Bayar DP (40%)
+            </button>
+          )}
         </div>
 
         {/* Alamat */}
@@ -220,6 +251,30 @@ export default function CustomerOrderDetailPage() {
           </div>
         )}
       </div>
+
+      {/* Dialog ubah ke DP */}
+      <AnimatePresence>
+        {switchDpOpen && (
+          <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 z-50 flex items-end bg-ink-900/50 md:items-center">
+            <motion.div initial={{y:100}} animate={{y:0}} exit={{y:100}} className="w-full rounded-t-3xl bg-canvas p-6 md:mx-auto md:max-w-sm md:rounded-2xl">
+              <p className="text-lg font-bold text-ink-900 mb-2">Ubah ke Bayar DP?</p>
+              <p className="text-sm text-ink-500 mb-4">Kamu akan diarahkan ke halaman pembayaran Xendit untuk membayar DP.</p>
+              <div className="mb-4 rounded-2xl bg-surface p-4 flex flex-col gap-1.5 text-sm">
+                <div className="flex justify-between"><span className="text-ink-500">Total biaya</span><span className="font-semibold">{formatRupiah(order.total)}</span></div>
+                <div className="flex justify-between"><span className="text-ink-500">DP sekarang (40%)</span><span className="font-bold text-ink-900">{formatRupiah(Math.floor(order.total * 0.4))}</span></div>
+                <div className="flex justify-between"><span className="text-ink-500">Sisa ke Mitra setelah selesai</span><span className="font-semibold text-accent-dark">{formatRupiah(order.total - Math.floor(order.total * 0.4))}</span></div>
+              </div>
+              <div className="flex gap-2">
+                <button onClick={() => setSwitchDpOpen(false)} className="h-11 flex-1 rounded-btn bg-surface text-sm font-semibold text-ink-700 hover:bg-line">Batal</button>
+                <button onClick={handleSwitchToDp} disabled={switchingDp}
+                  className="h-11 flex-1 rounded-btn bg-brand text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50">
+                  {switchingDp ? 'Memproses...' : 'Bayar DP Sekarang'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Dialog batalkan */}
       <AnimatePresence>

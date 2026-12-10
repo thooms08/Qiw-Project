@@ -216,3 +216,73 @@ Untuk menguji alur Xendit secara penuh, gunakan akun Sandbox Xendit dengan krede
 ---
 
 *Dokumen ini ditulis 9 Desember 2026.*
+
+---
+
+## 10. Penarikan Saldo (Disbursement) — Panduan Pemilik Project
+
+> Bagian ini perlu dicek ulang ke [dokumentasi resmi Xendit terbaru](https://developers.xendit.co/api-reference/#disbursements) karena endpoint dan kode channel dapat berubah.
+
+### 10.1 Izin Kunci API untuk Disbursement
+
+Kunci API yang dipakai untuk pembayaran Invoice **mungkin belum memiliki izin Disbursement**. Izin yang dibutuhkan:
+
+- `money.disbursement:create`
+- `money.disbursement:read`
+
+Cara mengecek di Dashboard Xendit: **Settings → API Keys → pilih kunci → lihat bagian Permissions**.
+
+Jika izin belum ada, buat kunci baru dengan mencentang izin disbursement, lalu update `.env`:
+
+```env
+XENDIT_SECRET_KEY=xnd_production_...  # kunci baru dengan izin disbursement
+```
+
+Kunci lama sebaiknya dicabut (Revoke) dari Dashboard setelah kunci baru aktif. **Jangan commit secret key ke repository.**
+
+Jalankan `php artisan config:clear` setelah mengubah `.env`.
+
+### 10.2 Webhook Disbursement
+
+Di Dashboard Xendit → Developers → Webhooks, tambahkan:
+
+| Event | URL |
+|---|---|
+| **Disbursement Completed** | `https://yourdomain.com/api/xendit/webhook/disbursement` |
+| **Disbursement Failed** | `https://yourdomain.com/api/xendit/webhook/disbursement` |
+
+Gunakan **Callback Token yang sama** dengan webhook invoice dan refund. Handler `WithdrawalController::webhook()` membaca field `status` dari payload dan menangani `COMPLETED`, `FAILED`, dan `CANCELLED` dalam satu URL.
+
+### 10.3 Menguji Disbursement di Mode Test (Sandbox)
+
+1. Gunakan kunci `xnd_development_...` di `.env`
+2. Pastikan saldo Test Xendit cukup di Dashboard → **Test Mode → Balance**. Jika kosong, tambahkan via tombol "Add Test Balance".
+3. Batas minimum disbursement per channel bervariasi — umumnya Rp 10.000 untuk bank, beberapa e-wallet Rp 1.000. Setting `withdrawal_minimum_amount` di QIW saat ini Rp 50.000 — sudah di atas semua batas minimum Xendit.
+4. Bank yang bisa dipakai untuk Test: BCA, Mandiri, BRI, BNI, dan lainnya. Gunakan nomor rekening dummy yang valid formatnya (10 digit untuk kebanyakan bank).
+5. Waktu konfirmasi di Sandbox bervariasi (bisa langsung atau beberapa menit).
+
+### 10.4 Pembayaran DP dari Perubahan Metode (switch-to-dp)
+
+Webhook invoice yang sudah ada di `POST /api/xendit/webhook/invoice` **sudah mencakup** alur ini. Tidak perlu mendaftarkan URL webhook baru.
+
+Hal yang perlu dicek bila status tidak berubah setelah pembayaran:
+1. Pastikan `external_id` di invoice cocok dengan format yang dikirim (`{order_code}-sw-{random}`).
+2. Pastikan `webhook_event_id` (dari field `id` di payload Xendit) tidak bentrok dengan invoice sebelumnya.
+3. Cek log Laravel untuk error di `XenditWebhookController::invoice()`.
+
+### 10.5 Pemecahan Masalah Umum Disbursement
+
+| Gejala | Kemungkinan Penyebab | Solusi |
+|---|---|---|
+| HTTP 403 dari Xendit | Kunci API tidak punya izin disbursement | Buat kunci baru dengan izin `money.disbursement:create` |
+| `INSUFFICIENT_BALANCE` | Saldo akun Xendit tidak cukup | Isi saldo di Dashboard Xendit (Test: tambah Test Balance) |
+| `INVALID_DESTINATION` | Nomor rekening tidak valid | Cek format nomor rekening sesuai bank yang dipilih |
+| `INCORRECT_ACCOUNT_HOLDER_NAME` | Nama tidak cocok data bank | Gunakan nama persis seperti tercatat di bank |
+| Webhook tidak sampai | URL tidak terdaftar atau token salah | Cek Dashboard → Webhooks, pastikan URL dan token benar |
+| Status withdrawal stuck di `processing` | Webhook gagal diterima | Cek log, atau gunakan endpoint status Xendit untuk sync manual |
+
+Semua kegagalan Xendit ditangani di `WithdrawalController` — penarikan gagal akan otomatis mengembalikan saldo ke ledger Mitra via entri `withdrawal_reversal`, dan aplikasi tidak error.
+
+---
+
+*Panduan penarikan saldo ditambahkan 10 Desember 2026.*

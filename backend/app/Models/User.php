@@ -77,6 +77,18 @@ class User extends Authenticatable
         return $this->hasMany(ProfileChangeLog::class);
     }
 
+    /** Rekening bank / e-wallet Mitra. */
+    public function bankAccounts(): HasMany
+    {
+        return $this->hasMany(PartnerBankAccount::class);
+    }
+
+    /** Penarikan saldo Mitra. */
+    public function withdrawals(): HasMany
+    {
+        return $this->hasMany(Withdrawal::class, 'partner_id');
+    }
+
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------

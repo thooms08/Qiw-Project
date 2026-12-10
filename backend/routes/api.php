@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdditionalProofController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BankAccountController;
 use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ChatController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\ProfileUsernameController;
 use App\Http\Controllers\RegionController;
 use App\Http\Controllers\ServiceDetailController;
 use App\Http\Controllers\TermsController;
+use App\Http\Controllers\WithdrawalController;
 use App\Http\Controllers\XenditWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -203,6 +205,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders/{code}/continue-payment', [OrderController::class, 'continuePayment'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('orders.continue-payment');
+    Route::post('/orders/{code}/switch-to-dp', [OrderController::class, 'switchToDp'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('orders.switch-to-dp');
 
     // Foto bukti Customer
     Route::post('/orders/{code}/proofs/customer', [OrderProofController::class, 'uploadCustomerProof'])
@@ -235,6 +240,9 @@ Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(fu
     Route::post('/orders/{code}/cancel', [PartnerOrderController::class, 'cancelByPartner'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('partner.orders.cancel');
+    Route::post('/orders/{code}/open-chat', [PartnerOrderController::class, 'openChat'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('partner.orders.open-chat');
 
     // Foto konfirmasi selesai Mitra
     Route::post('/orders/{code}/proofs/partner', [OrderProofController::class, 'uploadPartnerProof'])
@@ -244,6 +252,17 @@ Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(fu
     // Saldo Mitra
     Route::get('/ledger/summary', [PartnerLedgerController::class, 'summary'])->name('partner.ledger.summary');
     Route::get('/ledger/transactions', [PartnerLedgerController::class, 'transactions'])->name('partner.ledger.transactions');
+
+    // Rekening bank / e-wallet
+    Route::get('/bank-accounts', [BankAccountController::class, 'index'])->name('partner.bank-accounts.index');
+    Route::post('/bank-accounts', [BankAccountController::class, 'store'])->name('partner.bank-accounts.store');
+    Route::patch('/bank-accounts/{id}/default', [BankAccountController::class, 'setDefault'])->whereNumber('id')->name('partner.bank-accounts.default');
+    Route::delete('/bank-accounts/{id}', [BankAccountController::class, 'destroy'])->whereNumber('id')->name('partner.bank-accounts.destroy');
+
+    // Penarikan saldo
+    Route::get('/withdrawals', [WithdrawalController::class, 'index'])->name('partner.withdrawals.index');
+    Route::post('/withdrawals', [WithdrawalController::class, 'store'])->name('partner.withdrawals.store');
+    Route::get('/withdrawals/summary', [WithdrawalController::class, 'summary'])->name('partner.withdrawals.summary');
 });
 
 /*
@@ -264,4 +283,5 @@ Route::get('/orders/proofs/{proof}', [OrderProofController::class, 'serve'])
 Route::prefix('xendit')->group(function () {
     Route::post('/webhook/invoice', [XenditWebhookController::class, 'invoice'])->name('xendit.webhook.invoice');
     Route::post('/webhook/refund', [XenditWebhookController::class, 'refund'])->name('xendit.webhook.refund');
+    Route::post('/webhook/disbursement', [WithdrawalController::class, 'webhook'])->name('xendit.webhook.disbursement');
 });

@@ -1,474 +1,304 @@
-# INSTRUCTURE.md — Fitur Order, Pembayaran (Xendit), dan Saldo Mitra QIW
+# INSTRUCTURE.md — Perbaikan Fitur Order, Pembayaran, Chat Order, dan Saldo QIW
 
-Dokumen ini adalah instruksi untuk AI Agent agar membangun **fitur pemesanan jasa (order)**, **pembayaran uang muka lewat Xendit**, **pembatalan dan pengembalian dana**, **penyelesaian layanan dengan bukti foto**, serta **saldo pemasukan Mitra** pada platform jasa harian on-demand **QIW**.
+Dokumen ini adalah instruksi untuk AI Agent agar **memperbaiki dan menyempurnakan fitur order yang sudah dibangun** pada platform jasa harian on-demand **QIW**. Fitur order, pembayaran Xendit, riwayat pesanan, dan saldo Mitra **sudah ada dan berjalan**. Pekerjaan kali ini **terbatas pada enam poin perbaikan** di bagian 2, di sisi **backend dan frontend**.
 
-Alur besarnya: Customer memesan jasa Mitra, membayar (tunai di tempat, atau uang muka 40% lewat payment gateway), Mitra menerima atau menolak, Mitra datang dan bekerja, kedua pihak mengonfirmasi penyelesaian dengan bukti foto, lalu pemasukan Mitra tercatat di saldo.
+> **Prinsip utama: fokus hanya pada enam poin ini dan jangan mengganggu fitur lain.** Jangan merombak, merapikan, atau mengubah bagian yang tidak terkait.
 
 ---
 
 ## 0. Aturan Wajib Sebelum Mulai Coding
 
-1. **Baca dulu seluruh file instruksi dan lampiran yang disertakan** di perintah ini, di antaranya `STYLE.md`, `STRUCTURE.md`, folder `.agents/`, serta file instruksi lain yang ada. Semuanya adalah acuan utama.
-2. **Pelajari project yang sudah ada secara langsung**, terutama tahap sebelumnya (katalog dan tarif dinamis, chat realtime, register Mitra, profil): data tarif per menit/jam/hari, lokasi dan alamat pengguna, komponen global (termasuk pemilih wilayah dan pemilih titik lokasi bila ada), infrastruktur realtime, penyimpanan berkas privat, pola autentikasi Sanctum, pola routing, dan konvensi penamaan. Ikuti konvensi yang ada dan jangan membuat struktur sendiri yang bertentangan.
-3. **Seluruh tampilan wajib mengikuti `STYLE.md`** (pewarnaan, tipografi, spacing, gaya komponen).
-4. Ikuti skill AI dan aturan di `.agents/` sebagai standar pengembangan.
-5. **Fitur harus berjalan lancar tanpa error sedikit pun**: tidak ada error di console browser, log Laravel, respons API, migrasi, maupun seeder. **Fitur ini menyangkut uang**, jadi ketelitian perhitungan, keamanan, dan penanganan kondisi gagal lebih penting daripada kecepatan.
-6. **Jangan merusak fitur yang sudah ada** (katalog, pencarian, chat, register, profil).
-7. **Setelah seluruh pengembangan dan pengujian selesai, wajib membuat dua berkas dokumentasi** di root project:
-   - **`REPORT.md`**: laporan hasil pekerjaan (aturan lengkap di bagian 15).
-   - **`XENDIT.md`**: panduan untuk pemilik project tentang apa saja yang harus dikonfigurasi di dashboard developer Xendit (aturan lengkap di bagian 14). **AI tidak boleh mengasumsikan konfigurasi dashboard sudah dilakukan.** Apa pun yang perlu diatur di dashboard cukup **diinstruksikan** lewat `XENDIT.md`.
-   
-   Pekerjaan belum dianggap selesai sebelum kedua berkas dibuat.
+1. **Baca dulu seluruh file instruksi dan lampiran yang disertakan** di perintah ini, di antaranya `STYLE.md`, `STRUCTURE.md`, folder `.agents/`, `REPORT.md` dan `XENDIT.md` dari tahap sebelumnya, serta file instruksi lain yang ada. Semuanya adalah acuan utama.
+2. **Pelajari kode yang sudah ada secara langsung** (backend dan frontend) untuk fitur order, pembayaran, riwayat pesanan, chat, dan saldo. Pahami bagaimana fitur tersebut bekerja sekarang sebelum mengubah apa pun. Ikuti konvensi yang ada.
+3. **Seluruh tampilan wajib mengikuti `STYLE.md`.**
+4. Ikuti skill AI dan aturan di `.agents/`.
+5. **Fitur harus berjalan lancar tanpa error sedikit pun** (console browser, log Laravel, respons API, migrasi, seeder). Fitur ini menyangkut uang, jadi ketelitian lebih penting daripada kecepatan.
+6. **Aturan bisnis lama yang tidak disebut di dokumen ini tetap berlaku**, misalnya: DP 40% untuk metode Xendit, tunai tanpa DP, semua nominal bilangan bulat Rupiah, perhitungan dilakukan di backend, mesin status order, webhook Xendit yang aman dan idempoten, pengembalian dana otomatis, penyimpanan berkas privat, kerahasiaan secret key, dan privasi data Customer.
+7. **Setelah selesai, perbarui `REPORT.md` dan `XENDIT.md`** sesuai bagian 9. **Tambahkan** bagian baru, jangan menghapus isi lama.
 
 ---
 
-## 1. Konteks Proyek (Ringkas)
+## 1. Cara Kerja yang Diminta (Identifikasi Dulu, Perbaiki Seminimal Mungkin)
 
-- **Aktor:** Customer (pemesan), Mitra (penyedia jasa), Admin (verifikasi dan pengelola).
-- **Teknologi:**
-  - Backend: PHP, Laravel 13, REST API, Sanctum
-  - Database: MySQL
-  - Frontend: React.js, React Router, TailwindCSS, Vite
-  - Pembayaran: **Xendit** (mode Test untuk pengembangan dan demo)
-  - Realtime: infrastruktur yang sudah dibangun pada fitur chat (Pusher)
-- **Arsitektur:** frontend dan backend terpisah, berkomunikasi lewat REST API.
-- **Risiko platform yang harus ditangani lewat fitur ini** (dari dokumen proyek): pungutan liar atau biaya tambahan sepihak, transaksi di luar aplikasi, pembatalan sepihak, joki akun, dan kriminalitas di ruang privat.
+Untuk **setiap poin** di bagian 2:
+
+1. **Identifikasi akar masalah** di backend **dan** frontend. Telusuri alur datanya dari awal sampai akhir (database, perhitungan, resource/respons API, state dan tampilan di frontend). Jangan menebak atau menambal gejala.
+2. **Catat temuan** (apa penyebabnya, di bagian mana, dan mengapa) untuk dimasukkan ke `REPORT.md`.
+3. **Perbaiki sumbernya** dengan perubahan sekecil dan seterarah mungkin. Hindari refaktor besar, penggantian nama massal, atau perubahan gaya yang tidak diminta.
+4. **Uji poin tersebut dan uji ulang fitur di sekitarnya** (regresi) sebelum lanjut ke poin berikutnya.
+5. Bila perbaikan menuntut perubahan yang menyentuh fitur lain, **batasi dampaknya**, pastikan fitur lain tetap berfungsi sama, dan jelaskan di laporan.
 
 ---
 
-## 2. Konfigurasi Xendit yang Sudah Tersedia
+## 2. Daftar Perbaikan
 
-- **Secret key dan callback token Xendit sudah ditambahkan di file `.env` backend**, dan sudah didaftarkan pada konfigurasi layanan Laravel dengan nama `xendit` yang berisi `secret_key`, `callback_token`, dan `base_url` (`https://api.xendit.co`).
-- Baca nilai **hanya lewat `config(...)`** dari konfigurasi layanan tersebut, **bukan `env(...)` langsung di kode aplikasi**. Jangan meminta kredensial baru, jangan menimpa nilai yang ada, dan jangan menambah variabel kredensial lain bila tidak perlu.
-- **Secret key tidak boleh keluar dari backend**: tidak masuk ke frontend, respons API, log, repositori, `REPORT.md`, maupun `XENDIT.md`.
-- Seluruh pengembangan memakai **mode Test**. Kredensial yang tersedia diasumsikan kunci Test. Jangan pernah mengaktifkan atau menyiapkan penggunaan kunci Live dalam kode.
-- Panggilan ke Xendit memakai autentikasi HTTP Basic (secret key sebagai username, password kosong) lewat klien HTTP Laravel atau SDK resmi Xendit untuk PHP. Pilih salah satu, beri **timeout**, tangani error dengan rapi, dan jelaskan pilihannya di laporan.
-- **Verifikasi awal wajib:** sebelum membangun fitur, pastikan konfigurasi terbaca dan satu panggilan uji ke Xendit berhasil (misalnya membuat lalu menutup invoice uji). Catat hasilnya di laporan. Bila gagal, hentikan dan laporkan penyebabnya (kunci salah, izin kunci kurang, dan sebagainya) beserta apa yang harus dilakukan pemilik project.
-
----
-
-## 3. Cakupan dan Batasan Tahap Ini
-
-**Termasuk:**
-- Halaman dan logika order Customer, termasuk syarat dan ketentuan.
-- Pembayaran tunai dan pembayaran uang muka (DP) lewat Xendit, webhook, dan pengembalian dana otomatis.
-- Pembatalan oleh Customer, penolakan oleh Mitra, kedaluwarsa otomatis.
-- Alur perjalanan, pengerjaan, dan penyelesaian dengan bukti foto dan geser untuk konfirmasi.
-- Riwayat pesanan Customer dan Mitra, serta halaman saldo pemasukan Mitra.
-- Notifikasi realtime perubahan status, data dummy, `REPORT.md`, dan `XENDIT.md`.
-
-**Tidak termasuk (jangan dibangun sekarang):**
-- **Pencairan saldo Mitra (penarikan ke rekening).** Saldo hanya ditampilkan. Fitur pencairan dibahas di tahap berikutnya.
-- Panel admin (peninjauan, sengketa, pengaturan komisi), rating dan ulasan setelah selesai, biaya tambahan (add-on), tombol SOS, dan panggilan suara.
-- Namun **struktur data harus siap** untuk fitur-fitur itu (misalnya total harga yang bisa bertambah, order yang berstatus selesai bisa dinilai).
-
----
-
-## 4. Aturan Bisnis
-
-### 4.1 Metode Pembayaran
-Customer memilih salah satu dari dua metode:
-
-| Metode | Aturan |
-|---|---|
-| **Tunai (cash)** | **Tanpa DP.** Customer membayar **lunas 100% secara tunai di tempat setelah pekerjaan selesai.** |
-| **Bayar langsung (Xendit)** | Customer hanya dapat membayar **uang muka (DP) sebesar 40%** dari total biaya. Customer **tidak dapat membayar lunas** lewat gateway. Pilihan channel (transfer bank/virtual account, e-wallet, QRIS, dan lainnya) ditampilkan oleh halaman pembayaran Xendit. |
-
-**Sisa pembayaran metode Xendit (60%)** dibayar **tunai langsung kepada Mitra setelah pekerjaan selesai.** Tampilkan ini dengan sangat jelas di halaman order, agar Customer tidak ambigu soal berapa yang dibayar sekarang dan berapa yang dibayar nanti.
-
-### 4.2 Perhitungan Biaya
-- Total biaya dihitung dari **tarif Mitra x durasi**, dengan satuan **per menit, per jam, atau per hari** sesuai tarif dinamis pada katalog. Customer memilih satuan dan durasi (nilai dari halaman detail katalog dibawa ke halaman order dan bisa diubah).
-- **Seluruh perhitungan diulang di backend.** Jangan pernah mempercayai angka dari frontend. Tarif, durasi, total, DP, dan sisa dihitung server.
-- Simpan **salinan tarif (snapshot)** pada order (tarif, satuan, durasi, subtotal, total, DP, sisa) sehingga perubahan tarif Mitra kemudian tidak mengubah order yang sudah dibuat.
-- Gunakan **bilangan bulat dalam Rupiah** (tanpa pecahan) untuk semua nominal. Tetapkan aturan pembulatan DP yang jelas (misalnya DP = 40% dibulatkan ke Rupiah terdekat, sisa = total dikurangi DP, sehingga DP + sisa selalu sama dengan total). Jelaskan aturannya di laporan.
-- Periksa **nominal minimum** yang diterima Xendit untuk invoice. Bila DP di bawah batas minimum, tampilkan pesan yang jelas dan nonaktifkan metode Xendit untuk order itu (tunai tetap tersedia).
-- Rancang agar total bisa **bertambah di tahap berikutnya** (biaya tambahan yang disetujui Customer), tanpa mengubah struktur utama.
-
-### 4.3 Komisi Platform dan Aliran Dana
-- Platform mengambil **komisi persentase** dari total biaya. Nilai komisi **dapat dikonfigurasi** (simpan sebagai pengaturan, bukan angka tertanam di banyak tempat). Tetapkan nilai awal yang wajar, jelaskan di laporan, dan pastikan **komisi tidak boleh melebihi nilai DP** (40% dari total).
-- **Order metode Xendit:** DP diterima di akun Xendit QIW (ditahan platform). Setelah order **selesai**, saldo Mitra **dikredit sebesar DP dikurangi komisi**. Sisa 60% diterima Mitra langsung secara tunai dari Customer.
-- **Order tunai:** Mitra menerima 100% tunai dari Customer. Setelah order **selesai**, **komisi dicatat sebagai kewajiban Mitra** (mengurangi saldo atau tercatat sebagai tagihan komisi).
-- Catat semua perubahan saldo pada **buku besar (ledger) yang tidak bisa diubah** (lihat bagian 8). Saldo dihitung dari ledger, bukan angka yang ditimpa-timpa.
-- Disarankan: bila tagihan komisi tunai Mitra melewati batas tertentu (dapat dikonfigurasi), Mitra tidak dapat menerima order tunai baru sampai dilunasi pada tahap pencairan/penyelesaian berikutnya. Tentukan dan jelaskan keputusannya di laporan.
-
-### 4.4 Syarat dan Ketentuan
-- Buat **halaman Syarat dan Ketentuan** di frontend (dapat dibuka dari halaman order).
-- Isi minimal: aturan DP 40% dan sisa tunai, kebijakan pembatalan dan pengembalian dana, larangan bertransaksi di luar aplikasi, kewajiban foto bukti pelaksanaan, batas waktu respons Mitra, aturan biaya tambahan (harus lewat aplikasi), pembatasan tanggung jawab platform sebagai perantara, privasi data (alamat dan foto), dan sanksi pelanggaran. Tulis dengan bahasa yang jelas.
-- Isi dasar ini adalah **rancangan yang perlu ditinjau ahli hukum sebelum digunakan sungguhan**. Cantumkan catatan itu di laporan.
-- Sediakan **versi** untuk dokumen ini. Backend **mencatat versi dan waktu persetujuan** Customer pada setiap order.
-
-### 4.5 Batasan Anti-Penyalahgunaan
-- Batasi **jumlah order aktif yang berstatus menunggu** per Customer dan **jumlah pembatalan per hari** per Customer (nilai dapat dikonfigurasi dan dijelaskan di laporan), sesuai kebijakan pembatasan pembatalan di dokumen proyek.
-- Customer tidak bisa memesan dari dirinya sendiri (bila satu akun punya dua peran) dan **hanya Mitra berstatus disetujui yang bisa dipesan**.
-- Customer tidak bisa memesan dari Mitra yang sudah punya order yang bentrok bila aturan ketersediaan sudah ada. Bila belum ada, cukup catat sebagai saran tahap berikutnya.
-
----
-
-## 5. Siklus Status Order
-
-Rancang **mesin status (state machine)** di backend. Setiap perpindahan status hanya boleh terjadi melalui aturan di tabel berikut dan **ditolak bila tidak sesuai**.
-
-| Status | Arti | Tab Customer |
+| No | Masalah atau Permintaan | Sisi |
 |---|---|---|
-| Menunggu pembayaran | Order metode Xendit dibuat, menunggu DP dibayar | Pending |
-| Menunggu konfirmasi | Tunai (langsung), atau DP sudah dibayar. Menunggu Mitra | Pending |
-| Dalam perjalanan | Mitra menerima order dan menuju lokasi | Dalam perjalanan |
-| Sedang diproses | Mitra tiba dan memulai pekerjaan | Layanan diproses |
-| Selesai | Kedua pihak sudah mengonfirmasi penyelesaian | Layanan selesai, Riwayat |
-| Dibatalkan | Dibatalkan Customer, atau dibatalkan Mitra karena kendala | Riwayat |
-| Ditolak | Mitra menolak | Riwayat |
-| Gagal / kedaluwarsa | Pembayaran tidak dilakukan tepat waktu, atau Mitra tidak merespons tepat waktu | Riwayat |
-
-Transisi yang diizinkan:
-
-- Menunggu pembayaran → Menunggu konfirmasi (pembayaran DP sukses terkonfirmasi webhook).
-- Menunggu pembayaran → Gagal/kedaluwarsa (invoice kedaluwarsa) atau Dibatalkan (Customer membatalkan).
-- Menunggu konfirmasi → Dalam perjalanan (Mitra menerima), Ditolak (Mitra menolak), Dibatalkan (Customer membatalkan), atau Gagal/kedaluwarsa (Mitra tidak merespons dalam batas waktu).
-- Dalam perjalanan → Sedang diproses (Mitra memulai pekerjaan), atau Dibatalkan (Mitra membatalkan karena kendala, dengan alasan).
-- Sedang diproses → Selesai (syarat bagian 9 terpenuhi).
-
-Ketentuan penting:
-- **Customer hanya boleh membatalkan saat status masih menunggu pembayaran atau menunggu konfirmasi** (belum dikonfirmasi Mitra). Setelah itu pembatalan oleh Customer **ditolak backend** meskipun tombolnya disembunyikan.
-- **Batas waktu respons Mitra** dapat dikonfigurasi (nilai awal ditentukan AI dan dijelaskan di laporan). Gunakan **tugas terjadwal** untuk menutup order yang melewati batas, dengan pengembalian dana otomatis bila DP sudah dibayar.
-- **Batas waktu pembayaran DP** mengikuti masa berlaku invoice (dapat dikonfigurasi).
-- Catat **riwayat perpindahan status** (status, siapa, kapan, alasan) untuk setiap order.
-- Gunakan **transaksi database dan penguncian baris** pada perpindahan status agar **kondisi balapan** tidak merusak data, misalnya Customer membatalkan tepat saat Mitra menerima, atau webhook dan pembatalan terjadi bersamaan. Hanya satu yang boleh menang, yang lain mendapat pesan yang jelas.
-- Setiap aksi harus **idempoten**: klik ganda atau permintaan berulang tidak boleh menggandakan pembayaran, pengembalian dana, atau kredit saldo.
+| 1 | Customer dibatasi jumlah pesanan aktif (muncul pesan "Kamu sudah memiliki 3 pesanan aktif..."). Batas ini harus dihapus. | Backend + Frontend |
+| 2 | Tombol bayar DP menampilkan angka **0**, padahal seharusnya 40% dari total. | Backend + Frontend |
+| 3 | Tombol konfirmasi/bayar pada halaman checkout harus **tetap terlihat (fixed)** tanpa perlu menggulir. | Frontend |
+| 4 | Di riwayat pesanan, Customer harus bisa **mengubah metode pembayaran dari tunai menjadi DP**. | Backend + Frontend |
+| 5 | Mitra **tidak bisa mengeklik** tombol "Chat dengan Customer" di riwayat pesanan. | Backend + Frontend |
+| 6 | Mitra **tidak bisa menarik saldo**. Tombol tarik saldo harus selalu tampil (nonaktif bila belum memenuhi batas minimum, disertai keterangan batasnya). | Backend + Frontend |
 
 ---
 
-## 6. Halaman dan Alur Customer
+## 3. Perbaikan 1 — Hapus Batas Pesanan Aktif
 
-### 6.1 Halaman Order (Checkout)
-Dibuka dari tombol pesan pada halaman detail layanan di katalog. Tampilkan **informasi selengkap dan sedetail mungkin** agar Customer tidak ambigu:
+### Masalah
+Saat checkout, Customer yang masih punya layanan belum selesai ditolak dengan pesan bahwa ia sudah memiliki 3 pesanan aktif. **Pembatasan ini tidak diperlukan.** Customer bebas memesan layanan berapa kali pun.
 
-- **Layanan dan Mitra:** nama layanan, jenis, foto, nama Mitra, status verifikasi, rating.
-- **Rincian biaya:** tarif dan satuan, durasi yang dipilih (bisa diubah, dengan satuan menit/jam/hari), subtotal, **total biaya**, serta bila metode Xendit: **DP 40% yang dibayar sekarang** dan **sisa 60% yang dibayar tunai ke Mitra setelah selesai**. Untuk metode tunai: **tanpa DP, bayar lunas di tempat setelah selesai**. Rincian berubah langsung saat metode atau durasi diubah.
-- **Jadwal:** pilihan "Secepatnya" atau jadwal tanggal dan jam tertentu (dengan batasan wajar).
-- **Alamat lokasi pekerjaan yang lengkap:**
-  - Pilih alamat yang tersimpan di profil atau isi alamat berbeda.
-  - Wilayah bertingkat (provinsi, kabupaten/kota, kecamatan, kelurahan/desa) memakai komponen global yang sudah ada, ditambah **alamat detail**, **patokan**, dan **catatan untuk Mitra**.
-  - **Titik lokasi di peta** (koordinat) wajib, dengan titik awal dari geolokasi peramban yang bisa digeser. Titik ini dipakai untuk tautan Google Maps dan perkiraan waktu tiba.
-  - Tampilkan **ringkasan alamat final** yang jelas sebelum memesan.
-- **Metode pembayaran:** pilihan Tunai atau Bayar langsung, dengan penjelasan singkat setiap metode.
-- **Syarat dan ketentuan:** **checkbox wajib** yang menyatakan Customer telah membaca dan menyetujui, dengan tautan ke halaman Syarat dan Ketentuan. **Tombol pesan/bayar nonaktif sampai dicentang**, dan **backend juga menolak order tanpa persetujuan** (jangan hanya mengandalkan frontend).
-- **Pengingat:** informasi bahwa Customer tidak boleh bertransaksi di luar aplikasi dan harus memotret saat Mitra bekerja (minimal 3 foto).
-- Tombol aksi menjelaskan konsekuensinya, misalnya "Pesan dan Bayar DP" atau "Pesan (Bayar Tunai di Tempat)".
-- Cegah pengiriman ganda. Tangani semua error dengan pesan jelas.
+### Yang Harus Dilakukan
+- **Hapus aturan batas jumlah pesanan aktif** di **backend** (validasi, aturan pembuatan order, nilai konfigurasi/pengaturan yang terkait) **dan di frontend** (pengecekan, pesan peringatan, dan penonaktifan tombol yang bergantung padanya).
+- Pastikan **tidak ada pembatasan jumlah order lain yang tersisa** yang menghasilkan efek serupa (misalnya batas terpisah untuk order berstatus menunggu). Telusuri semua tempat yang mungkin menghitung order aktif.
+- Hapus atau sesuaikan **teks yang menyebut batas ini** di mana pun (pesan antarmuka, dan isi syarat dan ketentuan bila ada), agar konsisten.
+- **Yang tidak boleh berubah:** pencegahan **pengiriman ganda yang tidak disengaja** (klik dua kali pada tombol pesan menghasilkan satu order, bukan dua), dan aturan lain seperti pembatasan pembatalan harian (kecuali memang terbukti menjadi sumber pesan yang sama). Pembatasan melawan klik ganda **bukan** pembatasan jumlah pesanan.
+- Bersihkan nilai pengaturan atau konfigurasi yang tidak terpakai agar tidak membingungkan di kemudian hari.
 
-### 6.2 Alur Setelah Memesan
-- **Tunai:** order langsung berstatus menunggu konfirmasi, dan Mitra diberi tahu.
-- **Xendit:** backend membuat order (menunggu pembayaran) dan **invoice Xendit senilai DP**, lalu mengarahkan Customer ke halaman pembayaran Xendit. Setelah membayar, Customer kembali ke halaman status order di aplikasi.
-- Halaman status memeriksa status **dari backend** (polling ringan atau notifikasi realtime) karena **status pembayaran hanya sah bila dikonfirmasi webhook atau pengecekan server ke Xendit**, bukan karena Customer dialihkan kembali ke halaman sukses.
-- Bila Customer menutup halaman pembayaran, order tetap menunggu pembayaran dan ia dapat **melanjutkan pembayaran** dari halaman pesanan selama invoice masih berlaku.
-
-### 6.3 Halaman Riwayat Layanan Customer
-Halaman dengan **tab**:
-1. **Layanan pending** (menunggu pembayaran dan menunggu konfirmasi)
-2. **Dalam perjalanan**
-3. **Layanan sedang diproses**
-4. **Layanan selesai**
-5. **Riwayat layanan** (berisi seluruh layanan yang **gagal, batal, ditolak, atau selesai**)
-
-Setiap kartu menampilkan kode order, layanan, Mitra, jadwal, total, metode dan status pembayaran, status, serta waktu. Sediakan **badge jumlah** per tab, **pagination**, state kosong yang rapi, dan pembaruan **realtime** saat status berubah.
-
-### 6.4 Halaman Detail Order Customer
-- Garis waktu status, informasi Mitra (nama, foto, tombol **chat** ke percakapan yang sudah ada), alamat dan catatan, rincian biaya, status pembayaran dan pengembalian dana, serta **perkiraan waktu tiba Mitra** saat dalam perjalanan.
-- Aksi sesuai status: **batalkan** (hanya saat boleh), **lanjutkan pembayaran**, **unggah foto bukti pelaksanaan** (saat sedang diproses), dan buka chat.
-- URL order memakai **kode order yang tidak berurutan dan tidak bisa ditebak**, bukan id berurutan.
-
-### 6.5 Pembatalan oleh Customer
-- Tersedia hanya saat status **menunggu pembayaran** atau **menunggu konfirmasi**.
-- Customer **wajib memilih alasan** (misalnya: salah memilih layanan, mengubah jadwal, harga tidak sesuai, menemukan alternatif, alasan lain) dan **wajib menulis keterangan bila memilih "alasan lain"**. Tampilkan dialog konfirmasi yang jelas, termasuk **informasi pengembalian dana** bila DP sudah dibayar.
-- Setelah dikonfirmasi: status menjadi dibatalkan, invoice yang belum dibayar **ditutup (expire)** di Xendit, dan bila DP sudah dibayar maka **pengembalian dana dijalankan (bagian 7.3)**.
-- **Teks untuk Customer:** dana DP akan dikembalikan dalam waktu beberapa hari kerja. **Untuk dummy/mode Test**, pengembalian dana langsung diproses ke Xendit saat konfirmasi pembatalan sehingga saldo Test di Xendit berkurang.
-- Mitra diberi tahu realtime bahwa order dibatalkan.
+### Hasil yang Diharapkan
+Customer dengan banyak pesanan aktif tetap dapat membuat pesanan baru tanpa pesan penolakan, dan seluruh alur (tunai maupun Xendit) berjalan normal.
 
 ---
 
-## 7. Integrasi Xendit
+## 4. Perbaikan 2 — Nominal DP Menampilkan 0
 
-### 7.1 Pendekatan
-Gunakan **Invoice (tautan pembayaran terhost Xendit)** sebagai metode utama, karena satu halaman pembayaran menyediakan banyak pilihan (virtual account, e-wallet, QRIS, dan lainnya) tanpa membangun antarmuka tiap channel. Bila dokumentasi resmi terbaru Xendit menganjurkan produk pengganti yang lebih tepat untuk kasus ini, AI boleh memilihnya dengan alasan yang dijelaskan di laporan. **Selalu rujuk dokumentasi resmi Xendit terbaru** karena detail API dapat berubah.
+### Masalah
+Pada tombol pembayaran DP tertulis **0**, padahal DP seharusnya **40% dari total biaya**.
 
-### 7.2 Membuat Pembayaran DP
-- Buat invoice dengan **nominal sama dengan DP** (Rupiah, bilangan bulat), mata uang IDR, **external id unik per percobaan pembayaran** (mengandung kode order), deskripsi yang menyebut kode order dan layanan, masa berlaku sesuai konfigurasi, serta **alamat pengalihan sukses dan gagal ke halaman status order di frontend**.
-- Simpan setiap percobaan pembayaran pada tabel pembayaran (bagian 8): id invoice, external id, nominal, status, channel (setelah dibayar), waktu bayar, dan data mentah webhook.
-- Kirim data pelanggan seperlunya saja (nama dan email). **Jangan mengirim data sensitif** seperti NIK, alamat lengkap, atau foto.
+### Yang Harus Dilakukan
+- **Telusuri akar masalah di seluruh rantai nilai DP**: perhitungan total (tarif, satuan menit/jam/hari, durasi), perhitungan DP, penyimpanan di order, respons API, dan pembacaan serta tampilan di frontend. Beberapa kemungkinan yang perlu diperiksa (bukan kesimpulan):
+  - Persentase DP tidak terbaca (nilai pengaturan kosong atau tidak ter-seed sehingga dianggap 0).
+  - Total biaya bernilai kosong atau 0 karena konversi satuan atau durasi.
+  - Perbedaan nama atribut antara respons backend dan kode frontend (misalnya penamaan berbeda), atau tipe data teks dan angka yang tercampur.
+  - State frontend tidak diperbarui saat metode, durasi, atau satuan diubah.
+  - Nilai DP tidak tersimpan pada order saat dibuat.
+- **Sumber kebenaran tunggal:** nominal total, DP, dan sisa **dihitung di backend**. Disarankan frontend menampilkan angka dari **hasil hitung backend** (misalnya lewat endpoint penghitung/ringkasan harga) agar tampilan tidak bisa berbeda dari angka yang sebenarnya ditagih. Bila frontend tetap menghitung sendiri untuk pratinjau, rumus dan pembulatannya harus **identik** dengan backend.
+- Aturan angka yang harus terpenuhi: DP = 40% dari total (dibulatkan sesuai aturan yang sudah ada), sisa = total dikurangi DP, **DP + sisa selalu sama dengan total**, semuanya bilangan bulat Rupiah.
+- **Label tombol** menampilkan nominal DP yang benar dan terformat Rupiah (misalnya "Bayar DP Rp 40.000"), dan **berubah langsung** saat durasi, satuan, atau metode diubah. Untuk metode tunai, label menjelaskan pembayaran tunai di tempat tanpa angka DP.
+- **Nominal yang dikirim ke Xendit harus sama persis** dengan DP yang tampil dan tersimpan pada order. Tambahkan **pengaman di backend**: tolak pembuatan pembayaran Xendit bila DP bernilai 0 atau di bawah batas minimum, dengan pesan yang jelas, dan jangan pernah membuat invoice bernilai 0.
+- Tambahkan **validasi total**: order tidak boleh dibuat bila total bernilai 0 atau negatif (misalnya tarif atau durasi tidak valid).
+- **Data lama yang sudah terlanjur salah** (order dengan DP 0 yang belum dibayar) perlu ditangani: koreksi nilainya atau tandai agar tidak menimbulkan tagihan salah. Pastikan **order yang sudah dibayar atau selesai tidak berubah nominalnya**. Jelaskan penanganannya di laporan.
 
-### 7.3 Webhook (Callback)
-Sediakan endpoint webhook publik untuk notifikasi Xendit (pembayaran berhasil, kedaluwarsa, dan status pengembalian dana). Aturan **wajib**:
-
-1. **Verifikasi header token callback** dari Xendit dengan nilai `callback_token` pada konfigurasi, memakai **perbandingan waktu-konstan**. Token salah atau tidak ada ditolak dengan status 400 atau 401 tanpa memproses apa pun dan tanpa membocorkan alasan rinci.
-2. **Idempoten:** notifikasi yang sama bisa datang berulang. Pemrosesan kedua dan seterusnya tidak boleh mengubah apa pun. Gunakan kunci unik (id event atau kombinasi id dan status).
-3. **Validasi isi:** pastikan external id dikenal, **nominal yang dibayar sama dengan nominal DP yang diharapkan**, dan order masih dalam status yang wajar. Bila tidak cocok, catat sebagai anomali dan jangan menerima.
-4. **Pengecekan balik ke Xendit (disarankan):** sebelum menandai dibayar, ambil status invoice langsung dari Xendit untuk memastikan benar-benar dibayar.
-5. Balas cepat dengan status 200 setelah pencatatan, dan lakukan pekerjaan berat lewat antrean bila perlu.
-6. **Pembayaran terlambat:** bila pembayaran masuk setelah order dibatalkan atau kedaluwarsa, **otomatis kembalikan dana** dan catat.
-7. Jangan menulis token atau secret ke log. Log hanya identitas non-sensitif (id order, id invoice, status).
-8. Route webhook tidak memakai autentikasi Sanctum, tetapi dilindungi oleh verifikasi token di atas dan pembatasan laju yang wajar.
-
-### 7.4 Pengembalian Dana (Refund)
-Pengembalian dana otomatis terjadi pada kondisi berikut, **hanya bila DP sudah dibayar lewat Xendit**:
-- Customer membatalkan saat menunggu konfirmasi.
-- Mitra menolak order.
-- Order kedaluwarsa karena Mitra tidak merespons.
-- Mitra membatalkan karena kendala.
-- Pembayaran terlambat masuk setelah order tidak aktif.
-
-Aturan:
-- Gunakan API pengembalian dana Xendit dengan **nominal sebesar DP yang dibayar**, **reference id dan kunci idempotensi unik per order** agar tidak pernah terjadi pengembalian ganda, serta alasan yang sesuai daftar nilai yang diterima Xendit.
-- Simpan **tabel pengembalian dana** (id refund Xendit, nominal, status, alasan, waktu) dan perbarui statusnya dari webhook pengembalian dana.
-- **Penting: tidak semua channel pembayaran mendukung pengembalian dana lewat API** (misalnya sebagian pembayaran transfer bank/virtual account dan sebagian penerbit QRIS dapat tidak didukung). **Periksa dokumentasi resmi dan uji langsung di mode Test** channel mana yang berhasil. Bila pengembalian dana ditolak karena channel tidak didukung, **jangan menggagalkan pembatalan**: tandai pengembalian dana sebagai **memerlukan proses manual**, tampilkan status yang jujur kepada Customer ("sedang diproses oleh tim QIW"), dan catat jelas di laporan serta `XENDIT.md` bahwa pemilik project perlu menindaklanjuti (misalnya lewat fitur pengiriman dana ke rekening Customer, yang mungkin memerlukan izin kunci tambahan).
-- Tangani kegagalan sementara (jaringan, batas waktu) dengan **percobaan ulang yang aman** melalui antrean, tanpa risiko ganda.
-- Status pengembalian dana ditampilkan di detail order Customer: diproses, berhasil, atau memerlukan proses manual.
+### Hasil yang Diharapkan
+Untuk berbagai kombinasi satuan dan durasi, tombol, ringkasan biaya, data order, dan nominal invoice Xendit menunjukkan angka DP yang sama dan benar (40%).
 
 ---
 
-## 8. Struktur Data (Panduan)
+## 5. Perbaikan 3 — Tombol Checkout Tetap Terlihat (Fixed)
 
-Kembangkan struktur data yang ada dan tambahkan sesuai kebutuhan. Minimal mencakup:
+### Masalah
+Customer harus menggulir halaman untuk menemukan tombol konfirmasi pembayaran.
 
-- **Order:** kode order unik, Customer, Mitra, layanan, snapshot tarif (tarif, satuan, durasi, subtotal), total, DP, sisa, persentase dan nilai komisi, metode pembayaran, status, status pembayaran, jadwal, alamat lengkap (kode dan nama wilayah, alamat detail, patokan, catatan, koordinat), versi syarat yang disetujui dan waktu persetujuan, alasan batal atau tolak beserta pelaku, batas waktu respons, serta penanda waktu setiap tahap.
-- **Riwayat status order.**
-- **Pembayaran (percobaan bayar):** order, id dan external id Xendit, nominal, status, channel, waktu bayar, data mentah notifikasi.
-- **Pengembalian dana.**
-- **Bukti foto order:** order, jenis (bukti Customer atau bukti kehadiran/penyelesaian Mitra), jalur relatif berkas privat, waktu unggah, dan koordinat saat pengambilan bila tersedia.
-- **Buku besar saldo Mitra (ledger):** Mitra, order, jenis entri (kredit DP bersih, komisi tunai, dan sebagainya), nominal bertanda (+/-), saldo setelah entri bila perlu, dan waktu. **Entri tidak boleh diubah atau dihapus**, koreksi dilakukan dengan entri baru.
-- **Pengaturan:** persentase komisi, batas waktu respons, batas pembatalan, dan nilai lain yang dapat dikonfigurasi.
-- Tambahkan **index** pada kolom yang sering dicari dan **batasan unik** untuk mencegah duplikasi (kode order, external id, kunci idempotensi, event webhook, refund per order).
-- Semua nominal disimpan sebagai bilangan bulat Rupiah.
+### Yang Harus Dilakukan
+- Buat **bilah aksi checkout yang tetap menempel (fixed/sticky)** sehingga tombol pesan/bayar **selalu terlihat tanpa menggulir**, baik di mobile maupun desktop.
+- Isi bilah aksi: **ringkasan nominal yang relevan** (total, serta jumlah yang dibayar sekarang), **checkbox persetujuan syarat dan ketentuan** (dengan tautan ke halamannya), dan **tombol aksi utama**. Dengan checkbox ikut berada di bilah yang tetap terlihat, Customer **tidak perlu menggulir** untuk mencentang atau membayar.
+- **Mobile:** bilah menempel di bagian bawah layar, **menghormati area aman perangkat** (notch/gesture bar), tidak tertutup keyboard secara tidak wajar, dan **tidak bertumpuk dengan navigasi bawah**. Pada halaman checkout, navigasi bawah boleh disembunyikan atau bilah aksi diletakkan sehingga keduanya tidak saling menutupi.
+- **Desktop:** gunakan bilah bawah yang tetap atau kartu ringkasan yang menempel (sticky) di samping, sesuai pola tata letak yang paling sesuai dengan `STYLE.md`.
+- Beri **ruang kosong di bawah isi halaman** agar konten terakhir tidak tertutup bilah aksi.
+- Bila tombol nonaktif (misalnya belum mencentang syarat), tampilkan **keterangan singkat alasannya** di dekat tombol. Bila validasi gagal pada kolom di bagian atas halaman, **gulir otomatis ke kolom bermasalah** dan tampilkan pesan, agar pengguna tidak bingung.
+- Pastikan **perilaku lain tidak berubah**: validasi, pencegahan klik ganda, dan alur pembayaran tetap sama.
+- Terapkan pola yang sama (tombol aksi utama tetap terlihat) pada **dialog atau halaman konfirmasi pembayaran DP** yang dibuat di perbaikan 4 dan **formulir penarikan** di perbaikan 6, bila isinya cukup panjang untuk menggulir.
 
----
-
-## 9. Penyelesaian Layanan dengan Bukti
-
-### 9.1 Mitra Memulai Pekerjaan
-- Setelah menerima order, Mitra menuju lokasi (bagian 10). Setelah tiba, Mitra menekan **"Mulai Pekerjaan"**, dan status berubah menjadi sedang diproses.
-- Disarankan: catat **koordinat Mitra saat memulai** dan hitung jaraknya ke titik lokasi order. Bila terlalu jauh (ambang dapat dikonfigurasi), **jangan memblokir**, tetapi **tandai order untuk peninjauan admin** nantinya. Bila Mitra menolak izin lokasi, izinkan lanjut dan tandai "lokasi tidak tersedia".
-
-### 9.2 Customer: Foto Bukti Pelaksanaan
-- Saat status **sedang diproses**, Customer **wajib memotret minimal 3 foto** saat Mitra sedang bekerja, lalu **mengunggahnya**. Tetapkan batas maksimum jumlah foto yang wajar.
-- Gunakan **kamera perangkat langsung** (akses kamera peramban, dengan cadangan input kamera bawaan perangkat) agar benar-benar memotret saat itu, bukan memilih dari galeri. Tampilkan pratinjau, kemampuan **ulang foto**, **progres unggah**, dan penghitung "2 dari 3 foto".
-- Aturan unggah foto sama dengan fitur lain: **maksimal 2 MB per foto**, validasi di frontend dan backend (tipe file sebenarnya), **diubah ke `.webp`**, nama acak, **penyimpanan privat Laravel** (bukan publik), tanpa metadata lokasi, disajikan lewat endpoint terautentikasi yang hanya mengizinkan Customer pemilik order, Mitra order itu, dan admin.
-- Peringatan privasi: foto hanya untuk bukti pelaksanaan layanan.
-
-### 9.3 Mitra: Konfirmasi Selesai
-- Saat pekerjaan selesai, Mitra **wajib memotret Customer** (kamera langsung, satu foto, aturan penyimpanan sama seperti di atas), lalu **menggeser tombol "Geser untuk selesai"** dengan **gaya geser (slide-to-confirm) seperti aplikasi ojek online**.
-- Tampilan konfirmasi menyebutkan **jumlah uang tunai yang harus diterima Mitra dari Customer** (100% total untuk order tunai, atau sisa 60% untuk order Xendit), dan Mitra menegaskan telah menerimanya lewat geseran tersebut.
-- Komponen geser: ambang geser yang jelas (misalnya mendekati ujung), animasi halus, kembali ke awal bila dilepas sebelum ambang, mendukung layar sentuh dan mouse, serta **cadangan aksesibilitas** (keyboard atau tombol konfirmasi tambahan) dan pencegahan sentuh tidak sengaja. **Geseran hanya antarmuka**: backend tetap memvalidasi semua syarat dan status, bukan percaya pada geseran.
-- Peringatan privasi dan etika di layar: pastikan Customer bersedia difoto dan foto hanya untuk verifikasi.
-
-### 9.4 Kapan Order Dinyatakan Selesai
-- Order berstatus **selesai** bila **kedua syarat terpenuhi**: Customer telah mengunggah minimal 3 foto, **dan** Mitra telah mengonfirmasi (foto Customer + geser). Urutan keduanya bebas.
-- Tampilkan kepada masing-masing pihak **kemajuan penyelesaian** (apa yang sudah dan belum dilakukan pihak sendiri dan pihak lawan).
-- **Batas waktu bukti Customer:** bila Mitra sudah mengonfirmasi tetapi Customer tidak mengunggah foto dalam batas waktu yang dapat dikonfigurasi, order **otomatis diselesaikan** dan **ditandai "tanpa bukti Customer"** untuk peninjauan admin, agar Mitra tidak tertahan dananya tanpa batas. Beri pengingat realtime ke Customer sebelum batas waktu.
-- Saat selesai, jalankan **penyelesaian keuangan sekali saja** (idempoten) sesuai bagian 4.3 dan catat pada buku besar.
+### Hasil yang Diharapkan
+Customer dapat memesan atau membayar kapan saja tanpa menggulir mencari tombol, di semua ukuran layar.
 
 ---
 
-## 10. Halaman dan Alur Mitra
+## 6. Perbaikan 4 — Ubah Metode Pembayaran dari Tunai ke DP (Riwayat Pesanan)
 
-### 10.1 Daftar Pesanan Mitra
-Halaman dengan tab serupa Customer: **Pesanan baru (menunggu konfirmasi)**, **Dalam perjalanan**, **Sedang diproses**, **Selesai**, dan **Riwayat** (selesai, ditolak, dibatalkan, kedaluwarsa). Pesanan baru tampil dengan **hitung mundur batas waktu respons**, badge jumlah, dan **notifikasi realtime** saat ada order masuk.
+### Kebutuhan
+Pada halaman **riwayat pesanan Customer**, order yang **awalnya bermetode tunai** dapat **diubah menjadi bayar DP (Xendit)**. Perubahan **hanya satu arah (tunai ke DP)**. Order yang awalnya DP tidak dapat diubah menjadi tunai.
 
-### 10.2 Detail Pesanan dan Aksi
-- Sebelum diterima, Mitra melihat layanan, jadwal, durasi, total, metode pembayaran (dan DP yang sudah dibayar), serta **wilayah umum** dan perkiraan jarak. **Alamat lengkap dan titik lokasi persisnya baru terbuka setelah Mitra menerima.** Ini menjaga privasi Customer.
-- **Terima atau Tolak.**
-  - **Terima:** status menjadi dalam perjalanan. Tampilkan **alamat lengkap, patokan, catatan, tautan Google Maps** ke lokasi Customer, serta **perkiraan waktu tiba** (bagian 10.3).
-  - **Tolak:** Mitra **wajib memilih alasan** (misalnya: sedang tidak tersedia, jarak terlalu jauh, di luar keahlian, jadwal bentrok, alasan lain, dengan keterangan wajib untuk alasan lain). Setelah itu status menjadi ditolak dan **sistem otomatis mengembalikan DP bila Customer membayar lewat Xendit** (bagian 7.4). Customer diberi tahu realtime beserta alasannya.
-- **Batalkan karena kendala** (saat dalam perjalanan): Mitra wajib memberi alasan. Status menjadi dibatalkan, DP dikembalikan otomatis, dan kejadian dicatat untuk evaluasi tahap berikutnya.
-- Setelah selesai atau tidak aktif, **alamat lengkap Customer kembali disembunyikan** dari Mitra (hanya wilayah umum yang tampil).
-- **Email dan nomor telepon Customer tidak pernah ditampilkan ke Mitra.** Koordinasi lewat chat dalam aplikasi (tombol chat pada detail order).
+### Kapan Boleh Diubah
+- Order bermetode tunai dan **belum final**, yaitu status **menunggu konfirmasi, dalam perjalanan, atau sedang diproses**.
+- **Tidak boleh** untuk order yang sudah selesai, dibatalkan, ditolak, atau gagal/kedaluwarsa, dan tidak boleh bila sudah bermetode DP.
+- Bila ada keputusan lain yang lebih tepat terhadap status yang diizinkan, jelaskan alasannya di laporan. Backend adalah penentu akhir, bukan hanya tampilan tombol.
 
-### 10.3 Tautan Maps dan Perkiraan Waktu Tiba
-- **Tautan Google Maps:** buat dari koordinat titik lokasi Customer menggunakan format URL resmi Google Maps untuk pencarian atau petunjuk arah, dan buka di tab baru. Sertakan juga tombol petunjuk arah.
-- **Perkiraan waktu tiba (rumus dummy):**
-  - Hitung **jarak garis lurus** antara koordinat Mitra dan titik Customer (rumus haversine).
-  - Kalikan dengan **faktor jalan** (misalnya 1,3) untuk mendekati jarak tempuh.
-  - Bagi dengan **kecepatan rata-rata asumsi** (misalnya 30 km/jam) untuk mendapat waktu.
-  - Tampilkan dalam format yang mudah dibaca, misalnya "sekitar 25 menit" atau "sekitar 1 jam 10 menit", dengan pembulatan yang wajar.
-  - Konstanta (faktor jalan dan kecepatan) disimpan sebagai **konfigurasi**, dan label di antarmuka menegaskan bahwa ini **perkiraan**.
-  - Bila koordinat Mitra tidak tersedia, tampilkan "perkiraan tidak tersedia" tanpa error.
-- Perkiraan ini juga tampil ke Customer pada status dalam perjalanan.
+### Alur
+1. Pada kartu dan detail order di riwayat (tab yang relevan), tampilkan aksi **"Ubah ke Bayar DP"** hanya bila memenuhi syarat.
+2. Tampilkan **dialog konfirmasi** yang jelas: total biaya, **DP 40% yang akan dibayar sekarang**, **sisa 60% yang dibayar tunai ke Mitra setelah selesai**, dan konsekuensinya. Tombol aksi utama pada dialog tetap terlihat (lihat perbaikan 3).
+3. Backend membuat **invoice Xendit senilai DP**, dihitung ulang dari data order di server (bukan dari frontend), lalu Customer diarahkan ke halaman pembayaran Xendit dan kembali ke halaman status order.
+4. **Status order utama tidak berubah** selama menunggu pembayaran DP. Order tetap berada pada status sebelumnya (misalnya dalam perjalanan) agar alur Mitra tidak terganggu. Lacak proses ini lewat **status pembayaran terpisah** (misalnya "menunggu pembayaran DP").
+5. Setelah **webhook (atau pengecekan server)** mengonfirmasi DP dibayar, barulah order **berubah menjadi metode DP**: DP dan sisa tercatat, dan status pembayaran menjadi DP dibayar.
+6. Bila invoice **kedaluwarsa, ditutup, atau tidak dibayar**, order **tetap bermetode tunai tanpa perubahan apa pun**, dan Customer dapat mencoba lagi.
 
-### 10.4 Riwayat dan Saldo Mitra
-- **Riwayat** pesanan lengkap seperti sisi Customer (tab, pencarian atau filter periode, pagination).
-- **Halaman Saldo** menampilkan:
-  - **Saldo pemasukan saat ini** (dihitung dari buku besar).
-  - Ringkasan: total pendapatan bersih, pendapatan periode ini, jumlah order selesai.
-  - **Tagihan komisi tunai** bila ada, dijelaskan dengan bahasa yang mudah dimengerti.
-  - **Daftar mutasi** (tanggal, kode order, keterangan, nominal masuk atau keluar) dengan filter periode dan pagination.
-  - Rincian per order: total, metode pembayaran, komisi, dan pemasukan bersih.
-  - Keterangan bahwa **pencairan saldo belum tersedia** pada tahap ini (tanpa tombol palsu).
-- Saldo **hanya berubah melalui entri buku besar** hasil penyelesaian order, tidak lewat edit manual.
+### Aturan Penting
+- **Satu invoice terbuka pada satu waktu** untuk perubahan ini. Bila sudah ada invoice yang masih berlaku, lanjutkan pembayaran itu (jangan membuat invoice baru). Klik ganda tidak boleh menghasilkan invoice ganda.
+- Aksi **idempoten** dan aman dari kondisi balapan (misalnya order diselesaikan atau dibatalkan tepat saat DP dibayar), dengan penguncian baris dan transaksi seperti pada mesin status yang ada.
+- **Bila order menjadi selesai, dibatalkan, atau tidak aktif saat invoice DP masih terbuka**, tutup invoice itu. **Bila DP terlanjur dibayar setelah order tidak aktif, kembalikan dana otomatis** dengan mekanisme pengembalian dana yang sudah ada.
+- **Dampak keuangan mengikuti metode saat order selesai.** Bila DP sudah dibayar sebelum selesai, penyelesaian keuangan memakai jalur metode DP (saldo Mitra dikredit sebesar DP dikurangi komisi, sisa dibayar tunai ke Mitra). Bila tidak, memakai jalur tunai. Pastikan **tidak ada kredit atau komisi ganda** dan penyelesaian tetap idempoten.
+- Setelah beralih ke DP, **aturan pembatalan dan pengembalian dana** yang sudah ada berlaku untuk order itu (misalnya penolakan atau pembatalan oleh Mitra mengembalikan DP otomatis).
+- **Sisi Mitra ikut menyesuaikan:** Mitra diberi tahu realtime bahwa Customer beralih ke DP dan DP telah dibayar, dan **layar konfirmasi selesai Mitra menampilkan jumlah tunai yang harus diterima sesuai metode terbaru** (60% setelah DP dibayar, bukan 100%).
+- **Catat riwayat perubahan metode** (siapa, kapan, dari apa ke apa) pada order.
+- Persetujuan syarat dan ketentuan versi yang berlaku tetap tercatat. Tidak perlu persetujuan ulang kecuali versi syarat berubah.
+- Hormati nominal minimum Xendit. Bila DP di bawah batas minimum, tampilkan penjelasan yang jelas dan jangan tawarkan aksi ini.
+
+### Hasil yang Diharapkan
+Customer dengan order tunai yang masih aktif dapat membayar DP 40% dari riwayat pesanan, dan sistem (status, saldo, tampilan Mitra, serta pengembalian dana) tetap konsisten.
 
 ---
 
-## 11. Notifikasi dan Realtime
+## 7. Perbaikan 5 — Tombol "Chat dengan Customer" pada Riwayat Mitra
 
-- Gunakan **infrastruktur realtime yang sudah ada** dari fitur chat. Kirim pembaruan lewat **channel privat per pengguna** dengan otorisasi yang benar.
-- Notifikasi minimal: order baru (ke Mitra), order diterima atau ditolak, pembayaran DP terkonfirmasi, status pengembalian dana, Mitra memulai pekerjaan, pengingat unggah foto, order selesai, dibatalkan, dan kedaluwarsa.
-- Tampilkan **badge jumlah** pada menu Pesanan di navigasi Customer dan Mitra, serta pembaruan daftar tanpa muat ulang halaman.
-- Payload notifikasi **tidak boleh memuat data sensitif** (alamat lengkap, foto, nominal rinci bila tidak perlu). Cukup identitas order dan status baru, lalu klien mengambil detail dari API terautentikasi.
-- Pastikan ada cadangan bila realtime terputus (muat ulang data saat tersambung kembali atau saat halaman dibuka).
+### Masalah
+Di halaman riwayat pesanan sisi Mitra, tombol **"Chat dengan Customer"** tidak bisa diklik.
 
----
+### Yang Harus Dilakukan
+- **Identifikasi akar masalah** di frontend dan backend. Beberapa kemungkinan (bukan kesimpulan): tombol tidak memiliki aksi, tombol dinonaktifkan oleh kondisi yang salah, tautan atau rute chat Mitra tidak sesuai, atau **backend hanya mendukung Customer yang memulai percakapan** sehingga Mitra tidak punya cara membuka percakapan dari sebuah order.
+- **Perbaiki agar Mitra dapat membuka ruang chat dengan Customer dari order tersebut**:
+  - Bila percakapan Customer–Mitra **sudah ada**, buka percakapan itu.
+  - Bila **belum ada**, buat percakapan secara otomatis lalu buka, memakai fitur chat realtime yang sudah ada (jangan membuat sistem chat baru dan jangan menduplikasi percakapan untuk pasangan yang sama).
+- **Otorisasi:** Mitra hanya boleh membuka chat dengan Customer **yang memiliki order dengannya**. Customer hanya dengan Mitra pada ordernya. Pengguna lain tetap ditolak.
+- Terapkan di **semua tempat tombol chat muncul pada sisi Mitra** (kartu di daftar riwayat dan halaman detail order), semua tab, bukan hanya satu. **Periksa juga tombol chat di sisi Customer** dan pastikan keduanya berfungsi sama.
+- **Privasi tidak boleh berubah:** pembukaan chat tidak membuka email atau nomor telepon Customer, dan tidak membocorkan alamat lengkap sebelum aturan yang sudah ada mengizinkan.
+- Setelah chat terbuka, nama dan foto lawan bicara pada top bar harus benar, dan fitur chat lain (realtime, foto, badge belum dibaca) tetap berfungsi seperti sebelumnya.
 
-## 12. Instruksi Backend Umum
-
-Kamu boleh menambah migrasi, model, relasi, controller, request/validasi, resource, policy, event, job/antrean, tugas terjadwal, dan route API sesuai kebutuhan. Ikuti konvensi yang sudah ada.
-
-- **Otorisasi:** Customer hanya mengakses order miliknya, Mitra hanya order yang ditujukan kepadanya. Gunakan **policy**. Pengenal publik memakai **kode order**, bukan id berurutan.
-- **Validasi ketat** dan daftar kolom yang diizinkan. Frontend tidak boleh menentukan harga, status, komisi, atau status pembayaran.
-- **Rate limiting** pada pembuatan order, pembatalan, unggah foto, dan webhook.
-- **Tugas terjadwal** untuk: menutup order yang kedaluwarsa (pembayaran dan respons Mitra), menyelesaikan otomatis order tanpa bukti Customer setelah batas waktu, serta mencoba ulang pengembalian dana yang tertunda. Pastikan penjadwal berjalan dan didokumentasikan cara menjalankannya.
-- **Antrean** untuk pekerjaan yang memanggil layanan luar bila diperlukan. Jelaskan cara menjalankan pekerja antrean di laporan.
-- **Penanganan error layanan luar:** timeout, respons tidak valid, dan Xendit tidak dapat dihubungi tidak boleh membuat order setengah jadi. Gunakan transaksi dan status yang jelas, serta pesan yang ramah kepada pengguna.
-- **Log:** catat peristiwa penting (pembayaran, refund, perubahan status) tanpa data pribadi berlebihan dan tanpa secret.
-- Data pribadi Customer (email, telepon, alamat lengkap) hanya dibuka sesuai aturan bagian 10.2.
+### Hasil yang Diharapkan
+Dari riwayat pesanan, Mitra mengeklik tombol chat dan langsung masuk ke ruang chat dengan Customer yang benar, di semua tab dan status yang menampilkan tombol itu.
 
 ---
 
-## 13. Instruksi Frontend Umum
+## 8. Perbaikan 6 — Penarikan Saldo Mitra
 
-- Seluruh antarmuka **modern, bersih, mobile-first**, sesuai `STYLE.md`, dengan **state loading (skeleton), kosong, dan error** yang rapi serta pesan kesalahan per kolom dari validasi API.
-- Gunakan dan buat **komponen global yang reusable** (kartu order, lencana status, garis waktu status, ringkasan biaya, pemilih alamat/titik lokasi, pengambil foto kamera, komponen geser untuk konfirmasi, dialog alasan pembatalan).
-- Tambahkan menu **Pesanan** pada navigasi Customer, serta **Pesanan** dan **Saldo** pada navigasi Mitra (bottom bar di mobile, top bar di desktop), mengikuti pola navigasi yang ada, lengkap dengan badge.
-- Tombol pesan pada **detail layanan di katalog** terhubung ke halaman order. Tombol chat pada detail order terhubung ke fitur chat yang sudah ada.
-- Hindari pengiriman ganda, tampilkan **dialog konfirmasi** pada aksi yang tidak bisa dibatalkan, dan pastikan nominal selalu diformat Rupiah dengan konsisten.
-- **Akses kamera:** tangani kondisi izin ditolak, kamera tidak tersedia, dan perangkat tanpa dukungan dengan pesan serta cadangan yang jelas.
+### Masalah
+Mitra belum dapat menarik saldo. Fitur pencairan sebelumnya sengaja belum dibangun, dan kini perlu dibuat.
 
----
+### 8.1 Antarmuka Penarikan
+- Pada halaman **Saldo Mitra**, tombol **"Tarik Saldo" selalu tampil**.
+- Tombol **nonaktif** bila belum bisa dipakai, **disertai keterangan jelas di dekat tombol**:
+  - Saldo yang dapat ditarik **di bawah batas minimum**: tampilkan **besar batas minimum penarikan** dan saldo yang dapat ditarik saat ini, misalnya "Minimal penarikan Rp X. Saldo yang dapat ditarik Rp Y."
+  - Ada **tagihan komisi tunai** yang membuat saldo tidak positif: jelaskan alasannya.
+  - Ada **penarikan yang sedang diproses** (bila diterapkan aturan satu penarikan aktif): jelaskan.
+- Bila syarat terpenuhi, tombol **aktif** dan membuka formulir penarikan (dialog atau halaman) dengan:
+  - **Rekening tujuan** (bank atau e-wallet): pilih yang tersimpan atau tambah baru (bank, nomor rekening, nama pemilik rekening).
+  - **Nominal penarikan** (dengan opsi "tarik semua"), tampilkan saldo tersedia, batas minimum, dan **biaya** bila ada.
+  - **Ringkasan** sebelum konfirmasi.
+  - **Konfirmasi dengan password** akun Mitra sebelum penarikan diproses.
+  - Tombol konfirmasi tetap terlihat tanpa menggulir (lihat perbaikan 3).
+- **Batas minimum penarikan** adalah **pengaturan yang dapat dikonfigurasi** (bukan angka tertanam di banyak tempat). Tetapkan nilai awal yang wajar, **tidak lebih rendah dari batas minimum pengiriman dana Xendit untuk channel yang didukung**, dan jelaskan pilihannya di laporan. Nilai yang sama dipakai di tampilan dan di backend.
+- Tampilkan **riwayat penarikan** (tanggal, nominal, rekening tujuan yang disamarkan, status, dan alasan bila gagal) pada halaman saldo, dan masukkan penarikan sebagai entri di daftar mutasi.
+- Tampilan sesuai `STYLE.md`, responsif, dengan state loading, kosong, dan error yang rapi.
 
-## 14. Panduan untuk `XENDIT.md`
+### 8.2 Rekening Tujuan
+- Mitra dapat **menyimpan satu atau lebih rekening tujuan**. Gunakan **daftar bank dan e-wallet yang didukung** oleh layanan pengiriman dana Xendit (rujuk dokumentasi resmi, jangan menebak kode).
+- Nomor rekening **divalidasi formatnya** dan **ditampilkan disamarkan** (hanya beberapa digit terakhir) setelah disimpan. Data ini sensitif dan **tidak boleh bocor** ke pengguna lain, log, atau respons yang tidak perlu.
+- Mitra menyatakan bahwa rekening adalah **atas namanya sendiri**. Bandingkan nama pemilik rekening dengan **nama sesuai KTP** (abaikan perbedaan huruf besar kecil dan spasi). Bila tidak cocok, **tampilkan peringatan dan tandai rekening/penarikan itu untuk peninjauan admin** pada tahap berikutnya (jangan memblokir total, karena penulisan nama bank sering berbeda). Jelaskan keputusannya di laporan.
+- **Menambah atau mengubah rekening wajib konfirmasi password.**
 
-AI **wajib membuat `XENDIT.md`** berisi langkah-langkah yang **harus dilakukan pemilik project di dashboard developer Xendit** (AI tidak dapat melakukannya). Tulis dalam Bahasa Indonesia, berurutan, dan mudah diikuti. Isi minimal:
+### 8.3 Logika Backend
+- **Saldo tetap bersumber dari buku besar (ledger)** yang tidak bisa diubah. Saat penarikan diajukan, **buat entri debit penahanan dana** sehingga saldo yang dapat ditarik langsung berkurang dan tidak bisa ditarik dua kali. Bila penarikan **gagal atau dibatalkan**, **kembalikan dana dengan entri kredit pembalik**. Jangan menimpa angka saldo secara langsung.
+- Hanya **Mitra berstatus disetujui** yang dapat menarik saldo. Nominal penarikan tidak boleh melebihi saldo yang dapat ditarik, tidak boleh di bawah batas minimum, dan tidak boleh dilakukan bila saldo tidak positif akibat tagihan komisi tunai.
+- Gunakan **transaksi database dan penguncian baris** agar permintaan penarikan bersamaan tidak menembus saldo. Aksi **idempoten** terhadap klik ganda (**kunci idempotensi** per permintaan), dan **rate limiting** pada pengajuan penarikan.
+- **Proses pengiriman dana lewat Xendit** menggunakan **fitur pengiriman dana (payout) resmi Xendit di mode Test**, dengan **reference id dan kunci idempotensi unik per penarikan**. **Rujuk dokumentasi resmi Xendit terbaru** untuk endpoint, kode channel, dan bentuk datanya.
+- Simpan **tabel penarikan**: Mitra, nominal, biaya, salinan data rekening (disamarkan atau terenkripsi sesuai kebutuhan), status (diajukan, diproses, berhasil, gagal), id pengiriman dana Xendit, alasan kegagalan, dan penanda waktu.
+- **Status akhir ditentukan oleh webhook** Xendit untuk pengiriman dana (atau pengecekan status ke Xendit), bukan oleh respons pembuatan semata. **Webhook memakai verifikasi token callback yang sama, idempoten, dan memvalidasi nominal dan referensi**, sama seperti webhook pembayaran yang sudah ada. Tambahkan jenis notifikasi baru pada route webhook yang ada atau route khusus, tanpa merusak penanganan webhook pembayaran dan pengembalian dana.
+- **Penanganan gagal:** bila Xendit menolak atau gagal (misalnya saldo Xendit tidak cukup, rekening tidak valid, **izin kunci API tidak mencukupi**, atau layanan tidak dapat dihubungi), penarikan ditandai **gagal dengan alasan yang aman ditampilkan**, **dana dikembalikan ke saldo Mitra** lewat entri pembalik, dan **aplikasi tidak error**. Customer atau Mitra tidak boleh melihat detail teknis atau secret.
+- **Jangan memblokir fitur bila kunci belum berizin.** Kemungkinan besar **kunci API yang ada belum memiliki izin pengiriman dana**. Bangun fitur sepenuhnya, uji semua yang bisa diuji, tangani kegagalan izin dengan pesan yang jelas, dan **jelaskan dengan terang di `XENDIT.md` dan `REPORT.md`** langkah yang harus dilakukan pemilik project agar penarikan dapat diuji end-to-end.
+- Kirim **notifikasi realtime** ke Mitra saat penarikan diproses, berhasil, atau gagal, tanpa memuat data sensitif.
+- **Jangan mengubah** logika perhitungan saldo dari order selesai yang sudah ada selain menambah dukungan penarikan.
 
-1. **Mode Test:** pastikan dashboard berada di mode Test dan kunci yang dipakai adalah kunci Test.
-2. **Izin kunci API:** daftar izin yang dibutuhkan fitur ini (misalnya menerima pembayaran dengan akses tulis, transaksi dengan akses baca, serta izin pengembalian dana sesuai dokumentasi Xendit) dan **izin tambahan bila diperlukan cadangan pengembalian dana manual lewat pengiriman dana**. Jelaskan bahwa **perubahan izin kunci mungkin mengharuskan membuat kunci baru**, lalu nama kunci lama harus dicabut.
-3. **Pengaturan webhook:** daftar jenis notifikasi yang harus diaktifkan (pembayaran invoice berhasil, invoice kedaluwarsa, status pengembalian dana) dengan **URL lengkap yang harus diisi** (berdasarkan route yang AI buat), serta cara mengambil dan memeriksa **token verifikasi** yang sudah ada di `.env`.
-4. **URL publik untuk pengembangan lokal:** karena webhook tidak bisa mencapai komputer lokal, jelaskan cara memakai terowongan (tunnel) ke backend lokal, cara memperbarui URL webhook di dashboard, dan cara mengatur URL pengalihan agar menuju frontend.
-5. **Channel pembayaran:** pastikan channel yang ingin ditampilkan (virtual account, e-wallet, QRIS, dan lainnya) aktif pada mode Test, dan cara mengaktifkannya.
-6. **Cara menguji pembayaran di mode Test:** langkah mensimulasikan pembayaran per channel, termasuk QRIS dan virtual account.
-7. **Cara menguji pengembalian dana di mode Test**, termasuk **channel mana yang ternyata tidak mendukung pengembalian dana lewat API** berdasarkan hasil uji AI, serta tindak lanjut manualnya.
-8. **Saldo Test:** keterangan bahwa pengembalian dana Test mengurangi saldo Test di Xendit, dan cara menambah saldo Test bila diperlukan.
-9. **Batasan:** nominal minimum per channel, masa berlaku invoice, dan batas laju.
-10. **Daftar periksa sebelum beralih ke Live** (verifikasi bisnis, kunci Live terpisah dengan nama yang jelas, token verifikasi Live, pembatasan alamat IP bila tersedia, webhook Live, dan pengujian ulang).
-11. **Pemecahan masalah umum**, misalnya webhook ditolak karena token salah, status tidak berubah setelah bayar karena URL webhook tidak terjangkau, dan pengembalian dana ditolak.
-12. Tandai dengan jelas bagian yang **perlu dicek ulang ke dokumentasi resmi Xendit terbaru** karena tampilan dashboard dan detail produk dapat berubah.
-
-**Jangan menuliskan nilai secret key atau token apa pun** di `XENDIT.md`. Cukup nama variabel dan lokasi pengecekannya.
-
----
-
-## 15. Laporan Akhir — Wajib Membuat `REPORT.md`
-
-Setelah seluruh pengembangan **dan pengujian** selesai, AI Agent **wajib membuat `REPORT.md`**. Bila `REPORT.md` sudah ada dari tahap sebelumnya, **tambahkan bagian baru untuk tahap order dan saldo ini tanpa menghapus isi lama**. Laporan harus jujur, akurat, dan mencerminkan kondisi kode sebenarnya.
-
-### 15.1 Isi Minimal
-1. **Ringkasan pekerjaan** dan status akhir (selesai, sebagian, atau belum).
-2. **Daftar perubahan lengkap**, dipisahkan antara yang **dibuat baru** dan yang **diubah**, untuk migrasi, model, policy, controller, request/validasi, resource, route API, event, job dan tugas terjadwal, seeder, komponen dan halaman frontend, konfigurasi, dan dependensi. Setiap item: nama file, status (baru/diubah), **penjelasan fungsi dan alasannya**, serta apa yang berubah untuk file yang diubah.
-3. **Penjelasan alur order** dari pembuatan sampai selesai, termasuk mesin status dan tabel transisi yang diterapkan.
-4. **Penjelasan perhitungan biaya, DP, sisa, pembulatan, dan komisi**, beserta contoh angka.
-5. **Penjelasan integrasi Xendit:** produk yang dipakai (Invoice atau lainnya) dan alasannya, cara membuat pembayaran, **cara kerja webhook beserta lapisan keamanannya** (token, idempotensi, validasi nominal), penanganan pembayaran terlambat, dan hasil verifikasi awal koneksi.
-6. **Penjelasan pengembalian dana:** kondisi otomatis, hasil uji **channel mana yang berhasil dan mana yang tidak** di mode Test, mekanisme cadangan proses manual, dan tindak lanjut yang dibutuhkan.
-7. **Penjelasan penyelesaian layanan:** bukti foto, komponen geser, aturan selesai, batas waktu otomatis, dan penandaan peninjauan admin.
-8. **Penjelasan privasi:** data yang disembunyikan dari Mitra sebelum dan sesudah order, penyimpanan foto privat, dan isi notifikasi realtime.
-9. **Penjelasan saldo Mitra:** buku besar, jenis entri, cara menghitung saldo, dan perlakuan komisi tunai.
-10. **Rumus perkiraan waktu tiba** beserta konstanta yang dipakai dan di mana dikonfigurasi.
-11. **Syarat dan ketentuan:** ringkasan isi, versi, dan **catatan bahwa perlu ditinjau ahli hukum**.
-12. **Keputusan desain dan asumsi**, termasuk nilai awal komisi, batas waktu, dan batas pembatalan.
-13. **Kontrak API:** daftar endpoint, contoh parameter dan respons, serta route webhook.
-14. **Konfigurasi dan cara menjalankan**: penjadwal, antrean, variabel lingkungan yang dipakai (nama saja), dan langkah menjalankan backend dan frontend.
-15. **Data dummy dan akun uji.**
-16. **Hasil pengujian** untuk setiap skenario di bagian 17.
-17. **Kepatuhan terhadap instruksi**: daftar centang yang mencocokkan setiap poin `INSTRUCTURE.md` dengan hasil (selesai/sebagian/tidak) dan catatan.
-18. **Keterbatasan, masalah yang diketahui, dan saran tahap berikutnya** (pencairan saldo, panel admin, rating, biaya tambahan, SOS, dan sengketa).
-19. **Rujukan ke `XENDIT.md`** untuk hal-hal yang perlu dilakukan pemilik project.
-
-### 15.2 Aturan Penulisan
-- Jangan menyatakan sesuatu "selesai" bila belum benar-benar dibuat dan diuji. Sebutkan terus terang bagian yang gagal atau menyimpang beserta alasannya.
-- Gunakan Markdown yang rapi (judul bertingkat, tabel, blok kode).
-- **Jangan menyertakan rahasia atau data pribadi asli** (secret key, token, isi `.env`, NIK asli).
+### 8.4 Hasil yang Diharapkan
+Mitra dengan saldo cukup dapat menarik saldo ke rekening tujuan. Mitra dengan saldo kurang tetap melihat tombol Tarik Saldo dalam keadaan nonaktif lengkap dengan keterangan batas minimum. Saldo, riwayat penarikan, dan buku besar selalu konsisten, termasuk saat penarikan gagal.
 
 ---
 
-## 16. Data Dummy (Seeder)
+## 9. Pembaruan `REPORT.md` dan `XENDIT.md`
 
-Perbarui seeder agar seluruh alur bisa dilihat tanpa input manual:
-- Gunakan **akun Customer dan Mitra dummy yang sudah ada** (Mitra berstatus disetujui).
-- Buat **order dummy di setiap status** (menunggu pembayaran, menunggu konfirmasi, dalam perjalanan, sedang diproses, selesai, dibatalkan, ditolak, kedaluwarsa) untuk **kedua metode pembayaran**, sehingga setiap tab Customer dan Mitra terisi.
-- Sertakan data **pembayaran, pengembalian dana, bukti foto, riwayat status, dan buku besar** yang **konsisten** dengan status dan perhitungan (DP 40%, sisa, komisi, saldo). Data dummy tidak memanggil Xendit sungguhan (gunakan id Xendit yang jelas bertanda dummy).
-- Foto bukti dummy melewati alur penyimpanan yang sama (privat dan berformat WebP). Bila tidak ada akses internet, hasilkan gambar placeholder secara lokal.
-- Pastikan saldo Mitra dummy dapat dilihat dengan data mutasi yang masuk akal.
-- Seeder berjalan berulang tanpa error dan tidak merusak data tahap sebelumnya. Semua data **rekaan**. Catat akun uji di laporan.
+### 9.1 `REPORT.md` (Tambahkan Bagian Baru, Jangan Hapus Isi Lama)
+Tambahkan bagian **"Perbaikan Order, Chat Order, dan Penarikan Saldo"** yang berisi:
+1. Ringkasan dan status akhir untuk **setiap dari enam poin** (selesai, sebagian, atau belum).
+2. **Akar masalah** yang ditemukan pada setiap poin, di bagian mana (backend dan atau frontend), dan mengapa terjadi.
+3. **Daftar perubahan lengkap**, dipisahkan antara yang **dibuat baru** dan yang **diubah** (migrasi, model, controller, request, resource, route, job dan tugas terjadwal, seeder, komponen dan halaman frontend, konfigurasi). Untuk tiap item: nama file, status (baru atau diubah), penjelasan fungsi, alasan, dan apa yang berubah.
+4. Penjelasan aturan baru: tanpa batas pesanan aktif, alur ubah tunai ke DP (status, aturan, dampak keuangan), dan aturan penarikan saldo (batas minimum, penahanan dana, pembalikan saat gagal).
+5. **Penanganan data lama** (misalnya order dengan DP 0 atau nilai pengaturan yang dihapus).
+6. Hasil pengujian setiap skenario bagian 11, termasuk **hasil uji penarikan** dan bagian yang **tidak dapat diuji** (misalnya karena izin kunci) beserta alasannya.
+7. **Bukti bahwa fitur lain tidak terganggu** (hasil uji regresi).
+8. Keterbatasan, masalah yang diketahui, dan saran tahap berikutnya (misalnya panel admin untuk meninjau rekening yang ditandai).
+9. Rujukan ke `XENDIT.md`.
+
+Aturan penulisan: jujur dan sesuai kondisi kode, jangan menyatakan selesai bila belum diuji, dan **jangan menyertakan rahasia atau data pribadi asli**.
+
+### 9.2 `XENDIT.md` (Tambahkan atau Perbarui Bagian, Jangan Hapus Isi Lama)
+Tambahkan panduan untuk pemilik project mengenai hal baru di dashboard Xendit:
+- **Izin kunci API untuk pengiriman dana (payout):** izin yang dibutuhkan agar penarikan berfungsi. Jelaskan bahwa perubahan izin mungkin mengharuskan **membuat kunci baru**, bagaimana menggantinya di `.env` tanpa membuka rahasia, dan bahwa kunci lama sebaiknya dicabut.
+- **Webhook pengiriman dana:** jenis notifikasi yang harus diaktifkan, **URL lengkap** yang harus diisi, dan cara memastikan token verifikasi yang sama dipakai.
+- **Saldo Test dan cara menguji penarikan** di mode Test, termasuk cara menambah saldo Test bila diperlukan, batas minimum pengiriman dana per channel, dan bank atau e-wallet yang bisa dipakai untuk uji.
+- **Pembayaran DP dari perubahan metode:** konfirmasi bahwa webhook pembayaran yang sudah ada mencakup alur ini, dan hal yang perlu dicek bila status tidak berubah setelah bayar.
+- Pemecahan masalah umum untuk penarikan (izin kurang, saldo Xendit tidak cukup, rekening tidak valid, webhook tidak sampai).
+- Tandai bagian yang **perlu dicek ulang ke dokumentasi resmi Xendit terbaru**.
+- **Jangan menuliskan nilai secret key atau token.**
 
 ---
 
-## 17. Panduan Pengujian
+## 10. Data Dummy (Seeder)
 
-Uji minimal skenario berikut (mode Test Xendit):
+Perbarui seeder seperlunya agar perbaikan bisa diuji tanpa input manual, **tanpa merusak data yang sudah ada**:
+- Customer dummy dengan **beberapa pesanan aktif sekaligus** (untuk menguji tidak ada batas).
+- **Order tunai pada status yang boleh diubah ke DP** (menunggu konfirmasi, dalam perjalanan, sedang diproses), beserta satu order yang sudah punya invoice DP terbuka.
+- Order dengan nominal DP yang benar pada berbagai satuan dan durasi.
+- Mitra dummy dengan **saldo di atas dan di bawah batas minimum penarikan**, serta satu dengan **tagihan komisi tunai**, **rekening tujuan tersimpan**, dan **riwayat penarikan** dengan status berbeda (diproses, berhasil, gagal). Data dummy tidak memanggil Xendit sungguhan (gunakan id yang jelas bertanda dummy).
+- Order dengan percakapan chat yang sudah ada dan yang belum ada, untuk menguji tombol chat Mitra.
+- Seeder berjalan berulang tanpa error. Semua data **rekaan**. Catat akun uji di laporan.
 
-**Order dan perhitungan**
-- Hitung biaya untuk satuan menit, jam, dan hari. **Backend menghitung ulang** dan menolak angka yang dimanipulasi dari frontend.
-- DP 40% dan sisa benar, DP + sisa selalu sama dengan total, termasuk pada angka yang membutuhkan pembulatan.
-- Metode tunai tanpa DP, metode Xendit hanya DP. DP di bawah nominal minimum ditangani dengan pesan jelas.
-- Order tanpa mencentang syarat dan ketentuan **ditolak backend**.
-- Informasi alamat tampil lengkap dan titik lokasi tersimpan.
+---
 
-**Pembayaran Xendit**
-- Bayar DP lewat beberapa channel Test (termasuk QRIS bila tersedia): status berubah menjadi menunggu konfirmasi **hanya setelah webhook atau pengecekan server**.
-- Webhook dengan token salah atau tanpa token **ditolak**. Webhook ganda **tidak menggandakan** efek. Webhook dengan nominal tidak cocok **ditolak**.
-- Invoice kedaluwarsa menjadi gagal/kedaluwarsa. Melanjutkan pembayaran dari halaman pesanan berfungsi.
-- Pembayaran terlambat setelah order batal **otomatis dikembalikan**.
+## 11. Panduan Pengujian
 
-**Pembatalan dan pengembalian dana**
-- Customer batal saat menunggu pembayaran dan saat menunggu konfirmasi: alasan wajib, pengembalian dana otomatis berjalan bila DP dibayar, dan **saldo Test di Xendit berkurang**.
-- Customer **tidak bisa** membatalkan setelah Mitra menerima (ditolak backend).
-- Mitra menolak (alasan wajib) dan DP otomatis dikembalikan. Mitra tidak merespons: order kedaluwarsa dan DP dikembalikan. Mitra batal karena kendala: DP dikembalikan.
-- Pengembalian dana tidak pernah ganda walau aksi diulang. Channel yang tidak mendukung pengembalian dana ditangani dengan status proses manual tanpa merusak pembatalan.
-- Kondisi balapan (batal dan terima bersamaan) menghasilkan satu pemenang dengan pesan jelas.
+Uji minimal skenario berikut (mode Test Xendit), dan **uji ulang fitur di sekitarnya**:
 
-**Alur Mitra dan penyelesaian**
-- Terima, lalu alamat lengkap, tautan Google Maps, dan perkiraan waktu tiba tampil. Sebelum diterima, alamat lengkap **tidak** terlihat. Setelah selesai, alamat kembali disembunyikan.
-- Mulai pekerjaan, Customer unggah 3 foto (kurang dari 3 tidak bisa dianggap cukup), Mitra foto Customer dan geser konfirmasi. Order selesai hanya bila kedua syarat terpenuhi, dengan urutan bebas.
-- Unggah foto: lebih dari 2 MB dan file bukan gambar ditolak. Foto tersimpan di penyimpanan privat dan tidak bisa diakses publik atau oleh pengguna lain.
-- Batas waktu bukti Customer: order selesai otomatis dengan penanda peninjauan.
-- Komponen geser berfungsi di layar sentuh dan mouse, dan memiliki cadangan aksesibilitas. Izin kamera ditolak ditangani dengan benar.
+**Poin 1: Tanpa batas pesanan aktif**
+- Customer dengan banyak pesanan aktif (lebih dari 3) dapat membuat pesanan baru tunai dan Xendit tanpa pesan penolakan.
+- Klik ganda pada tombol pesan tetap menghasilkan satu order.
 
-**Saldo**
-- Order Xendit selesai: saldo Mitra bertambah sebesar DP dikurangi komisi. Order tunai selesai: komisi tercatat sebagai kewajiban. Selesai dua kali tidak menggandakan entri.
-- Mutasi, ringkasan, dan filter periode sesuai buku besar.
+**Poin 2: DP**
+- Uji satuan menit, jam, dan hari dengan berbagai durasi: tombol, ringkasan, data order, dan nominal invoice Xendit semuanya menunjukkan DP 40% yang sama dan benar. DP + sisa = total.
+- Mengubah durasi, satuan, atau metode memperbarui label tombol seketika.
+- Order dengan total tidak valid atau DP di bawah batas minimum ditangani dengan pesan jelas dan tidak membuat invoice bernilai 0.
+- Order lama dengan DP 0 ditangani sesuai aturan, dan order yang sudah dibayar atau selesai tidak berubah.
 
-**Privasi, keamanan, dan umum**
-- Customer tidak melihat order Customer lain, Mitra tidak melihat order Mitra lain. Email dan telepon tidak tampil ke pihak lawan.
-- Pembatasan order aktif dan pembatalan harian bekerja.
-- Notifikasi realtime tiba di sisi yang tepat dan badge akurat.
-- Tampilan responsif di mobile dan desktop, dengan state loading, kosong, dan error yang rapi.
+**Poin 3: Tombol tetap terlihat**
+- Di berbagai ukuran layar (ponsel kecil, ponsel besar, tablet, desktop), tombol, ringkasan, dan checkbox syarat selalu terlihat tanpa menggulir, tidak menutupi konten terakhir, dan tidak bertumpuk dengan navigasi bawah.
+- Validasi gagal menggulir ke kolom yang bermasalah. Perilaku pesan dan pembayaran tetap benar.
+
+**Poin 4: Tunai ke DP**
+- Aksi hanya muncul pada order tunai yang masih aktif, dan backend menolak pada order final atau yang sudah DP.
+- Bayar DP lewat Xendit Test: status order utama tidak berubah selama menunggu, lalu metode menjadi DP setelah webhook. Invoice kedaluwarsa atau tidak dibayar membuat order tetap tunai.
+- Klik ganda tidak membuat invoice ganda. Invoice terbuka dilanjutkan, bukan dibuat ulang.
+- Order diselesaikan atau dibatalkan saat invoice terbuka: invoice ditutup, dan pembayaran yang telanjur masuk dikembalikan otomatis.
+- Setelah beralih ke DP: penolakan atau pembatalan Mitra mengembalikan DP, penyelesaian mengkredit saldo Mitra sebesar DP dikurangi komisi tanpa komisi ganda, dan layar konfirmasi Mitra menampilkan jumlah tunai yang benar (60%).
+- Mitra menerima notifikasi realtime. Riwayat perubahan metode tercatat.
+
+**Poin 5: Chat Mitra**
+- Dari riwayat pesanan (semua tab dan detail), tombol chat dapat diklik dan membuka ruang chat dengan Customer yang benar, baik percakapan sudah ada maupun belum (tanpa duplikasi).
+- Mitra tidak bisa membuka chat dengan Customer yang tidak punya order dengannya. Tombol chat Customer tetap berfungsi. Email dan telepon Customer tidak terlihat.
+
+**Poin 6: Penarikan saldo**
+- Tombol Tarik Saldo selalu tampil. Saldo di bawah minimum: tombol nonaktif dengan keterangan batas minimum dan saldo saat ini. Saldo bertanda tagihan komisi dan penarikan yang sedang berjalan: keterangan sesuai.
+- Saldo cukup: tambah rekening (konfirmasi password), ajukan penarikan, dana langsung ditahan, status berubah lewat webhook, dan riwayat serta mutasi akurat.
+- Penarikan melebihi saldo, di bawah minimum, atau klik ganda ditolak atau tidak menggandakan. Permintaan bersamaan tidak menembus saldo.
+- Penarikan gagal (termasuk karena izin kunci atau saldo Xendit): status gagal, dana kembali ke saldo, aplikasi tidak error, pesan aman.
+- Webhook pengiriman dana dengan token salah ditolak dan webhook ganda tidak menggandakan efek.
+- Rekening tidak tampil lengkap ke pihak lain dan tidak muncul di log.
+
+**Regresi dan umum**
+- Katalog, pencarian, chat (teks dan foto), register, profil, pembayaran DP awal, pembatalan dan pengembalian dana, penolakan Mitra, penyelesaian dengan foto, dan saldo dari order selesai **tetap berfungsi seperti sebelumnya**.
+- Tampilan responsif dengan state loading, kosong, dan error yang rapi.
 - Tidak ada error di console browser, log Laravel, maupun respons API, dan secret tidak muncul di log.
 
 ---
 
-## 18. Checklist Penerimaan (Harus Lolos Semua)
+## 12. Checklist Penerimaan (Harus Lolos Semua)
 
-- [ ] Semua file instruksi (`STYLE.md`, `STRUCTURE.md`, `.agents/`, dll.) dan tahap sebelumnya sudah dibaca dan diikuti.
-- [ ] Konfigurasi Xendit dibaca lewat konfigurasi layanan (bukan `env` langsung), secret tidak bocor ke frontend atau log, dan verifikasi koneksi awal sudah dilakukan.
-- [ ] Halaman order menampilkan informasi lengkap (layanan, Mitra, rincian biaya dinamis, jadwal, alamat lengkap dengan titik lokasi, metode pembayaran) tanpa ambigu.
-- [ ] Metode tunai tanpa DP (lunas di tempat), metode Xendit hanya DP 40% dengan sisa tunai ke Mitra, dan perhitungan dilakukan di backend.
-- [ ] Checkbox syarat dan ketentuan wajib, halaman syarat dan ketentuan tersedia, dan persetujuan (versi dan waktu) dicatat dan diwajibkan backend.
-- [ ] Pembayaran Xendit berjalan, status hanya berubah lewat webhook atau pengecekan server, webhook aman (token, idempoten, validasi nominal), dan pembayaran terlambat dikembalikan.
-- [ ] Riwayat Customer memiliki lima tab (pending, dalam perjalanan, diproses, selesai, riwayat) dan realtime.
-- [ ] Customer hanya bisa membatalkan saat menunggu pembayaran atau konfirmasi, dengan alasan wajib, dan pengembalian dana otomatis berjalan (DP kembali, saldo Test Xendit berkurang).
-- [ ] Mitra dapat menerima atau menolak; penolakan mewajibkan alasan dan mengembalikan DP otomatis; kedaluwarsa dan pembatalan Mitra juga mengembalikan DP.
-- [ ] Setelah menerima, Mitra mendapat tautan Google Maps dan perkiraan waktu tiba (rumus dummy yang dapat dikonfigurasi); sebelum itu alamat lengkap tersembunyi.
-- [ ] Penyelesaian: Customer unggah minimal 3 foto, Mitra foto Customer dan geser konfirmasi; order selesai hanya bila keduanya terpenuhi; batas waktu otomatis berfungsi.
-- [ ] Foto bukti: maksimal 2 MB, diubah ke `.webp`, privat, dan hanya dapat diakses pihak berwenang.
-- [ ] Riwayat dan halaman Saldo Mitra berfungsi, saldo berasal dari buku besar yang tidak bisa diubah, dan pencairan tidak dibuat.
-- [ ] Mesin status, penguncian, dan idempotensi mencegah kondisi balapan serta pengembalian atau kredit ganda.
-- [ ] Pengembalian dana pada channel yang tidak didukung ditangani sebagai proses manual tanpa merusak alur, dan dilaporkan.
-- [ ] Notifikasi realtime dan badge navigasi berfungsi tanpa membocorkan data sensitif.
-- [ ] Seeder menghasilkan order di semua status untuk kedua metode dengan data konsisten, tanpa error.
+- [ ] Semua file instruksi (`STYLE.md`, `STRUCTURE.md`, `.agents/`, `REPORT.md`, `XENDIT.md`, dll.) dan kode yang ada sudah dibaca dan diikuti.
+- [ ] Akar masalah setiap poin sudah diidentifikasi di backend dan frontend, dicatat, dan diperbaiki dengan perubahan seminimal mungkin.
+- [ ] **Poin 1:** batas pesanan aktif dihapus di backend dan frontend (termasuk pengaturan dan teks terkait), dan pencegahan klik ganda tetap ada.
+- [ ] **Poin 2:** DP tampil dan tertagih benar (40%) di tombol, ringkasan, data order, dan invoice Xendit. DP + sisa = total. Tidak ada invoice bernilai 0. Data lama ditangani.
+- [ ] **Poin 3:** tombol (beserta ringkasan dan checkbox syarat) tetap terlihat tanpa menggulir di mobile dan desktop, tanpa menutupi konten atau bertumpuk dengan navigasi.
+- [ ] **Poin 4:** order tunai aktif dapat diubah menjadi DP dari riwayat, satu arah, dengan status order utama tidak terganggu, hanya berubah setelah pembayaran terkonfirmasi, aman dari klik ganda dan kondisi balapan, dan keuangan serta tampilan Mitra konsisten.
+- [ ] **Poin 5:** tombol chat Mitra di riwayat berfungsi di semua tempat dan tab, membuka atau membuat percakapan yang benar, dengan otorisasi dan privasi terjaga.
+- [ ] **Poin 6:** tombol Tarik Saldo selalu tampil, nonaktif dengan keterangan batas minimum bila belum memenuhi, dan penarikan berfungsi dengan penahanan dana, webhook aman, pembalikan saat gagal, rekening tersimpan dengan aman, dan konfirmasi password.
+- [ ] Kegagalan karena izin kunci atau layanan luar ditangani tanpa error dan dijelaskan di `XENDIT.md` dan `REPORT.md`.
+- [ ] Seeder berjalan tanpa error, data konsisten, dan data lama tidak rusak.
+- [ ] **Fitur lain tidak terganggu** (hasil uji regresi tercatat).
 - [ ] Tidak ada error di console browser, log Laravel, maupun respons API.
-- [ ] **`REPORT.md` sudah dibuat/diperbarui** dan memuat seluruh poin di bagian 15.
-- [ ] **`XENDIT.md` sudah dibuat** dan memuat seluruh poin di bagian 14, tanpa nilai rahasia.
+- [ ] **`REPORT.md` dan `XENDIT.md` sudah diperbarui** sesuai bagian 9, tanpa menghapus isi lama dan tanpa rahasia.

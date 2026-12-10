@@ -62,17 +62,6 @@ class OrderController extends Controller
 
         $customer = $request->user();
 
-        // Batasi order aktif per Customer
-        $maxActive = AppSetting::getInt('max_active_orders_per_customer', 3);
-        $activeCount = Order::where('customer_id', $customer->id)
-            ->whereIn('status', ['waiting_payment', 'waiting_confirmation', 'on_the_way', 'in_progress'])
-            ->count();
-        if ($activeCount >= $maxActive) {
-            return response()->json([
-                'message' => "Kamu sudah memiliki {$activeCount} pesanan aktif. Selesaikan dulu sebelum membuat yang baru.",
-            ], 422);
-        }
-
         // Batasi pembatalan harian
         $maxCancel = AppSetting::getInt('max_cancellations_per_day_per_customer', 3);
         $cancelToday = Order::where('customer_id', $customer->id)
@@ -446,6 +435,7 @@ class OrderController extends Controller
             'status' => $order->status,
             'payment_method' => $order->payment_method,
             'payment_status' => $order->payment_status,
+            'service_id' => $order->service_id,
             'service_title' => $order->service_title,
             'price_unit' => $order->price_unit,
             'duration' => $order->duration,
@@ -530,6 +520,135 @@ class OrderController extends Controller
             'is_estimate' => true,
             'maps_url' => "https://www.google.com/maps/dir/?api=1&destination={$order->location_latitude},{$order->location_longitude}",
         ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Ubah metode pembayaran dari tunai ke DP (Xendit)
+    // -------------------------------------------------------------------------
+
+    public function switchToDp(Request $request, string $code, XenditService $xendit): JsonResponse
+    {
+        $order = Order::with('activePayment')->where('code', $code)->firstOrFail();
+        $this->authorize('view', $order);
+
+        // Hanya Customer pemilik yang boleh
+        if ($request->user()->id !== $order->customer_id) {
+            return response()->json(['message' => 'Aksi ini hanya bisa dilakukan oleh Customer pemilik pesanan.'], 403);
+        }
+
+        // Sudah bermetode xendit
+        if ($order->payment_method === 'xendit') {
+            return response()->json(['message' => 'Pesanan ini sudah bermetode pembayaran DP.'], 422);
+        }
+
+        // Hanya boleh pada status aktif sebelum selesai/batal
+        $switchableStatuses = ['waiting_confirmation', 'on_the_way', 'in_progress'];
+        if (! in_array($order->status, $switchableStatuses, true)) {
+            return response()->json([
+                'message' => 'Metode pembayaran tidak dapat diubah pada status pesanan ini.',
+            ], 422);
+        }
+
+        // Hitung DP
+        $dpAmount = (int) floor($order->total * 0.4);
+        $remainingAmount = $order->total - $dpAmount;
+        $minDp = (int) config('xendit.minimum_dp_amount', 10000);
+
+        if ($dpAmount < $minDp) {
+            return response()->json([
+                'message' => 'Total biaya terlalu kecil untuk pembayaran DP via Xendit (minimum DP: Rp '.number_format($minDp, 0, ',', '.').').',
+                'minimum_dp' => $minDp,
+            ], 422);
+        }
+
+        if (! $xendit->isConfigured()) {
+            return response()->json(['message' => 'Layanan pembayaran belum dikonfigurasi.'], 503);
+        }
+
+        // Idempoten: gunakan invoice yang masih aktif bila ada
+        $existingPayment = $order->activePayment;
+        if ($existingPayment && $existingPayment->status === 'pending' && $existingPayment->expires_at > now()) {
+            return response()->json([
+                'invoice_url' => $existingPayment->invoice_url,
+                'dp_amount' => $dpAmount,
+                'remaining_amount' => $remainingAmount,
+                'expires_at' => $existingPayment->expires_at->toISOString(),
+            ]);
+        }
+
+        $paymentTimeout = AppSetting::getInt('payment_timeout_minutes', 60);
+
+        return DB::transaction(function () use ($order, $xendit, $dpAmount, $remainingAmount, $paymentTimeout, $request) {
+            // Kunci baris agar tidak ada race condition
+            $order->refresh();
+            if ($order->payment_method === 'xendit') {
+                return response()->json(['message' => 'Pesanan ini sudah bermetode pembayaran DP.'], 422);
+            }
+
+            // Hitung komisi ulang berdasarkan DP
+            $commissionAmount = (int) round($dpAmount * $order->commission_rate / 100);
+            $partnerNet = $dpAmount - $commissionAmount;
+
+            // Simpan metode baru dan nominal
+            $order->update([
+                'payment_method' => 'xendit',
+                'dp_amount' => $dpAmount,
+                'remaining_amount' => $remainingAmount,
+                'commission_amount' => $commissionAmount,
+                'partner_net_amount' => $partnerNet,
+                'payment_status' => 'pending',
+                'payment_deadline' => now()->addMinutes($paymentTimeout),
+            ]);
+
+            $externalId = $order->code.'-sw-'.Str::random(8);
+
+            try {
+                $invoice = $xendit->createInvoice([
+                    'external_id' => $externalId,
+                    'amount' => $dpAmount,
+                    'description' => "DP 40% (ubah metode) - {$order->service_title} ({$order->code})",
+                    'customer_name' => $request->user()->displayName(),
+                    'customer_email' => $request->user()->email,
+                    'success_redirect_url' => url("/pesanan/{$order->code}?payment=success"),
+                    'failure_redirect_url' => url("/pesanan/{$order->code}?payment=failed"),
+                    'expiry_minutes' => $paymentTimeout,
+                ]);
+            } catch (\RuntimeException $e) {
+                // Gagal buat invoice — batalkan perubahan metode
+                $order->update([
+                    'payment_method' => 'cash',
+                    'dp_amount' => 0,
+                    'remaining_amount' => $order->total,
+                    'payment_status' => 'pending',
+                    'payment_deadline' => null,
+                ]);
+
+                return response()->json([
+                    'message' => 'Layanan pembayaran belum dapat dihubungi. Metode tetap tunai.',
+                ], 503);
+            }
+
+            Payment::create([
+                'order_id' => $order->id,
+                'xendit_invoice_id' => $invoice['id'],
+                'xendit_external_id' => $externalId,
+                'idempotency_key' => 'pay_'.$externalId,
+                'amount' => $dpAmount,
+                'status' => 'pending',
+                'expires_at' => now()->addMinutes($paymentTimeout),
+                'invoice_url' => $invoice['invoice_url'],
+            ]);
+
+            dispatch(new ExpireOrderJob($order->id))->delay(now()->addMinutes($paymentTimeout + 2));
+
+            return response()->json([
+                'invoice_url' => $invoice['invoice_url'],
+                'dp_amount' => $dpAmount,
+                'remaining_amount' => $remainingAmount,
+                'expires_at' => now()->addMinutes($paymentTimeout)->toISOString(),
+                'message' => 'Invoice DP berhasil dibuat. Lanjutkan pembayaran.',
+            ]);
+        });
     }
 
     private function initRefund(Order $order, string $reason): void

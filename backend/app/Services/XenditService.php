@@ -216,6 +216,51 @@ class XenditService
         return ! empty($expected) && hash_equals($expected, $token);
     }
 
+    /**
+     * Buat disbursement (pengiriman dana ke rekening bank / e-wallet).
+     * Endpoint: POST /disbursements
+     * Referensi: https://developers.xendit.co/api-reference/#create-disbursement
+     *
+     * @param  array{external_id: string, amount: int, bank_code: string, account_holder_name: string, account_number: string, description: string, idempotency_key: string}  $params
+     * @return array{id: string, status: string, ...}
+     */
+    public function createDisbursement(array $params): array
+    {
+        $this->assertConfigured();
+
+        $payload = [
+            'external_id' => $params['external_id'],
+            'amount' => $params['amount'],
+            'bank_code' => $params['bank_code'],
+            'account_holder_name' => $params['account_holder_name'],
+            'account_number' => $params['account_number'],
+            'description' => $params['description'] ?? 'Penarikan Saldo QIW',
+        ];
+
+        try {
+            $response = Http::withBasicAuth($this->secretKey, '')
+                ->timeout($this->timeoutSeconds)
+                ->withHeaders(['X-IDEMPOTENCY-KEY' => $params['idempotency_key']])
+                ->post("{$this->baseUrl}/disbursements", $payload);
+        } catch (ConnectionException $e) {
+            Log::error('Xendit createDisbursement: connection failed', ['error' => $e->getMessage()]);
+            throw new \RuntimeException('Gagal menghubungi layanan pembayaran. Coba lagi nanti.');
+        }
+
+        if ($response->successful()) {
+            return $response->json();
+        }
+
+        $body = $response->json();
+        $errorCode = $body['error_code'] ?? 'UNKNOWN';
+        Log::error('Xendit createDisbursement: failed', [
+            'status' => $response->status(),
+            'error_code' => $errorCode,
+        ]);
+
+        throw new \RuntimeException($errorCode);
+    }
+
     private function assertConfigured(): void
     {
         if (! $this->isConfigured()) {

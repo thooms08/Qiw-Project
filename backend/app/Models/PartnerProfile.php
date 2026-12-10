@@ -61,6 +61,12 @@ class PartnerProfile extends Model
         return $this->verification_status === 'approved';
     }
 
+    /** Alias isApproved() — status 'verified' juga diterima untuk kompatibilitas. */
+    public function isVerified(): bool
+    {
+        return in_array($this->verification_status, ['approved', 'verified'], true);
+    }
+
     /** NIK terenkripsi. */
     public static function encryptNik(string $nik): string
     {
