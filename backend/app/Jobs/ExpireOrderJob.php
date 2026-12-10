@@ -34,6 +34,15 @@ class ExpireOrderJob implements ShouldQueue
                 return;
             }
 
+            // Jangan expire sebelum tenggat waktu terlewati (termasuk saat QUEUE_CONNECTION=sync)
+            if ($order->status === 'waiting_payment' && $order->payment_deadline && $order->payment_deadline->isFuture()) {
+                return;
+            }
+
+            if ($order->status === 'waiting_confirmation' && $order->partner_response_deadline && $order->partner_response_deadline->isFuture()) {
+                return;
+            }
+
             $order->update(['status' => 'expired']);
 
             OrderStatusHistory::create([

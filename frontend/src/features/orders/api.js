@@ -1,5 +1,11 @@
 import api from '../../lib/axios';
 
+/** Hitung ringkasan biaya order dari backend (sumber kebenaran tunggal). */
+export async function getOrderQuoteRequest(params, signal) {
+  const { data } = await api.get('/orders/quote', { params, signal });
+  return data;
+}
+
 /** Buat order baru. */
 export async function createOrderRequest(payload) {
   const { data } = await api.post('/orders', payload);

@@ -79,15 +79,17 @@ return new class extends Migration
             }
         });
 
-        // Tambahkan nilai 'draft' ke enum verification_status jika belum ada
-        $enumValues = DB::select("
-            SELECT COLUMN_TYPE FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
-              AND TABLE_NAME = 'partner_profiles'
-              AND COLUMN_NAME = 'verification_status'
-        ");
-        if ($enumValues && ! str_contains($enumValues[0]->COLUMN_TYPE, 'draft')) {
-            DB::statement("ALTER TABLE partner_profiles MODIFY COLUMN verification_status ENUM('verified','pending','rejected','draft') NOT NULL DEFAULT 'pending'");
+        // Tambahkan nilai 'draft' ke enum verification_status jika belum ada (khusus MySQL/MariaDB)
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            $enumValues = DB::select("
+                SELECT COLUMN_TYPE FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'partner_profiles'
+                  AND COLUMN_NAME = 'verification_status'
+            ");
+            if ($enumValues && ! str_contains($enumValues[0]->COLUMN_TYPE, 'draft')) {
+                DB::statement("ALTER TABLE partner_profiles MODIFY COLUMN verification_status ENUM('verified','pending','rejected','draft') NOT NULL DEFAULT 'pending'");
+            }
         }
     }
 

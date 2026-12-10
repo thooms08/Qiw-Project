@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Events\NewOrderReceived;
+use App\Exceptions\XenditException;
 use App\Jobs\ExpireOrderJob;
 use App\Jobs\ProcessRefundJob;
 use App\Models\AppSetting;
@@ -14,7 +15,9 @@ use App\Services\OrderStateService;
 use App\Services\XenditService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
@@ -25,13 +28,46 @@ use Illuminate\Support\Str;
 class OrderController extends Controller
 {
     // -------------------------------------------------------------------------
+    // Hitung ringkasan biaya (sumber kebenaran tunggal untuk frontend)
+    // -------------------------------------------------------------------------
+
+    public function quote(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'service_id' => ['required', 'integer', 'exists:services,id'],
+            'price_unit' => ['required', 'in:minute,hour,day'],
+            'duration' => ['required', 'integer', 'min:1', 'max:1440'],
+            'payment_method' => ['required', 'in:cash,xendit'],
+        ]);
+
+        $service = Service::findOrFail($validated['service_id']);
+        $pricing = $this->calculatePricing(
+            $service,
+            $validated['price_unit'],
+            (int) $validated['duration'],
+            $validated['payment_method']
+        );
+
+        return response()->json($pricing);
+    }
+
+    // -------------------------------------------------------------------------
     // Buat order baru
     // -------------------------------------------------------------------------
 
     public function store(Request $request, XenditService $xendit): JsonResponse
     {
+        $customer = $request->user();
+        $clientRequestId = $request->input('client_request_id');
+        if (is_string($clientRequestId) && $clientRequestId !== '') {
+            $cached = Cache::get("order-req:{$customer->id}:{$clientRequestId}");
+            if (is_array($cached)) {
+                return response()->json($cached, 201);
+            }
+        }
+
         // Rate limit: maks 5 order baru per 10 menit per Customer
-        if (RateLimiter::tooManyAttempts('order-create:'.$request->user()->id, 5)) {
+        if (RateLimiter::tooManyAttempts('order-create:'.$customer->id, 5)) {
             return response()->json(['message' => 'Terlalu banyak percobaan. Tunggu sebentar.'], 429);
         }
 
@@ -56,11 +92,21 @@ class OrderController extends Controller
             'location_latitude' => ['required', 'numeric', 'between:-90,90'],
             'location_longitude' => ['required', 'numeric', 'between:-180,180'],
             'tos_agreed' => ['required', 'accepted'],
+            'client_request_id' => ['nullable', 'string', 'max:64'],
         ], [
             'tos_agreed.accepted' => 'Kamu harus menyetujui Syarat dan Ketentuan untuk melanjutkan.',
         ]);
 
         $customer = $request->user();
+        $clientRequestId = $validated['client_request_id'] ?? null;
+
+        // Idempotensi klik ganda: kembalikan hasil order yang baru dibuat untuk kunci permintaan yang sama
+        if ($clientRequestId) {
+            $cached = Cache::get("order-req:{$customer->id}:{$clientRequestId}");
+            if (is_array($cached)) {
+                return response()->json($cached, 201);
+            }
+        }
 
         // Batasi pembatalan harian
         $maxCancel = AppSetting::getInt('max_cancellations_per_day_per_customer', 3);
@@ -88,35 +134,39 @@ class OrderController extends Controller
             return response()->json(['message' => 'Tidak dapat memesan layanan milik sendiri.'], 422);
         }
 
-        // Hitung biaya (backend sumber kebenaran)
-        $rates = $service->priceRates();
-        $rateForUnit = $rates[$validated['price_unit']];
-        $duration = (int) $validated['duration'];
-        $subtotal = (int) ceil($rateForUnit * $duration);
-        $total = $subtotal; // bisa bertambah add-on di masa depan
+        // Hitung biaya (backend sumber kebenaran tunggal)
+        $pricing = $this->calculatePricing(
+            $service,
+            $validated['price_unit'],
+            (int) $validated['duration'],
+            $validated['payment_method']
+        );
+
+        if (! $pricing['is_total_valid']) {
+            return response()->json([
+                'message' => 'Tarif atau durasi layanan tidak valid untuk membuat pesanan.',
+            ], 422);
+        }
+
+        if (! $pricing['is_dp_valid']) {
+            $minDp = $pricing['minimum_dp'];
+
+            return response()->json([
+                'message' => 'Total biaya terlalu kecil untuk pembayaran DP via Xendit (minimum DP: Rp '.number_format($minDp, 0, ',', '.').'). Gunakan metode pembayaran tunai.',
+                'minimum_dp' => $minDp,
+                'dp_amount' => $pricing['dp_amount'],
+            ], 422);
+        }
+
+        $subtotal = $pricing['subtotal'];
+        $total = $pricing['total'];
+        $dpAmount = $pricing['dp_amount'];
+        $remainingAmount = $pricing['remaining_amount'];
+        $paymentStatus = 'pending';
 
         // Komisi
         $commissionRate = AppSetting::getInt('commission_rate', 10);
         $commissionAmount = (int) round($total * $commissionRate / 100);
-
-        // DP (40% dari total, dibulatkan ke bawah, sisa = total - dp agar dp+sisa = total)
-        $dpAmount = 0;
-        $remainingAmount = $total;
-        $paymentStatus = 'pending';
-
-        if ($validated['payment_method'] === 'xendit') {
-            $dpAmount = (int) floor($total * 0.4);
-            $remainingAmount = $total - $dpAmount;
-
-            $minDp = (int) config('xendit.minimum_dp_amount', 10000);
-            if ($dpAmount < $minDp) {
-                return response()->json([
-                    'message' => 'Total biaya terlalu kecil untuk pembayaran DP via Xendit (minimum DP: Rp '.number_format($minDp, 0, ',', '.').'). Gunakan metode pembayaran tunai.',
-                    'minimum_dp' => $minDp,
-                    'dp_amount' => $dpAmount,
-                ], 422);
-            }
-        }
 
         $partnerNet = $validated['payment_method'] === 'xendit'
             ? $dpAmount - $commissionAmount  // Mitra dapat DP bersih
@@ -125,71 +175,86 @@ class OrderController extends Controller
         // Deadline
         $paymentTimeout = AppSetting::getInt('payment_timeout_minutes', 60);
         $responseTimeout = AppSetting::getInt('partner_response_timeout_minutes', 15);
-
         $tosVersion = AppSetting::get('tos_version', '1.0');
+        $redirectBase = $this->resolveRedirectBaseUrl($request);
 
-        RateLimiter::hit('order-create:'.$customer->id, 600);
+        $lock = $clientRequestId
+            ? Cache::lock("order-submit:{$customer->id}:{$clientRequestId}", 15)
+            : null;
 
-        return DB::transaction(function () use (
-            $validated, $customer, $service, $subtotal, $total, $commissionRate, $commissionAmount,
-            $dpAmount, $remainingAmount, $partnerNet, $paymentTimeout, $responseTimeout,
-            $tosVersion, $paymentStatus, $xendit
-        ) {
-            $initialStatus = $validated['payment_method'] === 'xendit' ? 'waiting_payment' : 'waiting_confirmation';
+        if ($lock && ! $lock->get()) {
+            return response()->json(['message' => 'Pesanan sedang diproses. Mohon tunggu sebentar.'], 409);
+        }
 
-            $order = Order::create([
-                'customer_id' => $customer->id,
-                'partner_id' => $service->user_id,
-                'service_id' => $service->id,
-                'service_title' => $service->title,
-                'price_amount' => (int) round($service->priceRates()[$validated['price_unit']]),
-                'price_unit' => $validated['price_unit'],
-                'duration' => (int) $validated['duration'],
-                'subtotal' => $subtotal,
-                'total' => $total,
-                'payment_method' => $validated['payment_method'],
-                'dp_amount' => $dpAmount,
-                'remaining_amount' => $remainingAmount,
-                'commission_rate' => $commissionRate,
-                'commission_amount' => $commissionAmount,
-                'partner_net_amount' => $partnerNet,
-                'status' => $initialStatus,
-                'payment_status' => $paymentStatus,
-                'schedule_type' => $validated['schedule_type'],
-                'scheduled_at' => $validated['scheduled_at'] ?? null,
-                'location_province_code' => $validated['location_province_code'],
-                'location_province_name' => $validated['location_province_name'],
-                'location_regency_code' => $validated['location_regency_code'],
-                'location_regency_name' => $validated['location_regency_name'],
-                'location_district_code' => $validated['location_district_code'] ?? null,
-                'location_district_name' => $validated['location_district_name'] ?? null,
-                'location_village_code' => $validated['location_village_code'] ?? null,
-                'location_village_name' => $validated['location_village_name'] ?? null,
-                'location_address_detail' => $validated['location_address_detail'],
-                'location_landmark' => $validated['location_landmark'] ?? null,
-                'location_notes' => $validated['location_notes'] ?? null,
-                'location_latitude' => $validated['location_latitude'],
-                'location_longitude' => $validated['location_longitude'],
-                'tos_version' => $tosVersion,
-                'tos_agreed_at' => now(),
-                'partner_response_deadline' => now()->addMinutes($responseTimeout),
-                'payment_deadline' => $validated['payment_method'] === 'xendit' ? now()->addMinutes($paymentTimeout) : null,
-            ]);
+        try {
+            if ($clientRequestId) {
+                $cached = Cache::get("order-req:{$customer->id}:{$clientRequestId}");
+                if (is_array($cached)) {
+                    return response()->json($cached, 201);
+                }
+            }
 
-            // Buat invoice Xendit untuk pembayaran DP
-            $invoiceUrl = null;
-            if ($validated['payment_method'] === 'xendit') {
-                $externalId = $order->code.'-'.Str::random(8);
+            $payload = DB::transaction(function () use (
+                $validated, $customer, $service, $pricing, $subtotal, $total, $commissionRate, $commissionAmount,
+                $dpAmount, $remainingAmount, $partnerNet, $paymentTimeout, $responseTimeout,
+                $tosVersion, $paymentStatus, $xendit, $redirectBase
+            ) {
+                $initialStatus = $validated['payment_method'] === 'xendit' ? 'waiting_payment' : 'waiting_confirmation';
 
-                try {
+                $order = Order::create([
+                    'customer_id' => $customer->id,
+                    'partner_id' => $service->user_id,
+                    'service_id' => $service->id,
+                    'service_title' => $service->title,
+                    'price_amount' => $pricing['rate'],
+                    'price_unit' => $validated['price_unit'],
+                    'duration' => (int) $validated['duration'],
+                    'subtotal' => $subtotal,
+                    'total' => $total,
+                    'payment_method' => $validated['payment_method'],
+                    'dp_amount' => $dpAmount,
+                    'remaining_amount' => $remainingAmount,
+                    'commission_rate' => $commissionRate,
+                    'commission_amount' => $commissionAmount,
+                    'partner_net_amount' => $partnerNet,
+                    'status' => $initialStatus,
+                    'payment_status' => $paymentStatus,
+                    'schedule_type' => $validated['schedule_type'],
+                    'scheduled_at' => $validated['scheduled_at'] ?? null,
+                    'location_province_code' => $validated['location_province_code'],
+                    'location_province_name' => $validated['location_province_name'],
+                    'location_regency_code' => $validated['location_regency_code'],
+                    'location_regency_name' => $validated['location_regency_name'],
+                    'location_district_code' => $validated['location_district_code'] ?? null,
+                    'location_district_name' => $validated['location_district_name'] ?? null,
+                    'location_village_code' => $validated['location_village_code'] ?? null,
+                    'location_village_name' => $validated['location_village_name'] ?? null,
+                    'location_address_detail' => $validated['location_address_detail'],
+                    'location_landmark' => $validated['location_landmark'] ?? null,
+                    'location_notes' => $validated['location_notes'] ?? null,
+                    'location_latitude' => $validated['location_latitude'],
+                    'location_longitude' => $validated['location_longitude'],
+                    'tos_version' => $tosVersion,
+                    'tos_agreed_at' => now(),
+                    'partner_response_deadline' => now()->addMinutes($responseTimeout),
+                    'payment_deadline' => $validated['payment_method'] === 'xendit' ? now()->addMinutes($paymentTimeout) : null,
+                ]);
+
+                // Buat invoice Xendit untuk pembayaran DP; jika gagal, exception akan membatalkan seluruh transaksi
+                $invoiceUrl = null;
+                if ($validated['payment_method'] === 'xendit') {
+                    $externalId = $order->code.'-'.Str::random(8);
+
                     $invoice = $xendit->createInvoice([
+                        'order_id' => $order->id,
+                        'order_code' => $order->code,
                         'external_id' => $externalId,
                         'amount' => $dpAmount,
                         'description' => "DP 40% - {$service->title} ({$order->code})",
                         'customer_name' => $customer->displayName(),
                         'customer_email' => $customer->email,
-                        'success_redirect_url' => url("/pesanan/{$order->code}?payment=success"),
-                        'failure_redirect_url' => url("/pesanan/{$order->code}?payment=failed"),
+                        'success_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=success",
+                        'failure_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=failed",
                         'expiry_minutes' => $paymentTimeout,
                     ]);
 
@@ -205,33 +270,47 @@ class OrderController extends Controller
                     ]);
 
                     $invoiceUrl = $invoice['invoice_url'];
-                } catch (\RuntimeException $e) {
-                    // Batalkan order bila invoice gagal dibuat
-                    $order->delete();
-                    throw $e;
+
+                    dispatch(new ExpireOrderJob($order->id))->delay(now()->addMinutes($paymentTimeout + 2));
                 }
 
-                // Jadwalkan expire order setelah batas waktu pembayaran
-                dispatch(new ExpireOrderJob($order->id))->delay(now()->addMinutes($paymentTimeout + 2));
+                // Beri tahu Mitra tentang order baru (jangan batalkan order jika broadcast gagal)
+                try {
+                    broadcast(new NewOrderReceived($order));
+                } catch (\Throwable $e) {
+                    Log::warning('NewOrderReceived broadcast failed', ['order_code' => $order->code, 'error' => $e->getMessage()]);
+                }
+
+                dispatch(new ExpireOrderJob($order->id))->delay(now()->addMinutes($responseTimeout + 2));
+
+                return [
+                    'order_code' => $order->code,
+                    'status' => $order->status,
+                    'total' => $order->total,
+                    'dp_amount' => $order->dp_amount,
+                    'remaining_amount' => $order->remaining_amount,
+                    'invoice_url' => $invoiceUrl,
+                    'message' => $validated['payment_method'] === 'xendit'
+                        ? 'Pesanan berhasil dibuat. Lanjutkan pembayaran DP.'
+                        : 'Pesanan berhasil dibuat. Menunggu konfirmasi Mitra.',
+                ];
+            });
+
+            RateLimiter::hit('order-create:'.$customer->id, 600);
+
+            if ($clientRequestId) {
+                Cache::put("order-req:{$customer->id}:{$clientRequestId}", $payload, now()->addMinutes(10));
             }
 
-            // Beri tahu Mitra tentang order baru
-            broadcast(new NewOrderReceived($order));
-
-            // Jadwalkan expire jika Mitra tidak merespons
-            dispatch(new ExpireOrderJob($order->id))->delay(now()->addMinutes(
-                AppSetting::getInt('partner_response_timeout_minutes', 15) + 2
-            ));
-
+            return response()->json($payload, 201);
+        } catch (XenditException $e) {
             return response()->json([
-                'order_code' => $order->code,
-                'status' => $order->status,
-                'invoice_url' => $invoiceUrl,
-                'message' => $validated['payment_method'] === 'xendit'
-                    ? 'Pesanan berhasil dibuat. Lanjutkan pembayaran DP.'
-                    : 'Pesanan berhasil dibuat. Menunggu konfirmasi Mitra.',
-            ], 201);
-        });
+                'message' => $e->getMessage(),
+                'error_category' => $e->category,
+            ], $e->httpStatus);
+        } finally {
+            $lock?->release();
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -354,32 +433,60 @@ class OrderController extends Controller
             return response()->json(['message' => 'Pesanan tidak dalam status menunggu pembayaran.'], 422);
         }
 
+        // Pengaman untuk order lama ber-DP 0 yang belum dibayar
+        $minDp = (int) config('xendit.minimum_dp_amount', 10000);
+        if ($order->dp_amount <= 0 && $order->total > 0) {
+            $recalculatedDp = (int) floor($order->total * 0.4);
+            if ($recalculatedDp >= $minDp) {
+                $order->update([
+                    'dp_amount' => $recalculatedDp,
+                    'remaining_amount' => $order->total - $recalculatedDp,
+                ]);
+            }
+        }
+
+        if ($order->dp_amount < $minDp) {
+            return response()->json([
+                'message' => 'Nominal DP pesanan tidak valid untuk pembayaran online.',
+            ], 422);
+        }
+
         $payment = $order->activePayment;
-        if ($payment && $payment->status === 'pending' && $payment->expires_at > now()) {
+        if ($payment && $payment->status === 'pending' && $payment->expires_at > now() && $payment->amount === $order->dp_amount) {
             return response()->json([
                 'invoice_url' => $payment->invoice_url,
                 'expires_at' => $payment->expires_at,
             ]);
         }
 
-        // Invoice sudah kedaluwarsa, buat baru
+        // Invoice sudah kedaluwarsa atau nominal lama keliru, buat baru
         if (! $xendit->isConfigured()) {
             return response()->json(['message' => 'Layanan pembayaran belum dikonfigurasi.'], 503);
         }
 
         $paymentTimeout = AppSetting::getInt('payment_timeout_minutes', 60);
         $externalId = $order->code.'-'.Str::random(8);
+        $redirectBase = $this->resolveRedirectBaseUrl($request);
 
-        $invoice = $xendit->createInvoice([
-            'external_id' => $externalId,
-            'amount' => $order->dp_amount,
-            'description' => "DP 40% - {$order->service_title} ({$order->code})",
-            'customer_name' => $request->user()->displayName(),
-            'customer_email' => $request->user()->email,
-            'success_redirect_url' => url("/pesanan/{$order->code}?payment=success"),
-            'failure_redirect_url' => url("/pesanan/{$order->code}?payment=failed"),
-            'expiry_minutes' => $paymentTimeout,
-        ]);
+        try {
+            $invoice = $xendit->createInvoice([
+                'order_id' => $order->id,
+                'order_code' => $order->code,
+                'external_id' => $externalId,
+                'amount' => $order->dp_amount,
+                'description' => "DP 40% - {$order->service_title} ({$order->code})",
+                'customer_name' => $request->user()->displayName(),
+                'customer_email' => $request->user()->email,
+                'success_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=success",
+                'failure_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=failed",
+                'expiry_minutes' => $paymentTimeout,
+            ]);
+        } catch (XenditException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'error_category' => $e->category,
+            ], $e->httpStatus);
+        }
 
         Payment::create([
             'order_id' => $order->id,
@@ -577,8 +684,9 @@ class OrderController extends Controller
         }
 
         $paymentTimeout = AppSetting::getInt('payment_timeout_minutes', 60);
+        $redirectBase = $this->resolveRedirectBaseUrl($request);
 
-        return DB::transaction(function () use ($order, $xendit, $dpAmount, $remainingAmount, $paymentTimeout, $request) {
+        return DB::transaction(function () use ($order, $xendit, $dpAmount, $remainingAmount, $paymentTimeout, $request, $redirectBase) {
             // Kunci baris agar tidak ada race condition
             $order->refresh();
             if ($order->payment_method === 'xendit') {
@@ -604,17 +712,19 @@ class OrderController extends Controller
 
             try {
                 $invoice = $xendit->createInvoice([
+                    'order_id' => $order->id,
+                    'order_code' => $order->code,
                     'external_id' => $externalId,
                     'amount' => $dpAmount,
                     'description' => "DP 40% (ubah metode) - {$order->service_title} ({$order->code})",
                     'customer_name' => $request->user()->displayName(),
                     'customer_email' => $request->user()->email,
-                    'success_redirect_url' => url("/pesanan/{$order->code}?payment=success"),
-                    'failure_redirect_url' => url("/pesanan/{$order->code}?payment=failed"),
+                    'success_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=success",
+                    'failure_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=failed",
                     'expiry_minutes' => $paymentTimeout,
                 ]);
-            } catch (\RuntimeException $e) {
-                // Gagal buat invoice — batalkan perubahan metode
+            } catch (XenditException $e) {
+                // Gagal buat invoice - batalkan perubahan metode
                 $order->update([
                     'payment_method' => 'cash',
                     'dp_amount' => 0,
@@ -624,8 +734,9 @@ class OrderController extends Controller
                 ]);
 
                 return response()->json([
-                    'message' => 'Layanan pembayaran belum dapat dihubungi. Metode tetap tunai.',
-                ], 503);
+                    'message' => $e->getMessage(),
+                    'error_category' => $e->category,
+                ], $e->httpStatus);
             }
 
             Payment::create([
@@ -649,6 +760,55 @@ class OrderController extends Controller
                 'message' => 'Invoice DP berhasil dibuat. Lanjutkan pembayaran.',
             ]);
         });
+    }
+
+    private function calculatePricing(Service $service, string $priceUnit, int $duration, string $paymentMethod): array
+    {
+        $rates = $service->priceRates();
+        $rate = (int) ($rates[$priceUnit] ?? 0);
+        $subtotal = (int) ceil($rate * $duration);
+        $total = $subtotal;
+        $minDp = (int) config('xendit.minimum_dp_amount', 10000);
+
+        $dpAmount = $paymentMethod === 'xendit' ? (int) floor($total * 0.4) : 0;
+        $remainingAmount = $total - $dpAmount;
+
+        return [
+            'rate' => $rate,
+            'price_unit' => $priceUnit,
+            'duration' => $duration,
+            'payment_method' => $paymentMethod,
+            'subtotal' => $subtotal,
+            'total' => $total,
+            'dp_amount' => $dpAmount,
+            'remaining_amount' => $remainingAmount,
+            'minimum_dp' => $minDp,
+            'is_total_valid' => $total > 0,
+            'is_dp_valid' => $paymentMethod !== 'xendit' || ($dpAmount > 0 && $dpAmount >= $minDp),
+        ];
+    }
+
+    private function resolveRedirectBaseUrl(Request $request): string
+    {
+        $appUrl = rtrim((string) config('app.url', 'http://localhost:8000'), '/');
+        $frontendUrl = rtrim((string) config('xendit.frontend_url', $appUrl), '/');
+        $origin = rtrim((string) $request->headers->get('Origin', ''), '/');
+
+        if ($origin !== '') {
+            $originHost = parse_url($origin, PHP_URL_HOST);
+            $allowedHosts = array_filter([
+                parse_url($appUrl, PHP_URL_HOST),
+                parse_url($frontendUrl, PHP_URL_HOST),
+                'localhost',
+                '127.0.0.1',
+            ]);
+
+            if ($originHost && in_array($originHost, $allowedHosts, true)) {
+                return $origin;
+            }
+        }
+
+        return $appUrl !== '' ? $appUrl : $frontendUrl;
     }
 
     private function initRefund(Order $order, string $reason): void
