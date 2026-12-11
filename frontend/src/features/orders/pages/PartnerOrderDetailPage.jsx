@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Camera, CheckCircle, ChevronLeft, ExternalLink, MessageCircle, X } from 'lucide-react';
+import { Camera, CheckCircle, ChevronLeft, Clock, ExternalLink, MessageCircle, X } from 'lucide-react';
 import {
   acceptOrderRequest, cancelByPartnerRequest, confirmCompleteRequest,
   getPartnerOrderRequest, openChatWithCustomerRequest, rejectOrderRequest, startWorkRequest,
   uploadPartnerProofRequest,
 } from '../api';
 import { useGeolocation } from '../../../hooks/useGeolocation';
+import { useCountdown } from '../../../hooks/useCountdown';
 import OrderStatusBadge from '../components/OrderStatusBadge';
 import SlideToConfirm from '../components/SlideToConfirm';
 import CameraCapture from '../components/CameraCapture';
@@ -57,6 +58,9 @@ export default function PartnerOrderDetailPage() {
     try { await fn(); showToast(msg); load(); } catch (err) { showToast(err.response?.data?.message ?? 'Terjadi kesalahan.'); }
   };
 
+  // ETA countdown — dipanggil sebelum return kondisional (rules of hooks)
+  const etaCountdown = useCountdown(order?.eta_arrival_at ?? null);
+
   if (loading) return <div className="flex flex-col gap-4 px-4 py-6">{[1,2,3].map(i=><div key={i} className="h-24 animate-pulse rounded-2xl bg-surface"/>)}</div>;
   if (!order) return <div className="px-4 py-10 text-center text-sm text-ink-500">Pesanan tidak ditemukan.</div>;
 
@@ -85,9 +89,11 @@ export default function PartnerOrderDetailPage() {
       showToast('Gagal membuka chat.');
     }
   };
-  const isCashInfo = order.payment_method === 'cash'
-    ? `Rp ${formatRupiah(order.total)} tunai dari Customer`
-    : `Sisa Rp ${formatRupiah(order.remaining_amount)} tunai dari Customer`;
+  const isCashInfo = order.dp_paid
+    ? `Terima sisa ${formatRupiah(order.remaining_amount)} tunai dari Customer`
+    : order.payment_method === 'cash'
+      ? `Terima ${formatRupiah(order.total)} tunai dari Customer`
+      : `Terima sisa ${formatRupiah(order.remaining_amount)} tunai dari Customer`;
 
   return (
     <div className="min-h-dvh bg-surface">
@@ -115,6 +121,47 @@ export default function PartnerOrderDetailPage() {
             {order.eta && <div className="mt-2 rounded-btn bg-surface p-2 text-xs text-ink-700">ETA: {order.eta.label} ({order.eta.distance_km} km) - perkiraan</div>}
           </div>
         </div>
+
+        {/* Panel ETA saat dalam perjalanan */}
+        {order.status === 'on_the_way' && order.eta_arrival_at && (
+          <div className="rounded-2xl bg-canvas p-4 shadow-sm">
+            <div className="mb-3 flex items-center gap-2">
+              <Clock size={16} strokeWidth={1.75} className="text-link" aria-hidden="true" />
+              <p className="text-sm font-bold text-ink-900">Perkiraan waktu tiba</p>
+            </div>
+            {etaCountdown.isExpired ? (
+              <div className="rounded-btn bg-accent-light px-3 py-2 text-xs font-semibold text-accent-dark">
+                Kamu seharusnya sudah tiba. Hubungi Customer bila ada kendala.
+              </div>
+            ) : (
+              <>
+                <div className="mb-2 flex items-baseline gap-2">
+                  <span className="text-3xl font-extrabold tabular-nums tracking-tight text-link">
+                    {etaCountdown.label}
+                  </span>
+                  <span className="text-xs text-ink-500">sisa waktu perjalanan</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-surface">
+                  <motion.div
+                    className="h-full rounded-full bg-link"
+                    initial={{ width: '100%' }}
+                    animate={{
+                      width: order.eta_minutes_stored
+                        ? `${Math.min(100, (etaCountdown.totalSeconds / (order.eta_minutes_stored * 60)) * 100)}%`
+                        : '50%',
+                    }}
+                    transition={{ duration: 1, ease: 'linear' }}
+                  />
+                </div>
+              </>
+            )}
+            {order.eta && (
+              <p className="mt-2 text-xs text-ink-400">
+                Jarak estimasi {order.eta.distance_km} km. Perkiraan dapat berubah.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Lokasi (hanya tampil setelah diterima) */}
         {order.location?.address_detail && (

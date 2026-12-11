@@ -33,6 +33,7 @@ use Illuminate\Support\Str;
     'partner_start_latitude', 'partner_start_longitude', 'flagged_for_review',
     'customer_proofs_uploaded', 'partner_confirmed', 'settlement_done',
     'partner_response_deadline', 'payment_deadline', 'customer_proof_deadline',
+    'eta_arrival_at', 'eta_minutes',
 ])]
 class Order extends Model
 {
@@ -57,6 +58,8 @@ class Order extends Model
             'partner_response_deadline' => 'datetime',
             'payment_deadline' => 'datetime',
             'customer_proof_deadline' => 'datetime',
+            'eta_arrival_at' => 'datetime',
+            'eta_minutes' => 'integer',
             'location_latitude' => 'float',
             'location_longitude' => 'float',
             'partner_start_latitude' => 'float',

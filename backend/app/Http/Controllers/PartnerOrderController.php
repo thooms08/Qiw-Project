@@ -74,9 +74,26 @@ class PartnerOrderController extends Controller
 
         $order = $stateService->transition($order, 'on_the_way', $request->user()->id);
 
+        // Hitung dan simpan ETA berdasarkan koordinat domisili Mitra
+        $partner = $request->user()->load('profile');
+        $partnerLat = $partner->profile?->latitude;
+        $partnerLng = $partner->profile?->longitude;
+
+        if ($partnerLat && $partnerLng && $order->location_latitude && $order->location_longitude) {
+            $etaData = $this->computeEta((float) $partnerLat, (float) $partnerLng, $order);
+            if ($etaData) {
+                $order->update([
+                    'eta_arrival_at' => now()->addMinutes($etaData['minutes']),
+                    'eta_minutes' => $etaData['minutes'],
+                ]);
+            }
+        }
+
+        $fresh = $order->fresh();
+
         return response()->json([
             'message' => 'Pesanan diterima. Menuju lokasi Customer.',
-            'order' => $this->formatForPartner($order->fresh(), true, null),
+            'order' => $this->formatForPartner($fresh, true, null),
         ]);
     }
 
@@ -219,6 +236,7 @@ class PartnerOrderController extends Controller
             'status' => $order->status,
             'payment_method' => $order->payment_method,
             'payment_status' => $order->payment_status,
+            'dp_paid' => $order->payment_method === 'xendit' && $order->payment_status === 'paid',
             'service_title' => $order->service_title,
             'price_unit' => $order->price_unit,
             'duration' => $order->duration,
@@ -256,6 +274,8 @@ class PartnerOrderController extends Controller
                 'customer_proof' => $order->customer_proof_deadline?->toISOString(),
             ],
             'eta' => $eta,
+            'eta_arrival_at' => $order->eta_arrival_at?->toISOString(),
+            'eta_minutes_stored' => $order->eta_minutes,
             'flagged_for_review' => $order->flagged_for_review,
         ];
     }

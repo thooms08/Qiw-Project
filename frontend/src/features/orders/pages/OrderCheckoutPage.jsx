@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ExternalLink, Info, MapPin } from 'lucide-react';
+import { ChevronLeft, Clock, ExternalLink, Info, MapPin } from 'lucide-react';
 import { getServiceRequest } from '../../catalog/api';
 import { createOrderRequest, getOrderQuoteRequest } from '../api';
 import { useGeolocation } from '../../../hooks/useGeolocation';
@@ -145,6 +145,8 @@ export default function OrderCheckoutPage() {
         price_unit: unit,
         duration,
         payment_method: paymentMethod,
+        // Kirim koordinat customer bila tersedia untuk kalkulasi ETA
+        ...(lat && lng ? { customer_lat: lat, customer_lng: lng } : {}),
       },
       controller.signal
     )
@@ -158,7 +160,7 @@ export default function OrderCheckoutPage() {
       });
 
     return () => controller.abort();
-  }, [service?.id, unit, duration, paymentMethod]);
+  }, [service?.id, unit, duration, paymentMethod, lat, lng]);
 
   const quote = useMemo(() => {
     const matchesCurrent =
@@ -425,6 +427,23 @@ export default function OrderCheckoutPage() {
           quote={quote}
           className="mb-4"
         />
+
+        {/* ETA perkiraan tiba */}
+        {quote?.eta && (
+          <div className="mb-4 flex items-start gap-3 rounded-2xl bg-canvas p-4 shadow-sm">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-link-light">
+              <Clock size={16} strokeWidth={1.75} className="text-link" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm font-bold text-ink-900">
+                Perkiraan Mitra tiba {quote.eta.label} setelah pesanan diterima
+              </p>
+              <p className="mt-0.5 text-xs text-ink-500">
+                Jarak estimasi {quote.eta.distance_km} km. Ini perkiraan dan dapat berubah.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Metode pembayaran */}
         <div className="mb-4 rounded-2xl bg-canvas p-4 shadow-sm">

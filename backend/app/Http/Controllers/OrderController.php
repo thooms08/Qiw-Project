@@ -38,9 +38,11 @@ class OrderController extends Controller
             'price_unit' => ['required', 'in:minute,hour,day'],
             'duration' => ['required', 'integer', 'min:1', 'max:1440'],
             'payment_method' => ['required', 'in:cash,xendit'],
+            'customer_lat' => ['nullable', 'numeric', 'between:-90,90'],
+            'customer_lng' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
 
-        $service = Service::findOrFail($validated['service_id']);
+        $service = Service::with('partner.profile')->findOrFail($validated['service_id']);
         $pricing = $this->calculatePricing(
             $service,
             $validated['price_unit'],
@@ -48,7 +50,43 @@ class OrderController extends Controller
             $validated['payment_method']
         );
 
-        return response()->json($pricing);
+        // Hitung ETA perkiraan (opsional, hanya bila koordinat customer tersedia)
+        $eta = null;
+        $customerLat = isset($validated['customer_lat']) ? (float) $validated['customer_lat'] : null;
+        $customerLng = isset($validated['customer_lng']) ? (float) $validated['customer_lng'] : null;
+        $partnerLat = $service->partner?->profile?->latitude;
+        $partnerLng = $service->partner?->profile?->longitude;
+
+        if ($customerLat && $customerLng && $partnerLat && $partnerLng) {
+            $roadFactor = AppSetting::getFloat('eta_road_factor', 1.3);
+            $avgSpeedKmh = AppSetting::getFloat('eta_avg_speed_kmh', 30.0);
+            $prepMinutes = AppSetting::getInt('eta_prep_minutes', 10);
+
+            $earthRadius = 6371.0;
+            $dLat = deg2rad($partnerLat - $customerLat);
+            $dLng = deg2rad($partnerLng - $customerLng);
+            $a = sin($dLat / 2) ** 2
+                + cos(deg2rad($customerLat)) * cos(deg2rad($partnerLat)) * sin($dLng / 2) ** 2;
+            $straightKm = $earthRadius * 2 * atan2(sqrt($a), sqrt(1 - $a));
+            $estimatedKm = $straightKm * $roadFactor;
+            $travelMinutes = (int) ceil(($estimatedKm / $avgSpeedKmh) * 60);
+            $totalMinutes = $travelMinutes + $prepMinutes;
+
+            $label = $totalMinutes < 60
+                ? "sekitar {$totalMinutes} menit"
+                : 'sekitar '.floor($totalMinutes / 60).' jam '.($totalMinutes % 60 > 0 ? ($totalMinutes % 60).' menit' : '');
+
+            $eta = [
+                'minutes' => $totalMinutes,
+                'travel_minutes' => $travelMinutes,
+                'prep_minutes' => $prepMinutes,
+                'label' => $label,
+                'distance_km' => round($estimatedKm, 1),
+                'is_estimate' => true,
+            ];
+        }
+
+        return response()->json(array_merge($pricing, ['eta' => $eta]));
     }
 
     // -------------------------------------------------------------------------
@@ -108,16 +146,32 @@ class OrderController extends Controller
             }
         }
 
-        // Batasi pembatalan harian
-        $maxCancel = AppSetting::getInt('max_cancellations_per_day_per_customer', 3);
-        $cancelToday = Order::where('customer_id', $customer->id)
-            ->where('status', 'cancelled')
-            ->whereDate('updated_at', today())
-            ->count();
-        if ($cancelToday >= $maxCancel) {
-            return response()->json([
-                'message' => "Kamu sudah membatalkan {$cancelToday} pesanan hari ini. Coba lagi besok.",
-            ], 422);
+        // Pembatasan bisnis (nonaktif di mode development, aktifkan via app_settings)
+        $restrictionsEnabled = filter_var(AppSetting::get('business_restrictions_enabled', 'false'), FILTER_VALIDATE_BOOLEAN);
+
+        if ($restrictionsEnabled) {
+            // Batasi pembatalan harian
+            $maxCancel = AppSetting::getInt('max_cancellations_per_day_per_customer', 3);
+            $cancelToday = Order::where('customer_id', $customer->id)
+                ->where('status', 'cancelled')
+                ->whereDate('updated_at', today())
+                ->count();
+            if ($cancelToday >= $maxCancel) {
+                return response()->json([
+                    'message' => "Kamu sudah membatalkan {$cancelToday} pesanan hari ini. Coba lagi besok.",
+                ], 422);
+            }
+
+            // Batasi jumlah order aktif
+            $maxActive = AppSetting::getInt('max_active_orders_per_customer', 3);
+            $activeCount = Order::where('customer_id', $customer->id)
+                ->whereIn('status', ['waiting_payment', 'waiting_confirmation', 'on_the_way', 'in_progress'])
+                ->count();
+            if ($activeCount >= $maxActive) {
+                return response()->json([
+                    'message' => "Kamu sudah memiliki {$activeCount} pesanan aktif. Selesaikan atau batalkan pesanan yang ada sebelum membuat pesanan baru.",
+                ], 422);
+            }
         }
 
         // Ambil layanan (backend hitung ulang tarif)
@@ -255,6 +309,7 @@ class OrderController extends Controller
                         'customer_email' => $customer->email,
                         'success_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=success",
                         'failure_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=failed",
+                        'callback_url' => route('xendit.webhook.invoice'),
                         'expiry_minutes' => $paymentTimeout,
                     ]);
 
@@ -429,6 +484,11 @@ class OrderController extends Controller
         $order = Order::with('activePayment')->where('code', $code)->firstOrFail();
         $this->authorize('view', $order);
 
+        // DP sudah dibayar — tidak perlu lagi
+        if ($order->payment_status === 'paid') {
+            return response()->json(['message' => 'DP pesanan ini sudah dibayar.'], 422);
+        }
+
         if ($order->status !== 'waiting_payment') {
             return response()->json(['message' => 'Pesanan tidak dalam status menunggu pembayaran.'], 422);
         }
@@ -479,6 +539,7 @@ class OrderController extends Controller
                 'customer_email' => $request->user()->email,
                 'success_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=success",
                 'failure_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=failed",
+                'callback_url' => route('xendit.webhook.invoice'),
                 'expiry_minutes' => $paymentTimeout,
             ]);
         } catch (XenditException $e) {
@@ -542,6 +603,7 @@ class OrderController extends Controller
             'status' => $order->status,
             'payment_method' => $order->payment_method,
             'payment_status' => $order->payment_status,
+            'dp_paid' => $order->payment_method === 'xendit' && $order->payment_status === 'paid',
             'service_id' => $order->service_id,
             'service_title' => $order->service_title,
             'price_unit' => $order->price_unit,
@@ -588,6 +650,8 @@ class OrderController extends Controller
                 'customer_proof' => $order->customer_proof_deadline?->toISOString(),
             ],
             'eta' => $eta,
+            'eta_arrival_at' => $order->eta_arrival_at?->toISOString(),
+            'eta_minutes_stored' => $order->eta_minutes,
             'flagged_for_review' => $order->flagged_for_review,
         ];
     }
@@ -643,7 +707,12 @@ class OrderController extends Controller
             return response()->json(['message' => 'Aksi ini hanya bisa dilakukan oleh Customer pemilik pesanan.'], 403);
         }
 
-        // Sudah bermetode xendit
+        // Sudah bermetode xendit dan DP sudah terbayar — tidak dapat diubah
+        if ($order->payment_method === 'xendit' && $order->payment_status === 'paid') {
+            return response()->json(['message' => 'DP pesanan ini sudah dibayar. Metode tidak dapat diubah.'], 422);
+        }
+
+        // Sudah bermetode xendit (tapi belum bayar) — tidak perlu switch lagi
         if ($order->payment_method === 'xendit') {
             return response()->json(['message' => 'Pesanan ini sudah bermetode pembayaran DP.'], 422);
         }
@@ -721,6 +790,7 @@ class OrderController extends Controller
                     'customer_email' => $request->user()->email,
                     'success_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=success",
                     'failure_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=failed",
+                    'callback_url' => route('xendit.webhook.invoice'),
                     'expiry_minutes' => $paymentTimeout,
                 ]);
             } catch (XenditException $e) {
