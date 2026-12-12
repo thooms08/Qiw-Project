@@ -897,6 +897,27 @@ etaArrivalAt = now() + travelMinutes               # disimpan saat accept
 - **Jeda webhook Xendit** saat "Memverifikasi pembayaran...": polling setiap 15 detik. Bila webhook sangat lambat, Customer mungkin menunggu hingga 15 detik. Status `verifyingPayment` dipertahankan sampai polling mengonfirmasi `payment_status=paid`.
 - **`switchToDp` arah satu arah**: order yang sudah bermetode xendit tidak bisa kembali ke tunai — ini desain yang disengaja sesuai instruksi.
 
+## T7.7 Status Poin dari INSTRUCTURE.md
+
+| Poin | Deskripsi | Status |
+|---|---|---|
+| 1 | Nonaktifkan pembatasan bisnis via saklar | **Selesai (Tahap 1)** |
+| 2 | Alamat order diambil dari profil Customer | **Ditunda ke Tahap 2** — perlu cek apakah kolom alamat sudah ada di tabel `users` dari tahap profil sebelum memutuskan migrasi |
+| 3 | Kompensasi Customer tidak ada di lokasi | **Ditunda ke Tahap 3** — hanya dikerjakan bila Tahap 1-2 sudah stabil; versi ringkas (tiba+radius+hitung mundur, tombol klaim, kompensasi DP, tunai tanpa kompensasi; tanpa foto/bantahan/sengketa) |
+| 4 | Perjelas alur setelah DP dibayar | **Selesai (Tahap 1)** |
+| 5 | Hanya order tunai yang boleh diubah ke DP | **Selesai (Tahap 1)** |
+| 6 | Halaman saldo Mitra rinci | **Ditunda ke Tahap 2** |
+| 7 | Waktu perjalanan dummy dan perkiraan tiba | **Selesai (Tahap 1)** |
+
+## T7.8 Rencana Tahap Berikutnya
+
+**Tahap 2 (selanjutnya):**
+- **Poin 6** — Halaman saldo Mitra: pisah halaman Dana Masuk / Dana Keluar, tombol detail per transaksi, filter periode, pagination terpisah dari infinite scroll yang ada.
+- **Poin 2** — Alamat dari profil Customer: cek kolom di tabel `users` terlebih dahulu (migrasi tambah profil sudah ada di branch `profile`). Bila kolom sudah ada, perubahan lebih kecil dari yang diperkirakan. Backend abaikan kolom alamat dari request checkout dan salin dari profil sebagai snapshot.
+
+**Tahap 3 (hanya jika Tahap 1-2 stabil):**
+- **Poin 3 (versi ringkas)** — Status `partner_arrived`, tombol "Saya Sudah Tiba" dengan cek radius, hitung mundur waktu tunggu, tombol "Customer tidak ada" setelah waktu habis, kompensasi persentase DP ke saldo Mitra, sisa DP dikembalikan ke Customer, order tunai tanpa kompensasi. Fitur yang dilewati: foto bukti klaim, jejak chat, bantahan Customer, sengketa, panel admin.
+
 ---
 
 *Laporan Tahap 7 (Tahap 1 Penyempurnaan) ditulis 11 Desember 2026.*
