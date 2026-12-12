@@ -129,14 +129,29 @@ export async function uploadPartnerProofRequest(code, file, coords, onProgress) 
 
 // ---- Saldo Mitra ----
 
-export async function getLedgerSummaryRequest() {
-  const { data } = await api.get('/partner/ledger/summary');
+export async function getLedgerSummaryRequest(params = {}) {
+  const { data } = await api.get('/partner/ledger/summary', { params });
   return data;
 }
 
-export async function getLedgerTransactionsRequest(page = 1) {
-  const { data } = await api.get('/partner/ledger/transactions', { params: { page } });
+export async function getLedgerTransactionsRequest(params = {}) {
+  const { data } = await api.get('/partner/ledger/transactions', { params });
   return data;
+}
+
+export async function getLedgerInRequest(params = {}) {
+  const { data } = await api.get('/partner/ledger/in', { params });
+  return data;
+}
+
+export async function getLedgerOutRequest(params = {}) {
+  const { data } = await api.get('/partner/ledger/out', { params });
+  return data;
+}
+
+export async function getLedgerEntryRequest(id) {
+  const { data } = await api.get(`/partner/ledger/transactions/${id}`);
+  return data.entry;
 }
 
 // ---- Syarat & Ketentuan ----

@@ -250,9 +250,12 @@ Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(fu
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('partner.orders.proofs');
 
-    // Saldo Mitra
+    // Saldo dan ledger Mitra
     Route::get('/ledger/summary', [PartnerLedgerController::class, 'summary'])->name('partner.ledger.summary');
     Route::get('/ledger/transactions', [PartnerLedgerController::class, 'transactions'])->name('partner.ledger.transactions');
+    Route::get('/ledger/in', [PartnerLedgerController::class, 'transactionsIn'])->name('partner.ledger.in');
+    Route::get('/ledger/out', [PartnerLedgerController::class, 'transactionsOut'])->name('partner.ledger.out');
+    Route::get('/ledger/transactions/{id}', [PartnerLedgerController::class, 'show'])->whereNumber('id')->name('partner.ledger.show');
 
     // Rekening bank / e-wallet
     Route::get('/bank-accounts', [BankAccountController::class, 'index'])->name('partner.bank-accounts.index');
