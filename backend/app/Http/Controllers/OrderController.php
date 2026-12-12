@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Service;
+use App\Models\UserNotification;
 use App\Services\OrderStateService;
 use App\Services\XenditService;
 use Illuminate\Http\JsonResponse;
@@ -365,7 +366,7 @@ class OrderController extends Controller
 
         $statusMap = [
             'pending' => ['waiting_payment', 'waiting_confirmation'],
-            'traveling' => ['on_the_way'],
+            'traveling' => ['on_the_way', 'partner_arrived'],
             'processing' => ['in_progress'],
             'completed' => ['completed'],
             'history' => ['cancelled', 'rejected', 'expired', 'completed'],
@@ -407,7 +408,7 @@ class OrderController extends Controller
         $isPartner = $request->user()->id === $order->partner_id;
 
         // Sembunyikan alamat lengkap dari Mitra sebelum ia menerima dan setelah selesai
-        $showFullAddress = ! $isPartner || in_array($order->status, ['on_the_way', 'in_progress'], true);
+        $showFullAddress = ! $isPartner || in_array($order->status, ['on_the_way', 'partner_arrived', 'in_progress'], true);
 
         $eta = null;
         if ($isPartner && in_array($order->status, ['on_the_way', 'in_progress'], true)) {
@@ -566,7 +567,7 @@ class OrderController extends Controller
         $counts = Order::where('customer_id', $customerId)
             ->selectRaw("
                 SUM(CASE WHEN status IN ('waiting_payment','waiting_confirmation') THEN 1 ELSE 0 END) as pending,
-                SUM(CASE WHEN status = 'on_the_way' THEN 1 ELSE 0 END) as traveling,
+                SUM(CASE WHEN status IN ('on_the_way','partner_arrived') THEN 1 ELSE 0 END) as traveling,
                 SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) as processing,
                 SUM(CASE WHEN status IN ('cancelled','rejected','expired','completed') THEN 1 ELSE 0 END) as history
             ")
@@ -640,6 +641,11 @@ class OrderController extends Controller
             'eta_arrival_at' => $order->eta_arrival_at?->toISOString(),
             'eta_minutes_stored' => $order->eta_minutes,
             'flagged_for_review' => $order->flagged_for_review,
+            // partner_arrived fields (untuk panel Customer)
+            'partner_arrived_at' => $order->partner_arrived_at?->toISOString(),
+            'waiting_timeout_at' => $order->waiting_timeout_at?->toISOString(),
+            'customer_at_location' => (bool) $order->customer_at_location,
+            'customer_absent_claimed' => $order->customer_absent_claimed_at !== null,
         ];
     }
 
@@ -678,6 +684,40 @@ class OrderController extends Controller
             'is_estimate' => true,
             'maps_url' => "https://www.google.com/maps/dir/?api=1&destination={$order->location_latitude},{$order->location_longitude}",
         ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Customer mengonfirmasi keberadaannya di lokasi (saat partner_arrived)
+    // -------------------------------------------------------------------------
+
+    public function customerAtLocation(Request $request, string $code): JsonResponse
+    {
+        $order = Order::where('code', $code)->firstOrFail();
+        $this->authorize('view', $order);
+
+        if ($order->status !== 'partner_arrived') {
+            return response()->json(['message' => 'Tombol ini hanya tersedia saat Mitra sudah tiba di lokasi.'], 422);
+        }
+
+        if ($order->customer_at_location) {
+            return response()->json(['message' => 'Kamu sudah mengonfirmasi keberadaanmu.']);
+        }
+
+        $order->update(['customer_at_location' => true]);
+
+        // Notifikasi realtime ke Mitra
+        try {
+            UserNotification::sendTo(
+                userId: $order->partner_id,
+                type: 'customer_at_location',
+                title: 'Customer sudah di lokasi',
+                message: 'Customer mengonfirmasi sudah berada di lokasi. Mulai pekerjaan sekarang.',
+                data: ['order_code' => $order->code],
+            );
+        } catch (\Throwable) {
+        }
+
+        return response()->json(['message' => 'Konfirmasi diterima. Mitra sedang menuju kamu.']);
     }
 
     // -------------------------------------------------------------------------

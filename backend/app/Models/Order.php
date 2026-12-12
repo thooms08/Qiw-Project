@@ -34,6 +34,8 @@ use Illuminate\Support\Str;
     'customer_proofs_uploaded', 'partner_confirmed', 'settlement_done',
     'partner_response_deadline', 'payment_deadline', 'customer_proof_deadline',
     'eta_arrival_at', 'eta_minutes',
+    'partner_arrived_at', 'arrived_latitude', 'arrived_longitude', 'arrived_distance_meters',
+    'customer_at_location', 'waiting_timeout_at', 'customer_absent_claimed_at', 'no_show_auto_cancelled_at',
 ])]
 class Order extends Model
 {
@@ -60,6 +62,14 @@ class Order extends Model
             'customer_proof_deadline' => 'datetime',
             'eta_arrival_at' => 'datetime',
             'eta_minutes' => 'integer',
+            'partner_arrived_at' => 'datetime',
+            'arrived_latitude' => 'float',
+            'arrived_longitude' => 'float',
+            'arrived_distance_meters' => 'integer',
+            'customer_at_location' => 'boolean',
+            'waiting_timeout_at' => 'datetime',
+            'customer_absent_claimed_at' => 'datetime',
+            'no_show_auto_cancelled_at' => 'datetime',
             'location_latitude' => 'float',
             'location_longitude' => 'float',
             'partner_start_latitude' => 'float',

@@ -99,6 +99,30 @@ export async function cancelByPartnerRequest(code, reasonText) {
   return data;
 }
 
+/** Mitra tiba di lokasi — cek radius + mulai hitung mundur. */
+export async function partnerArriveRequest(code, coords) {
+  const { data } = await api.post(`/partner/orders/${code}/arrive`, {
+    latitude: coords.lat,
+    longitude: coords.lng,
+  });
+  return data;
+}
+
+/** Mitra klaim Customer tidak ada di lokasi (setelah hitung mundur habis). */
+export async function claimAbsentRequest(code, coords) {
+  const { data } = await api.post(`/partner/orders/${code}/claim-absent`, {
+    latitude: coords.lat,
+    longitude: coords.lng,
+  });
+  return data;
+}
+
+/** Customer menekan "Saya sudah di lokasi" saat Mitra sudah tiba. */
+export async function customerAtLocationRequest(code) {
+  const { data } = await api.post(`/orders/${code}/customer-at-location`);
+  return data;
+}
+
 /** Mitra membuka / membuat percakapan dengan Customer dari order. */
 export async function openChatWithCustomerRequest(code) {
   const { data } = await api.post(`/partner/orders/${code}/open-chat`);

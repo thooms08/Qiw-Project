@@ -10,8 +10,8 @@ class TermsController extends Controller
     public function show(): JsonResponse
     {
         return response()->json([
-            'version' => AppSetting::get('tos_version', '1.0'),
-            'updated_at' => '2026-12-09',
+            'version' => AppSetting::get('tos_version', '1.1'),
+            'updated_at' => '2026-12-12',
             'sections' => [
                 [
                     'title' => 'Layanan Platform QIW',
@@ -36,6 +36,10 @@ class TermsController extends Controller
                 [
                     'title' => 'Batas Waktu Respons Mitra',
                     'body' => 'Mitra memiliki batas waktu untuk menerima atau menolak pesanan setelah diterima. Pesanan yang tidak direspons dalam batas waktu akan otomatis kedaluwarsa dan DP dikembalikan.',
+                ],
+                [
+                    'title' => 'Waktu Tunggu dan Kompensasi Ketidakhadiran Customer',
+                    'body' => 'Setelah Mitra menekan tombol "Saya Sudah Tiba" dan terverifikasi berada dalam radius lokasi order, Customer wajib merespons dalam batas waktu tunggu yang ditetapkan. Bila Customer tidak merespons atau tidak hadir dalam batas waktu tersebut, Mitra berhak mengajukan klaim "Customer tidak ada di lokasi". Atas klaim yang disetujui pada order bermetode DP, sebagian DP dikompensasi ke saldo Mitra dan sisa DP dikembalikan ke Customer. Untuk order tunai, tidak ada kompensasi — order dibatalkan tanpa biaya. Catatan: kejujuran klaim hanya dijaga oleh verifikasi radius lokasi dan waktu tunggu. Mekanisme sengketa dan verifikasi foto akan tersedia di pembaruan berikutnya.',
                 ],
                 [
                     'title' => 'Biaya Tambahan',

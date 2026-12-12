@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Camera, CheckCircle, ChevronLeft, Clock, ExternalLink, MessageCircle, X } from 'lucide-react';
+import { Camera, CheckCircle, ChevronLeft, Clock, ExternalLink, MapPin, MessageCircle, X } from 'lucide-react';
 import {
   cancelOrderRequest,
   continuePaymentRequest,
+  customerAtLocationRequest,
   getOrderRequest,
   switchToDpRequest,
   uploadCustomerProofRequest,
@@ -169,6 +170,23 @@ export default function CustomerOrderDetailPage() {
 
   // ETA countdown — hook harus dipanggil sebelum return kondisional (rules of hooks)
   const etaCountdown = useCountdown(order?.eta_arrival_at ?? null);
+  // Hitung mundur waktu tunggu Customer saat Mitra sudah tiba
+  const waitCountdown = useCountdown(order?.waiting_timeout_at ?? null);
+
+  const [confirmingAtLocation, setConfirmingAtLocation] = useState(false);
+
+  const handleCustomerAtLocation = async () => {
+    setConfirmingAtLocation(true);
+    try {
+      await customerAtLocationRequest(code);
+      showToast('Konfirmasi diterima. Mitra akan segera menemui kamu.');
+      load();
+    } catch (err) {
+      showToast(err.response?.data?.message ?? 'Gagal mengonfirmasi.');
+    } finally {
+      setConfirmingAtLocation(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -284,6 +302,75 @@ export default function CustomerOrderDetailPage() {
               </>
             )}
             <p className="mt-2 text-xs text-ink-400">Perkiraan dapat berubah. Hubungi Mitra bila ada kendala.</p>
+          </div>
+        )}
+
+        {/* Panel Mitra sudah tiba */}
+        {order.status === 'partner_arrived' && (
+          <div className="rounded-2xl bg-canvas p-4 shadow-sm border-2 border-accent-muted">
+            <div className="mb-3 flex items-center gap-2">
+              <MapPin size={16} strokeWidth={2} className="text-accent-dark" aria-hidden="true" />
+              <p className="text-sm font-bold text-ink-900">Mitra sudah tiba di lokasimu!</p>
+            </div>
+
+            {order.customer_at_location ? (
+              <div className="rounded-btn bg-green-50 px-3 py-2 text-xs font-semibold text-success">
+                Kamu sudah mengonfirmasi keberadaanmu. Mitra akan segera memulai pekerjaan.
+              </div>
+            ) : order.customer_absent_claimed ? (
+              <div className="rounded-btn bg-brand-light px-3 py-2 text-xs font-semibold text-danger">
+                Mitra sudah mengajukan klaim bahwa kamu tidak ada di lokasi. Pesanan sedang diproses pembatalan.
+              </div>
+            ) : (
+              <>
+                {waitCountdown.isExpired ? (
+                  <div className="mb-3 rounded-btn bg-accent-light px-3 py-2 text-xs font-semibold text-accent-dark">
+                    Waktu tunggu sudah habis. Mitra dapat mengajukan klaim. Segera tekan tombol di bawah bila kamu ada di lokasi.
+                  </div>
+                ) : (
+                  <div className="mb-3">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-extrabold tabular-nums text-accent-dark">
+                        {waitCountdown.label}
+                      </span>
+                      <span className="text-xs text-ink-500">sisa waktu tunggu</span>
+                    </div>
+                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface">
+                      <motion.div
+                        className="h-full rounded-full bg-accent-muted"
+                        animate={{
+                          width: order.waiting_timeout_at
+                            ? `${Math.min(100, Math.max(0, (waitCountdown.totalSeconds / (15 * 60)) * 100))}%`
+                            : '50%',
+                        }}
+                        transition={{ duration: 1, ease: 'linear' }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Info kompensasi */}
+                {order.payment_method === 'xendit' && order.dp_amount > 0 && (
+                  <div className="mb-3 rounded-btn bg-link-light px-3 py-2 text-xs text-link-dark">
+                    Jika kamu tidak hadir dan Mitra mengajukan klaim, sebagian DP dapat dikompensasi ke Mitra.
+                  </div>
+                )}
+                {order.payment_method === 'cash' && (
+                  <div className="mb-3 rounded-btn bg-surface px-3 py-2 text-xs text-ink-700">
+                    Order tunai: bila Mitra mengajukan klaim, pesanan dibatalkan tanpa kompensasi.
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleCustomerAtLocation}
+                  disabled={confirmingAtLocation}
+                  className="h-11 w-full rounded-btn bg-brand font-semibold text-sm text-white hover:bg-brand-hover active:scale-[0.98] disabled:opacity-50"
+                >
+                  {confirmingAtLocation ? 'Mengonfirmasi...' : 'Saya sudah di lokasi'}
+                </button>
+              </>
+            )}
           </div>
         )}
 

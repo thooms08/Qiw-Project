@@ -204,6 +204,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders/{code}/cancel', [OrderController::class, 'cancel'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('orders.cancel');
+    Route::post('/orders/{code}/customer-at-location', [OrderController::class, 'customerAtLocation'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('orders.customerAtLocation');
     Route::post('/orders/{code}/continue-payment', [OrderController::class, 'continuePayment'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('orders.continue-payment');
@@ -245,6 +248,12 @@ Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(fu
     Route::post('/orders/{code}/open-chat', [PartnerOrderController::class, 'openChat'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('partner.orders.open-chat');
+    Route::post('/orders/{code}/arrive', [PartnerOrderController::class, 'arrive'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('partner.orders.arrive');
+    Route::post('/orders/{code}/claim-absent', [PartnerOrderController::class, 'claimAbsent'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('partner.orders.claimAbsent');
 
     // Foto konfirmasi selesai Mitra
     Route::post('/orders/{code}/proofs/partner', [OrderProofController::class, 'uploadPartnerProof'])

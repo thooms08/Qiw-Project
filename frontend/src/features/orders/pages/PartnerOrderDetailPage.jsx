@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Camera, CheckCircle, ChevronLeft, Clock, ExternalLink, MessageCircle, X } from 'lucide-react';
+import { Camera, CheckCircle, ChevronLeft, Clock, ExternalLink, MapPin, MessageCircle, X } from 'lucide-react';
 import {
-  acceptOrderRequest, cancelByPartnerRequest, confirmCompleteRequest,
-  getPartnerOrderRequest, openChatWithCustomerRequest, rejectOrderRequest, startWorkRequest,
-  uploadPartnerProofRequest,
+  acceptOrderRequest, cancelByPartnerRequest, claimAbsentRequest, confirmCompleteRequest,
+  getPartnerOrderRequest, openChatWithCustomerRequest, partnerArriveRequest, rejectOrderRequest,
+  startWorkRequest, uploadPartnerProofRequest,
 } from '../api';
 import { useGeolocation } from '../../../hooks/useGeolocation';
 import { useCountdown } from '../../../hooks/useCountdown';
@@ -42,6 +42,8 @@ export default function PartnerOrderDetailPage() {
   const [proofUploaded, setProofUploaded] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [arriving, setArriving] = useState(false);
+  const [claiming, setClaiming] = useState(false);
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 4000); };
 
@@ -60,6 +62,8 @@ export default function PartnerOrderDetailPage() {
 
   // ETA countdown — dipanggil sebelum return kondisional (rules of hooks)
   const etaCountdown = useCountdown(order?.eta_arrival_at ?? null);
+  // Hitung mundur waktu tunggu Customer
+  const waitCountdown = useCountdown(order?.waiting_timeout_at ?? null);
 
   if (loading) return <div className="flex flex-col gap-4 px-4 py-6">{[1,2,3].map(i=><div key={i} className="h-24 animate-pulse rounded-2xl bg-surface"/>)}</div>;
   if (!order) return <div className="px-4 py-10 text-center text-sm text-ink-500">Pesanan tidak ditemukan.</div>;
@@ -89,11 +93,32 @@ export default function PartnerOrderDetailPage() {
       showToast('Gagal membuka chat.');
     }
   };
+
+  const handleArrive = async () => {
+    if (!coords) { showToast('Aktifkan lokasi perangkat untuk menekan tombol ini.'); return; }
+    setArriving(true);
+    try {
+      const res = await partnerArriveRequest(code, coords);
+      showToast(res.message ?? 'Berhasil. Waktu tunggu dimulai.');
+      load();
+    } catch (err) {
+      showToast(err.response?.data?.message ?? 'Gagal. Pastikan kamu berada dekat lokasi order.');
+    } finally { setArriving(false); }
+  };
+
+  const handleClaimAbsent = async () => {
+    if (!coords) { showToast('Aktifkan lokasi perangkat untuk mengajukan klaim.'); return; }
+    setClaiming(true);
+    try {
+      const res = await claimAbsentRequest(code, coords);
+      showToast(res.message ?? 'Klaim diajukan.');
+      load();
+    } catch (err) {
+      showToast(err.response?.data?.message ?? 'Gagal mengajukan klaim.');
+    } finally { setClaiming(false); }
+  };
+
   const isCashInfo = order.dp_paid
-    ? `Terima sisa ${formatRupiah(order.remaining_amount)} tunai dari Customer`
-    : order.payment_method === 'cash'
-      ? `Terima ${formatRupiah(order.total)} tunai dari Customer`
-      : `Terima sisa ${formatRupiah(order.remaining_amount)} tunai dari Customer`;
 
   return (
     <div className="min-h-dvh bg-surface">
@@ -195,14 +220,110 @@ export default function PartnerOrderDetailPage() {
 
           {order.status === 'on_the_way' && (
             <>
-              <button onClick={async () => { setStarting(true); await handle(() => startWorkRequest(code, coords), 'Pekerjaan dimulai.'); setStarting(false); }} disabled={starting}
-                className="h-12 rounded-btn bg-link font-semibold text-white hover:bg-link-hover disabled:opacity-50">
-                {starting ? 'Memproses...' : 'Mulai Pekerjaan'}
+              <button
+                onClick={handleArrive}
+                disabled={arriving}
+                className="h-12 rounded-btn bg-brand font-semibold text-sm text-white hover:bg-brand-hover disabled:opacity-50"
+              >
+                {arriving ? 'Memproses...' : 'Saya Sudah Tiba di Lokasi'}
               </button>
+              {!coords && (
+                <p className="text-center text-xs text-ink-500">Aktifkan lokasi perangkat untuk menekan tombol ini.</p>
+              )}
               <button onClick={() => setCancelOpen(true)} className="h-10 rounded-btn border border-line text-sm font-semibold text-danger hover:bg-brand-light">
                 Batalkan (ada kendala)
               </button>
             </>
+          )}
+
+          {order.status === 'partner_arrived' && (
+            <div className="rounded-2xl bg-canvas p-4 shadow-sm space-y-3">
+              <div className="flex items-center gap-2">
+                <MapPin size={16} strokeWidth={2} className="text-brand" aria-hidden="true" />
+                <p className="text-sm font-bold text-ink-900">Kamu sudah tiba — menunggu Customer</p>
+              </div>
+
+              {order.customer_at_location ? (
+                <div className="rounded-btn bg-green-50 px-3 py-2 text-xs font-semibold text-success">
+                  Customer sudah mengonfirmasi keberadaannya. Mulai pekerjaan sekarang!
+                </div>
+              ) : order.customer_absent_claimed ? (
+                <div className="rounded-btn bg-brand-light px-3 py-2 text-xs font-semibold text-danger">
+                  Klaim sudah diajukan. Pesanan sedang diproses pembatalan.
+                </div>
+              ) : (
+                <>
+                  {/* Hitung mundur */}
+                  <div>
+                    {waitCountdown.isExpired ? (
+                      <p className="text-sm font-semibold text-danger">Waktu tunggu sudah habis. Kamu dapat mengajukan klaim.</p>
+                    ) : (
+                      <>
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-2xl font-extrabold tabular-nums text-accent-dark">
+                            {waitCountdown.label}
+                          </span>
+                          <span className="text-xs text-ink-500">sisa waktu tunggu</span>
+                        </div>
+                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface">
+                          <motion.div
+                            className="h-full rounded-full bg-accent-muted"
+                            animate={{ width: `${Math.min(100, Math.max(0, (waitCountdown.totalSeconds / (15 * 60)) * 100))}%` }}
+                            transition={{ duration: 1, ease: 'linear' }}
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Info kompensasi */}
+                  {order.payment_method === 'xendit' && order.dp_amount > 0 && (
+                    <div className="rounded-btn bg-link-light px-3 py-2 text-xs text-link-dark">
+                      Jika Customer tidak hadir dan klaim diterima, kamu mendapat kompensasi sebagian DP. Klaim hanya dapat diajukan dari dalam radius lokasi.
+                    </div>
+                  )}
+                  {order.payment_method === 'cash' && (
+                    <div className="rounded-btn bg-surface px-3 py-2 text-xs text-ink-700">
+                      Order tunai: pembatalan tanpa kompensasi.
+                    </div>
+                  )}
+
+                  <p className="text-xs font-semibold text-danger">
+                    ⚠ Klaim yang tidak benar dapat dikenai sanksi penangguhan akun.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={handleClaimAbsent}
+                    disabled={claiming || !waitCountdown.isExpired}
+                    className="h-11 w-full rounded-btn bg-danger font-semibold text-sm text-white hover:bg-danger/90 active:scale-[0.98] disabled:opacity-50"
+                  >
+                    {claiming
+                      ? 'Memproses...'
+                      : waitCountdown.isExpired
+                        ? 'Customer Tidak Ada di Lokasi'
+                        : `Klaim aktif setelah ${waitCountdown.label}`}
+                  </button>
+                  {!coords && (
+                    <p className="text-center text-xs text-ink-500">Aktifkan lokasi perangkat untuk mengajukan klaim.</p>
+                  )}
+                </>
+              )}
+
+              {/* Tombol mulai pekerjaan (bila Customer sudah konfirmasi) */}
+              {order.customer_at_location && (
+                <button
+                  onClick={async () => { setStarting(true); await handle(() => startWorkRequest(code, coords), 'Pekerjaan dimulai.'); setStarting(false); }}
+                  disabled={starting}
+                  className="h-12 w-full rounded-btn bg-link font-semibold text-sm text-white hover:bg-link-hover disabled:opacity-50"
+                >
+                  {starting ? 'Memproses...' : 'Mulai Pekerjaan'}
+                </button>
+              )}
+              <button onClick={() => setCancelOpen(true)} className="h-10 w-full rounded-btn border border-line text-xs font-semibold text-danger hover:bg-brand-light">
+                Batalkan (ada kendala)
+              </button>
+            </div>
           )}
 
           {order.status === 'in_progress' && (

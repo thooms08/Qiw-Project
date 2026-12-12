@@ -42,7 +42,7 @@ return new class extends Migration
             // Ambang jarak Mitra saat mulai kerja (meter), untuk tandai peninjauan admin
             ['key' => 'work_start_location_threshold_meters', 'value' => '500', 'description' => 'Jarak maksimum Mitra ke lokasi order saat mulai kerja sebelum ditandai (meter)', 'created_at' => now(), 'updated_at' => now()],
             // Versi Syarat & Ketentuan aktif
-            ['key' => 'tos_version', 'value' => '1.0', 'description' => 'Versi aktif Syarat dan Ketentuan platform', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'tos_version', 'value' => '1.1', 'description' => 'Versi aktif Syarat dan Ketentuan platform', 'created_at' => now(), 'updated_at' => now()],
         ]);
     }
 
