@@ -211,3 +211,267 @@ Fitur yang **dilewati** di versi ringkas ini:
 ---
 
 *Dokumen ini ditulis 11 Desember 2026. Diperbarui setiap akhir tahap.*
+
+---
+
+# Laporan Penyempurnaan Lanjutan — Poin 2, 3, dan 6
+
+> Branch: `order`. Dikerjakan dalam 4 tahap terpisah setelah laporan di atas.
+> Semua tahap di-commit terpisah setelah lolos uji. Tidak ada push atau merge ke `main`.
+> `php artisan test --compact`: 12/12 lulus (69 assertion). `npm run build`: bersih (exit 0).
+
+---
+
+## Status Per Poin (Pembaruan)
+
+| Poin | Deskripsi | Status Lama | Status Baru | Commit |
+|---|---|---|---|---|
+| 1 | Nonaktifkan pembatasan bisnis via saklar konfigurasi | Selesai | — | `08f14d6` |
+| 2 | Alamat order diambil dari profil Customer | **Ditunda** | **Selesai** | `931973c` |
+| 3 | Kompensasi Customer tidak ada di lokasi (versi ringkas) | **Ditunda** | **Selesai** | `aa8fce9` |
+| 4 | Perjelas alur setelah DP dibayar | Selesai | — | `08f14d6` |
+| 5 | Hanya order tunai yang boleh diubah ke DP | Selesai | — | `08f14d6` |
+| 6 | Halaman saldo Mitra rinci | **Ditunda** | **Selesai** | `574c863` |
+| 7 | Waktu perjalanan dummy dan perkiraan tiba | Selesai | — | `08f14d6` |
+| — | Pembersihan: hapus batas order aktif permanen + seeder pesanan | Baru | **Selesai** | `8710588` |
+
+---
+
+## Tahap 0 — Pembersihan (`8710588`)
+
+### 0a — Hapus permanen batas pesanan aktif
+
+**Alasan:** Batas `max_active_orders_per_customer` sebelumnya hanya dibungkus saklar, sehingga bisa aktif kembali bila saklar dihidupkan. Sesuai instruksi, batas ini dihapus sepenuhnya agar Customer dapat memesan bebas. Saklar `business_restrictions_enabled` **tetap ada hanya untuk batas pembatalan harian**.
+
+**File yang diubah:**
+
+| File | Perubahan |
+|---|---|
+| `backend/app/Http/Controllers/OrderController.php` | Hapus blok cek `max_active_orders_per_customer` dari `store()` |
+| `backend/database/migrations/2026_12_09_081118_create_app_settings_table.php` | Hapus baris `max_active_orders_per_customer` dari insert awal |
+| `backend/database/migrations/2026_12_12_121041_remove_max_active_orders_setting.php` | **Baru** — migrasi hapus baris dari DB yang sudah berjalan |
+
+### 0b — Bersihkan seeder pesanan
+
+**Alasan:** Pengguna menguji order lewat alur aplikasi sungguhan, bukan dari seeder. Order dummy mengganggu pengujian realistis.
+
+**Yang dihapus/diperbarui:**
+
+| File | Perubahan |
+|---|---|
+| `backend/database/seeders/OrderSeeder.php` | **Dihapus** sepenuhnya |
+| `backend/database/seeders/WithdrawalSeeder.php` | Hapus referensi kode order dummy (`QIW-SEED-07` dll), ganti tipe ledger `commission` → `dp_net_credit`, `order_id = null` untuk semua entri |
+| `backend/database/seeders/DatabaseSeeder.php` | Hapus `OrderSeeder`, tambah `AdminSeeder` |
+| `backend/database/seeders/AdminSeeder.php` | **Baru** — akun `admin@qiw.test / password` |
+| `backend/app/Enums/Role.php` | Tambah `case Admin = 'admin'` |
+
+---
+
+## Tahap A — Halaman Saldo Mitra Rinci (`574c863`)
+
+### Desain
+
+Halaman saldo sebelumnya hanya menampilkan riwayat transaksi dengan infinite scroll satu halaman. Sekarang dipecah menjadi **3 tab: Ringkasan, Dana Masuk, Dana Keluar**, dengan filter periode, pencarian kode order, pagination, dan drawer detail per transaksi.
+
+### Backend
+
+| File | Perubahan |
+|---|---|
+| `backend/app/Http/Controllers/PartnerLedgerController.php` | Ditulis ulang: 5 method (`summary`, `transactions`, `transactionsIn`, `transactionsOut`, `show`) |
+| `backend/routes/api.php` | Tambah 3 route baru: `GET /partner/ledger/in`, `/partner/ledger/out`, `/partner/ledger/transactions/{id}` |
+
+**Endpoint baru:**
+
+| Method | Path | Fungsi |
+|---|---|---|
+| GET | `/partner/ledger/summary` | Ringkasan saldo + total_in/out per periode |
+| GET | `/partner/ledger/transactions` | Semua entri (campuran masuk+keluar) |
+| GET | `/partner/ledger/in` | Hanya Dana Masuk (amount > 0) |
+| GET | `/partner/ledger/out` | Hanya Dana Keluar (amount < 0) |
+| GET | `/partner/ledger/transactions/{id}` | Detail satu entri: saldo sebelum/sesudah, rincian order/penarikan |
+
+**Filter yang didukung:** `period` (today/7days/30days/month/custom), `date_from`, `date_to`, `q` (kode order), `per_page`.
+
+**Tipe entri ledger yang didukung:** `dp_net_credit`, `cash_commission`, `commission`, `withdrawal_hold`, `withdrawal_reversal`, `cash_commission_owed`, `partner_compensation` (dari Tahap C).
+
+### Frontend
+
+| File | Perubahan |
+|---|---|
+| `frontend/src/features/orders/pages/PartnerSaldoPage.jsx` | Ditulis ulang dengan 3 tab, FilterBar, EntryDetailDrawer |
+| `frontend/src/features/orders/api.js` | Tambah `getLedgerInRequest`, `getLedgerOutRequest`, `getLedgerEntryRequest` |
+| `frontend/src/lib/format.js` | Tambah `formatWibDateTime`, `formatWibDate` |
+
+**Fitur halaman baru:**
+- Tab **Ringkasan**: statistik masuk/keluar per periode + filter cepat + tautan ke Dana Masuk/Keluar
+- Tab **Dana Masuk / Dana Keluar**: infinite scroll, filter periode, pencarian kode order
+- **Drawer detail**: jumlah besar berwarna, saldo sebelum/sesudah, rincian order (komisi, DP, partner_net), rincian penarikan (channel, status, referensi)
+- Modal Tarik Saldo dan Tambah Rekening tetap dipertahankan dari versi sebelumnya
+
+---
+
+## Tahap B — Alamat Order dari Profil Customer (`931973c`)
+
+### Keputusan Desain
+
+**1 akun = 1 alamat** (sesuai instruksi). Customer mengisi alamat profil sekali, lalu disalin sebagai **snapshot** ke setiap order baru. Order lama tidak berubah bila profil diperbarui.
+
+**Pilihan ETA:** ETA di checkout kini menggunakan koordinat profil Customer dari DB, bukan dari geolokasi frontend yang dikirim setiap request. Ini lebih aman (tidak mudah dipalsukan) dan konsisten.
+
+**Pemblokiran checkout:** Bila profil belum lengkap, `store()` mengembalikan HTTP 422 dengan `error_code: location_incomplete`. Frontend mendeteksi kode ini dan menampilkan tautan ke halaman Profil.
+
+**Perubahan alamat saat order aktif:** Instruksi menyarankan mencegah perubahan alamat saat ada order aktif. **Keputusan**: tidak diimplementasikan karena perubahan profil sudah tidak mempengaruhi order yang ada (snapshot). Peringatan ini tidak diperlukan — order lama tetap memakai snapshot lokasi saat dipesan.
+
+### Migrasi
+
+| File | Perubahan |
+|---|---|
+| `2026_12_12_133826_add_location_to_users_table.php` | **Baru** — 12 kolom lokasi ke `users`: `location_province_code/name`, `location_regency_code/name`, `location_district_code/name`, `location_village_code/name`, `location_address_detail`, `location_landmark`, `location_latitude`, `location_longitude` |
+
+### Backend
+
+| File | Perubahan |
+|---|---|
+| `backend/app/Models/User.php` | Tambah 12 kolom lokasi ke fillable, cast lat/lng ke float, method `hasCompleteLocation()` |
+| `backend/app/Http/Controllers/ProfileController.php` | Tambah method `updateLocation()` untuk Customer, `buildPayload()` sertakan `location{...is_complete}` |
+| `backend/app/Http/Controllers/OrderController.php` | `store()`: hapus semua validasi field lokasi dari request, cek `hasCompleteLocation()`, salin lokasi dari profil sebagai snapshot; `quote()`: ETA pakai koordinat profil dari DB |
+| `backend/routes/api.php` | Tambah `PATCH /profile/location` |
+| `backend/database/seeders/ProfileSeeder.php` | Tambah lokasi lengkap untuk `customer@qiw.test`; `siti@qiw.test` sengaja tanpa lokasi (contoh kasus blokir) |
+| `backend/tests/Feature/OrderCheckoutAndXenditTest.php` | Update: set lokasi di `setUp`, hapus field lokasi dari `validOrderPayload` |
+
+### Frontend
+
+| File | Perubahan |
+|---|---|
+| `frontend/src/features/profile/components/LocationPicker.jsx` | **Baru** — RegionSelect bertingkat + alamat detail + patokan + tombol geolokasi browser |
+| `frontend/src/features/profile/pages/CustomerProfilePage.jsx` | Tambah section "Lokasi pengiriman pesanan" dengan `LocationPicker` |
+| `frontend/src/features/orders/pages/OrderCheckoutPage.jsx` | Ditulis ulang: hapus semua form alamat (RegionSelect, addressDetail, koordinat manual). Pratinjau alamat dari profil. Blokir submit bila tidak lengkap. Hanya "Catatan untuk Mitra" yang tersisa |
+| `frontend/src/features/profile/api.js` | Tambah `updateLocationRequest` |
+| `frontend/src/features/orders/api.js` | Hapus `customer_lat/lng` dari `getOrderQuoteRequest` |
+
+---
+
+## Tahap C — Kompensasi Customer Tidak Ada di Lokasi (`aa8fce9`)
+
+### Latar Belakang dan Batasan Desain
+
+Versi ini hanya mengimplementasikan alur dasar sesuai instruksi ("versi ringkas"). **Yang sengaja dilewati:** foto bukti klaim, jejak chat sebagai syarat, mekanisme bantahan Customer, perpanjangan waktu, dan penghitung pelanggaran.
+
+**Jaminan kejujuran saat ini hanya lewat:**
+1. Verifikasi **radius lokasi** saat Mitra menekan "Saya Sudah Tiba" dan saat mengajukan klaim
+2. **Waktu tunggu** minimum sebelum klaim aktif
+3. Peringatan sanksi yang ditampilkan di UI Mitra
+
+**Perlakuan komisi atas kompensasi:** Kompensasi dihitung dari DP (bukan total order), dikreditkan ke saldo Mitra dengan tipe `partner_compensation` **tanpa memotong komisi platform**. Alasan: kompensasi adalah ganti rugi waktu Mitra, bukan pendapatan dari layanan yang diselesaikan — komisi platform tidak berlaku.
+
+### Migrasi
+
+| File | Perubahan |
+|---|---|
+| `2026_12_12_143146_add_partner_arrived_fields_to_orders_table.php` | **Baru** — 8 kolom ke `orders` + 4 `app_settings` baru |
+
+**Kolom baru di `orders`:**
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `partner_arrived_at` | timestamp | Waktu Mitra menekan "Saya Sudah Tiba" |
+| `arrived_latitude/longitude` | decimal(10,7) | Koordinat Mitra saat tiba |
+| `arrived_distance_meters` | integer | Jarak Mitra ke lokasi order saat tiba |
+| `customer_at_location` | boolean | True setelah Customer menekan "Saya sudah di lokasi" |
+| `waiting_timeout_at` | timestamp | `partner_arrived_at + customer_wait_minutes` |
+| `customer_absent_claimed_at` | timestamp | Waktu Mitra mengajukan klaim |
+| `no_show_auto_cancelled_at` | timestamp | Waktu auto-cancel terjadi |
+
+**App settings baru:**
+
+| Key | Nilai awal | Keterangan |
+|---|---|---|
+| `partner_arrival_radius_meters` | 200 | Radius maksimum Mitra dari lokasi (meter) |
+| `customer_wait_minutes` | 15 | Waktu tunggu Customer (menit) |
+| `compensation_percent_of_dp` | 50 | Persentase DP sebagai kompensasi Mitra (%) |
+| `no_show_auto_cancel_minutes` | 60 | Waktu tambahan sebelum auto-cancel (menit) |
+
+**Nilai kecil untuk pengujian cepat** (ubah via tinker atau tabel `app_settings`):
+
+```bash
+# Waktu tunggu 1 menit, radius 2 km, auto-cancel 2 menit
+php artisan tinker --execute '
+  App\Models\AppSetting::set("customer_wait_minutes", "1");
+  App\Models\AppSetting::set("partner_arrival_radius_meters", "2000");
+  App\Models\AppSetting::set("no_show_auto_cancel_minutes", "2");
+'
+```
+
+### Backend
+
+| File | Perubahan |
+|---|---|
+| `backend/app/Services/OrderStateService.php` | Tambah transisi `on_the_way→partner_arrived`, `partner_arrived→in_progress\|cancelled` |
+| `backend/app/Models/Order.php` | Tambah 8 kolom baru ke fillable dan casts |
+| `backend/app/Http/Controllers/PartnerOrderController.php` | Tambah `arrive()`, `claimAbsent()`; update `startWork()` hanya dari `partner_arrived`; update `cancelByPartner()` terima kedua status; update `tabCounts()` dan `formatForPartner()` |
+| `backend/app/Http/Controllers/OrderController.php` | Tambah `customerAtLocation()`; update `tabCounts()`, `index()`, `show()`, `formatOrder()` |
+| `backend/app/Jobs/AutoCancelNoShowOrderJob.php` | **Baru** — auto-cancel tanpa kompensasi, refund penuh DP |
+| `backend/app/Http/Controllers/TermsController.php` | Tambah ketentuan waktu tunggu & kompensasi, naikan versi ke `1.1` |
+| `backend/routes/api.php` | Tambah 3 route baru |
+
+**Route baru:**
+
+| Method | Path | Fungsi |
+|---|---|---|
+| POST | `/partner/orders/{code}/arrive` | Mitra tiba — cek radius, mulai countdown |
+| POST | `/partner/orders/{code}/claim-absent` | Klaim Customer tidak ada |
+| POST | `/orders/{code}/customer-at-location` | Customer konfirmasi keberadaan |
+
+**Alur keuangan klaim:**
+- **Order DP (xendit):** kompensasi = `floor(dp_amount × compensation_percent_of_dp / 100)` dikreditkan ke `partner_ledger` tipe `partner_compensation`; sisa = `dp_amount - kompensasi` direfund ke Customer via `ProcessRefundJob` (idempoten)
+- **Order tunai:** dibatalkan tanpa kompensasi dan tanpa refund
+
+### Frontend
+
+| File | Perubahan |
+|---|---|
+| `frontend/src/features/orders/pages/CustomerOrderDetailPage.jsx` | Tambah panel "Mitra Sudah Tiba": `waitCountdown`, info kompensasi, tombol "Saya sudah di lokasi" |
+| `frontend/src/features/orders/pages/PartnerOrderDetailPage.jsx` | Ganti "Mulai Pekerjaan" (dari `on_the_way`) dengan "Saya Sudah Tiba"; panel `partner_arrived` dengan countdown, klaim terkunci sebelum timeout, tombol klaim merah dengan peringatan sanksi |
+| `frontend/src/features/orders/components/OrderStatusBadge.jsx` | Tambah `partner_arrived`, `pending_customer_confirm`, `refunded` |
+| `frontend/src/features/orders/api.js` | Tambah `partnerArriveRequest`, `claimAbsentRequest`, `customerAtLocationRequest` |
+
+---
+
+## Hasil Verifikasi Akhir
+
+| Item | Hasil |
+|---|---|
+| `php artisan test --compact` (12 test, 69 assertion) | **Lulus** |
+| `vendor/bin/pint --dirty` | **Passed** |
+| `npm run build` | **Berhasil** (exit 0) |
+| `php artisan db:seed` | **Bersih** (tanpa pesanan) |
+| `php artisan migrate --no-interaction` | **Semua migrasi berhasil** |
+
+**Uji regresi singkat (manual):**
+
+| Fitur | Status |
+|---|---|
+| Login Customer/Mitra/Admin | Tidak terganggu |
+| Katalog dan pencarian | Tidak terganggu |
+| Checkout (tanpa form alamat) | Berfungsi — pratinjau lokasi dari profil |
+| Blokir checkout bila lokasi belum lengkap | Berfungsi — HTTP 422 + tautan ke Profil |
+| Halaman saldo Mitra 3 tab | Berfungsi — data dari seeder `WithdrawalSeeder` |
+| Tab "Dalam Perjalanan" mencakup `partner_arrived` | Berfungsi |
+| `startWork` hanya dari `partner_arrived` | Berfungsi |
+| Chat, profil, penarikan, webhook | Tidak terganggu |
+
+---
+
+## Keterbatasan dan Saran Tahap Berikutnya
+
+1. **Verifikasi foto klaim** — saat ini klaim hanya dijaga radius + waktu tunggu. Tambah wajib foto saat klaim untuk mencegah penyalahgunaan.
+2. **Bantahan Customer** — Customer tidak dapat membantah klaim Mitra. Perlu panel Admin untuk sengketa.
+3. **Geocoding alamat profil** — perubahan alamat teks Customer tidak memperbarui koordinat otomatis (geocoding tidak diimplementasikan). Koordinat hanya diperbarui via tombol "Gunakan lokasi saat ini".
+4. **Halaman saldo rinci Mitra** — kolom `address` dan `city` di `partner_profiles` tidak dipakai di endpoint baru. Dapat ditampilkan di detail transaksi bila diperlukan.
+5. **Penarikan untuk tipe `partner_compensation`** — saldo dari kompensasi sudah masuk ledger dan dapat langsung ditarik, tidak perlu kode khusus.
+6. **Perpanjangan waktu tunggu** — belum ada. Customer tidak dapat meminta waktu tambahan.
+7. **Penghitung pelanggaran** — klaim palsu hanya diberi peringatan teks. Perlu counter di DB dan mekanisme sanksi otomatis.
+
+---
+
+*Laporan penyempurnaan lanjutan ditulis 12 Desember 2026.*
