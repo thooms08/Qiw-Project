@@ -161,17 +161,6 @@ class OrderController extends Controller
                     'message' => "Kamu sudah membatalkan {$cancelToday} pesanan hari ini. Coba lagi besok.",
                 ], 422);
             }
-
-            // Batasi jumlah order aktif
-            $maxActive = AppSetting::getInt('max_active_orders_per_customer', 3);
-            $activeCount = Order::where('customer_id', $customer->id)
-                ->whereIn('status', ['waiting_payment', 'waiting_confirmation', 'on_the_way', 'in_progress'])
-                ->count();
-            if ($activeCount >= $maxActive) {
-                return response()->json([
-                    'message' => "Kamu sudah memiliki {$activeCount} pesanan aktif. Selesaikan atau batalkan pesanan yang ada sebelum membuat pesanan baru.",
-                ], 422);
-            }
         }
 
         // Ambil layanan (backend hitung ulang tarif)

@@ -6,4 +6,5 @@ enum Role: string
 {
     case Customer = 'customer';
     case Partner = 'partner';
+    case Admin = 'admin';
 }

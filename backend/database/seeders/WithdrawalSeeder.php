@@ -10,12 +10,9 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 /**
- * Data dummy untuk menguji fitur penarikan saldo Mitra:
- * - Rekening tersimpan untuk beberapa Mitra
- * - Mitra dengan saldo di atas batas minimum
- * - Mitra dengan saldo di bawah batas minimum
- * - Riwayat penarikan (berhasil, gagal, diproses)
- * Tidak memanggil Xendit sungguhan.
+ * Data dummy untuk fitur saldo dan penarikan Mitra.
+ * Tidak bergantung pada OrderSeeder — saldo diisi lewat entri ledger mandiri.
+ * Idempoten: pakai firstOrCreate / try-catch pada addEntry.
  */
 class WithdrawalSeeder extends Seeder
 {
@@ -23,65 +20,63 @@ class WithdrawalSeeder extends Seeder
 
     public function run(): void
     {
-        // Ambil beberapa Mitra dari seeder
         $slamet = User::where('email', 'slamet@qiw.test')->first();
         $bambang = User::where('email', 'bambang@qiw.test')->first();
         $dewi = User::where('email', 'dewi@qiw.test')->first();
 
         if (! $slamet) {
-            $this->command?->warn('WithdrawalSeeder: mitra slamet tidak ditemukan.');
+            $this->command?->warn('WithdrawalSeeder: mitra slamet tidak ditemukan. Pastikan PartnerSeeder sudah dijalankan.');
 
             return;
         }
 
         // --- Rekening tersimpan ---
 
-        // Slamet: satu rekening BCA (default) + satu OVO
         $this->upsertAccount($slamet->id, 'BCA', 'bank', '1234567890', '7890', 'Slamet Riyadi', false);
         $this->upsertAccount($slamet->id, 'OVO', 'ewallet', '08123456789', '6789', 'Slamet Riyadi', false);
 
-        // Set BCA sebagai default Slamet
         PartnerBankAccount::where('user_id', $slamet->id)->update(['is_default' => false]);
         PartnerBankAccount::where('user_id', $slamet->id)->where('channel_code', 'BCA')->update(['is_default' => true]);
 
-        // Bambang: satu rekening Mandiri
         if ($bambang) {
             $this->upsertAccount($bambang->id, 'MANDIRI', 'bank', '0987654321', '4321', 'Bambang Kurniawan', true);
         }
 
-        // --- Saldo Mitra via ledger ---
+        // --- Saldo Mitra via ledger (order_id = null — tidak terikat pesanan dummy) ---
 
-        // Slamet: saldo di atas minimum (200.000)
-        $this->addLedger($slamet->id, 'commission', 300000, 'Komisi pesanan QIW-SEED-07', 'seed_wd_slamet_1');
-        $this->addLedger($slamet->id, 'commission', 150000, 'Komisi pesanan QIW-SEED-08', 'seed_wd_slamet_2');
-        // Kurangi karena ada riwayat penarikan berhasil
-        $this->addLedger($slamet->id, 'withdrawal_hold', -200000, 'Penarikan (ditahan) - dummy', 'seed_wd_slamet_hold_1');
-        $this->addLedger($slamet->id, 'withdrawal_reversal', 200000, 'Pembalikan penarikan gagal', 'seed_wd_slamet_rev_1');
+        // Slamet: saldo 450.000 (di atas minimum 50.000)
+        $this->addLedger($slamet->id, 'dp_net_credit', 300000, 'DP bersih order (data uji)', 'seed_slamet_earn_1');
+        $this->addLedger($slamet->id, 'dp_net_credit', 150000, 'DP bersih order (data uji)', 'seed_slamet_earn_2');
+        // Riwayat penarikan yang sudah diselesaikan (hold + reversal = net 0, penarikan succeed tercatat terpisah)
+        $this->addLedger($slamet->id, 'withdrawal_hold', -200000, 'Penarikan Rp 200.000 (ditahan)', 'seed_slamet_hold_1');
+        $this->addLedger($slamet->id, 'withdrawal_reversal', 200000, 'Pembalikan penarikan gagal', 'seed_slamet_rev_1');
+        // Saldo akhir Slamet: 450.000
 
-        // Bambang: saldo di bawah minimum (20.000 < 50.000)
+        // Bambang: saldo 20.000 (di bawah minimum Rp 50.000)
         if ($bambang) {
-            $this->addLedger($bambang->id, 'commission', 20000, 'Komisi pesanan dummy', 'seed_wd_bambang_1');
+            $this->addLedger($bambang->id, 'dp_net_credit', 20000, 'DP bersih order (data uji)', 'seed_bambang_earn_1');
         }
 
-        // Dewi: saldo di atas minimum (120.000) + tagihan komisi tunai (negatif)
+        // Dewi: saldo 150.000 tetapi ada tagihan komisi tunai 80.000 → can_withdraw=false
         if ($dewi) {
-            $this->addLedger($dewi->id, 'commission', 150000, 'Komisi pesanan dummy', 'seed_wd_dewi_1');
-            $this->addLedger($dewi->id, 'cash_commission_owed', -80000, 'Tagihan komisi tunai', 'seed_wd_dewi_cash_1');
+            $this->addLedger($dewi->id, 'dp_net_credit', 150000, 'DP bersih order (data uji)', 'seed_dewi_earn_1');
+            $this->addLedger($dewi->id, 'cash_commission', -80000, 'Komisi tunai belum dilunasi (data uji)', 'seed_dewi_cash_1');
         }
 
         // --- Riwayat penarikan Slamet ---
 
         $bcaAccount = PartnerBankAccount::where('user_id', $slamet->id)->where('channel_code', 'BCA')->first();
 
-        // Penarikan berhasil (lama)
-        $this->upsertWithdrawal($slamet->id, $bcaAccount?->id, 'QIW-WD-SEED-001', 'BCA', 'bank', '7890', 'Slamet Riyadi',
-            200000, 'succeeded', 'DUMMY-DISB-001');
+        $this->upsertWithdrawal(
+            $slamet->id, $bcaAccount?->id, 'QIW-WD-SEED-001', 'BCA', 'bank', '7890', 'Slamet Riyadi',
+            200000, 'succeeded', 'DUMMY-DISB-001'
+        );
+        $this->upsertWithdrawal(
+            $slamet->id, $bcaAccount?->id, 'QIW-WD-SEED-002', 'BCA', 'bank', '7890', 'Slamet Riyadi',
+            100000, 'failed', 'DUMMY-DISB-002', 'Nomor rekening tidak valid.'
+        );
 
-        // Penarikan gagal
-        $this->upsertWithdrawal($slamet->id, $bcaAccount?->id, 'QIW-WD-SEED-002', 'BCA', 'bank', '7890', 'Slamet Riyadi',
-            100000, 'failed', 'DUMMY-DISB-002', 'Nomor rekening tidak valid.');
-
-        $this->command?->info('WithdrawalSeeder: rekening dan riwayat penarikan dummy dibuat.');
+        $this->command?->info('WithdrawalSeeder: rekening dan entri saldo dummy dibuat.');
     }
 
     private function upsertAccount(
@@ -111,11 +106,10 @@ class WithdrawalSeeder extends Seeder
         try {
             PartnerLedger::addEntry($partnerId, null, $type, $amount, $description, $key);
         } catch (\Throwable) {
-            // Sudah ada (re-seed)
+            // Sudah ada (re-seed idempoten)
         }
     }
 
-    /** @param string|null $xenditId */
     private function upsertWithdrawal(
         int $partnerId,
         ?int $bankAccountId,
