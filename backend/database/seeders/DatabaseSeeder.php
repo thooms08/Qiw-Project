@@ -30,5 +30,6 @@ class DatabaseSeeder extends Seeder
 
         $this->call([OrderSeeder::class]);
         $this->call([WithdrawalSeeder::class]);
+        $this->call([AdminSeeder::class]);
     }
 }

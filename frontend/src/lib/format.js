@@ -40,3 +40,34 @@ export function formatDuration(value, unit) {
   const label = UNIT_LABELS[unit] ?? 'jam';
   return `${value} ${label}`;
 }
+
+/**
+ * Format timestamp ISO menjadi waktu Asia/Jakarta (WIB).
+ */
+export function formatWibDateTime(isoString) {
+  if (!isoString) return '-';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '-';
+  const formatted = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+  return `${formatted} WIB`;
+}
+
+export function formatWibDate(isoString) {
+  if (!isoString) return '-';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '-';
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+}

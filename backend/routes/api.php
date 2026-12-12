@@ -1,12 +1,15 @@
 <?php
 
 use App\Http\Controllers\AdditionalProofController;
+use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminRegistrationController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BankAccountController;
 use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\NikController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderProofController;
 use App\Http\Controllers\Partner\AuthPartnerController;
@@ -285,4 +288,40 @@ Route::prefix('xendit')->group(function () {
     Route::post('/webhook/invoice', [XenditWebhookController::class, 'invoice'])->name('xendit.webhook.invoice');
     Route::post('/webhook/refund', [XenditWebhookController::class, 'refund'])->name('xendit.webhook.refund');
     Route::post('/webhook/disbursement', [WithdrawalController::class, 'webhook'])->name('xendit.webhook.disbursement');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Notifikasi dalam aplikasi
+|--------------------------------------------------------------------------
+*/
+Route::middleware('auth:sanctum')->prefix('notifications')->group(function () {
+    Route::get('/', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.readAll');
+    Route::post('/{id}/read', [NotificationController::class, 'markRead'])
+        ->whereNumber('id')
+        ->name('notifications.read');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Panel Admin (khusus role admin + Gate izin)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(function () {
+    Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
+
+    Route::get('/registrations', [AdminRegistrationController::class, 'index'])->name('admin.registrations.index');
+    Route::get('/registrations/{id}', [AdminRegistrationController::class, 'show'])
+        ->whereNumber('id')
+        ->name('admin.registrations.show');
+    Route::get('/registrations/{id}/files/{fileId}', [AdminRegistrationController::class, 'serveFile'])
+        ->whereNumber(['id', 'fileId'])
+        ->name('admin.registrations.file');
+    Route::post('/registrations/{id}/approve', [AdminRegistrationController::class, 'approve'])
+        ->whereNumber('id')
+        ->name('admin.registrations.approve');
+    Route::post('/registrations/{id}/reject', [AdminRegistrationController::class, 'reject'])
+        ->whereNumber('id')
+        ->name('admin.registrations.reject');
 });

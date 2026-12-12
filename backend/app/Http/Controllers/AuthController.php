@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -20,11 +21,22 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $throttleKey = 'login:'.strtolower($credentials['email']).'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
+            return response()->json([
+                'message' => 'Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.',
+            ], 429);
+        }
+
         if (! Auth::attempt($credentials)) {
+            RateLimiter::hit($throttleKey, 60);
+
             throw ValidationException::withMessages([
                 'email' => ['Email atau password salah. Periksa kembali dan coba lagi.'],
             ]);
         }
+
+        RateLimiter::clear($throttleKey);
 
         /** @var User $user */
         $user = Auth::user();
@@ -51,7 +63,6 @@ class AuthController extends Controller
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();
-
 
         return response()->json(['message' => 'Berhasil keluar.']);
     }
