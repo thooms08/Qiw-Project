@@ -100,6 +100,12 @@ export async function deleteProofRequest(proofId) {
   await api.delete(`/profile/proofs/${proofId}`);
 }
 
+/** Perbarui lokasi Customer (koordinat + alamat). */
+export async function updateLocationRequest(payload) {
+  const { data } = await api.patch('/profile/location', payload);
+  return data;
+}
+
 /** Provinsi. */
 export async function getProvincesRequest() {
   const { data } = await api.get('/regions/provinces');

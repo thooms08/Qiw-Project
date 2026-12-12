@@ -44,6 +44,14 @@ class OrderCheckoutAndXenditTest extends TestCase
             'password' => bcrypt('password'),
             'role' => Role::Customer,
             'email_verified_at' => now(),
+            // Lokasi profil Customer wajib lengkap sejak Tahap B
+            'location_province_code' => '34',
+            'location_province_name' => 'Daerah Istimewa Yogyakarta',
+            'location_regency_code' => '34.71',
+            'location_regency_name' => 'Kota Yogyakarta',
+            'location_address_detail' => 'Jl. Uji Coba No. 10',
+            'location_latitude' => -7.7956,
+            'location_longitude' => 110.3695,
         ]);
 
         $this->partner = User::create([
@@ -95,14 +103,8 @@ class OrderCheckoutAndXenditTest extends TestCase
             'duration' => 1,
             'price_unit' => 'day',
             'schedule_type' => 'asap',
-            'location_province_code' => '34',
-            'location_province_name' => 'Daerah Istimewa Yogyakarta',
-            'location_regency_code' => '34.71',
-            'location_regency_name' => 'Kota Yogyakarta',
-            'location_address_detail' => 'Jl. Uji Coba No. 10',
-            'location_latitude' => -7.7956,
-            'location_longitude' => 110.3695,
             'tos_agreed' => true,
+            // Lokasi diambil dari profil Customer — tidak perlu kirim dari frontend lagi
         ], $overrides);
     }
 

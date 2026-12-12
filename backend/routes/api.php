@@ -48,6 +48,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/profile/info', [ProfileController::class, 'updateInfo'])->name('profile.info');
     Route::patch('/profile/domicile', [ProfileController::class, 'updateDomicile'])->name('profile.domicile');
     Route::patch('/profile/physical', [ProfileController::class, 'updatePhysical'])->name('profile.physical');
+    Route::patch('/profile/location', [ProfileController::class, 'updateLocation'])->name('profile.location');
 
     Route::get('/profile/username/check', [ProfileUsernameController::class, 'check'])->name('profile.username.check');
     Route::patch('/profile/username', [ProfileUsernameController::class, 'update'])->name('profile.username.update');

@@ -47,6 +47,17 @@ class ProfileSeeder extends Seeder
                 'phone_whatsapp' => '6281234567890',
                 'username' => $customer->username ?? 'budi_santoso',
                 'display_name' => 'Budi Santoso',
+                // Lokasi lengkap — wajib ada sejak Tahap B agar bisa memesan
+                'location_province_code' => '34',
+                'location_province_name' => 'Daerah Istimewa Yogyakarta',
+                'location_regency_code' => '34.71',
+                'location_regency_name' => 'Kota Yogyakarta',
+                'location_district_code' => '34.71.01',
+                'location_district_name' => 'Danurejan',
+                'location_address_detail' => 'Jl. Mangkubumi No. 10, RT 02 RW 05',
+                'location_landmark' => 'Dekat Tugu Yogyakarta',
+                'location_latitude' => -7.7956,
+                'location_longitude' => 110.3695,
             ]);
         }
 
@@ -90,6 +101,7 @@ class ProfileSeeder extends Seeder
                 'phone_whatsapp' => '6281111111111',
                 'role' => Role::Customer,
                 'profile' => null,
+                // Sengaja tanpa lokasi — contoh Customer yang akan diblokir saat memesan
             ],
             [
                 'name' => 'Ahmad Teknisi',
