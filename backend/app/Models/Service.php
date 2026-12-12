@@ -53,15 +53,19 @@ class Service extends Model
     }
 
     /**
-     * Cakupan: hanya layanan dari mitra yang sudah terverifikasi.
+     * Cakupan: hanya layanan dari mitra yang sudah terverifikasi dan tidak ditangguhkan.
      * Layanan milik mitra tanpa profil atau belum terverifikasi tidak boleh tampil.
      */
     public function scopeVerifiedPartner(Builder $query): Builder
     {
         // Status mitra: 'verified' di partner_profiles (branch lama) ATAU
         // 'approved' yang dipakai oleh kode baru. Cek keduanya agar kompatibel.
-        return $query->whereHas('partner.profile', function (Builder $q): void {
-            $q->whereIn('verification_status', ['verified', 'approved']);
+        return $query->whereHas('partner', function (Builder $q): void {
+            $q->where(function ($inner): void {
+                $inner->whereNull('is_suspended')->orWhere('is_suspended', false);
+            })->whereHas('profile', function (Builder $pq): void {
+                $pq->whereIn('verification_status', ['verified', 'approved']);
+            });
         });
     }
 

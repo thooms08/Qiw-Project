@@ -14,7 +14,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'display_name', 'email', 'password', 'role', 'username', 'phone_whatsapp', 'photo_path', 'username_changed_count'])]
+#[Fillable(['name', 'display_name', 'email', 'password', 'role', 'username', 'phone_whatsapp', 'photo_path', 'username_changed_count', 'is_suspended', 'suspension_reason', 'suspended_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -28,6 +28,8 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => Role::class,
             'username_changed_count' => 'integer',
+            'is_suspended' => 'boolean',
+            'suspended_at' => 'datetime',
         ];
     }
 

@@ -31,6 +31,13 @@ import AdminLayout from './features/admin/AdminLayout';
 import AdminDashboardPage from './features/admin/pages/AdminDashboardPage';
 import AdminRegistrationsPage from './features/admin/pages/AdminRegistrationsPage';
 import AdminRegistrationDetailPage from './features/admin/pages/AdminRegistrationDetailPage';
+import AdminProofsPage from './features/admin/pages/AdminProofsPage';
+import AdminUsersPage from './features/admin/pages/AdminUsersPage';
+import AdminOrdersPage from './features/admin/pages/AdminOrdersPage';
+import AdminRefundsPage from './features/admin/pages/AdminRefundsPage';
+import AdminSettingsPage from './features/admin/pages/AdminSettingsPage';
+import AdminAuditPage from './features/admin/pages/AdminAuditPage';
+import AdminWithdrawalsPage from './features/admin/pages/AdminWithdrawalsPage';
 
 function RootRedirect() {
   const { user, isLoading } = useAuth();
@@ -125,6 +132,13 @@ export default function App() {
             <Route index element={<AdminDashboardPage />} />
             <Route path="verifikasi-mitra" element={<AdminRegistrationsPage />} />
             <Route path="verifikasi-mitra/:id" element={<AdminRegistrationDetailPage />} />
+            <Route path="bukti-tambahan" element={<AdminProofsPage />} />
+            <Route path="pengguna" element={<AdminUsersPage />} />
+            <Route path="order" element={<AdminOrdersPage />} />
+            <Route path="refund" element={<AdminRefundsPage />} />
+            <Route path="pengaturan" element={<AdminSettingsPage />} />
+            <Route path="audit" element={<AdminAuditPage />} />
+            <Route path="penarikan" element={<AdminWithdrawalsPage />} />
           </Route>
 
           <Route path="*" element={<RootRedirect />} />

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'amount', 'reason', 'status',
     'xendit_refund_id', 'xendit_reference_id',
     'failure_reason', 'xendit_response', 'processed_at',
+    'admin_reference', 'admin_note', 'marked_done_by', 'marked_done_at',
 ])]
 class Refund extends Model
 {
@@ -19,6 +20,7 @@ class Refund extends Model
         return [
             'amount' => 'integer',
             'processed_at' => 'datetime',
+            'marked_done_at' => 'datetime',
             'xendit_response' => 'array',
         ];
     }

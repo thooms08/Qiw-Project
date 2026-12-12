@@ -41,6 +41,15 @@ class AuthController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
+        // Tolak akun yang ditangguhkan (kecuali Admin tidak bisa ditangguhkan)
+        if ($user->is_suspended) {
+            Auth::logout();
+
+            return response()->json([
+                'message' => 'Akun Anda sedang ditangguhkan. Hubungi layanan bantuan QIW untuk informasi lebih lanjut.',
+            ], 403);
+        }
+
         // Hapus token lama (single-session per perangkat)
         $user->tokens()->delete();
 
