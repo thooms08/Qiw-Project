@@ -1,30 +1,39 @@
 import { useState } from 'react';
-import { ImageOff } from 'lucide-react';
+import { Briefcase } from 'lucide-react';
 
 /**
- * Gambar layanan dengan fallback halus bila gagal dimuat.
+ * Gambar layanan dengan shimmer saat loading dan fallback rapi bila gagal dimuat.
  */
 export default function ServiceImage({ src, alt, className = '' }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   if (!src || failed) {
     return (
       <div
-        className={`flex items-center justify-center bg-surface ${className}`}
+        className={`flex flex-col items-center justify-center gap-1.5 bg-link-light text-link ${className}`}
         aria-hidden="true"
       >
-        <ImageOff size={24} className="text-ink-300" strokeWidth={1.75} />
+        <Briefcase size={24} strokeWidth={1.75} />
       </div>
     );
   }
 
   return (
-    <img
-      src={src}
-      alt={alt}
-      loading="lazy"
-      onError={() => setFailed(true)}
-      className={`object-cover ${className}`}
-    />
+    <div className={`relative overflow-hidden bg-surface ${className}`}>
+      {!loaded && (
+        <div className="absolute inset-0 animate-pulse bg-surface" aria-hidden="true" />
+      )}
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailed(true)}
+        className={`h-full w-full object-cover transition-opacity duration-300 ${
+          loaded ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+    </div>
   );
 }

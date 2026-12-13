@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle, Info, Loader2 } from 'lucide-react';
+import { useCallback, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle, Info, Loader2 } from 'lucide-react';
 import Input from '../../../components/ui/Input';
 import Alert from '../../../components/ui/Alert';
 import RegionSelect from '../components/RegionSelect';
-import { checkNikRequest, saveStep3Request } from '../api';
+import { checkNikRequest } from '../api';
 
 /** Jenis kelamin dari kode API → label */
 const GENDER_LABEL = { L: 'Laki-laki', P: 'Perempuan' };
@@ -49,19 +49,6 @@ export default function Step3Identity({ registration, onNext, onBack }) {
     setFieldErrors((p) => ({ ...p, [field]: undefined }));
   };
 
-  // Auto-cek NIK saat 16 digit lengkap
-  const handleNikChange = (e) => {
-    const val = e.target.value.replace(/\D/g, '').slice(0, 16);
-    setNik(val);
-    setNikStatus('idle');
-    setNikMsg('');
-
-    if (val.length === 16) {
-      window.clearTimeout(nikDebounceRef.current);
-      nikDebounceRef.current = window.setTimeout(() => checkNik(val), 500);
-    }
-  };
-
   const checkNik = useCallback(async (value) => {
     nikAbortRef.current?.abort();
     const controller = new AbortController();
@@ -104,8 +91,6 @@ export default function Step3Identity({ registration, onNext, onBack }) {
         const provinceCode = parts[0];
         const regencyCode = parts.length >= 2 ? result.region_code : null;
 
-        // Muat provinsi dari cache (komponen RegionSelect menanganinya)
-        // Kirim sinyal ke RegionSelect lewat state awal
         setRegion((prev) => ({
           ...prev,
           province: { code: provinceCode, name: result.province_name ?? '' },
@@ -124,6 +109,19 @@ export default function Step3Identity({ registration, onNext, onBack }) {
       }
     }
   }, []);
+
+  // Auto-cek NIK saat 16 digit lengkap
+  const handleNikChange = (e) => {
+    const val = e.target.value.replace(/\D/g, '').slice(0, 16);
+    setNik(val);
+    setNikStatus('idle');
+    setNikMsg('');
+
+    if (val.length === 16) {
+      window.clearTimeout(nikDebounceRef.current);
+      nikDebounceRef.current = window.setTimeout(() => checkNik(val), 500);
+    }
+  };
 
   const validate = () => {
     const errs = {};
@@ -172,10 +170,12 @@ export default function Step3Identity({ registration, onNext, onBack }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
       <div>
-        <h2 className="text-xl font-extrabold tracking-tight text-ink-900">Identitas & alamat KTP</h2>
-        <p className="mt-1 text-sm text-ink-500">Isi sesuai data di KTP kamu.</p>
+        <h2 className="text-xl font-extrabold tracking-tight text-ink-900 sm:text-2xl">
+          Identitas & alamat KTP
+        </h2>
+        <p className="mt-1 text-sm text-ink-500">Isi sesuai data yang tertera pada KTP kamu.</p>
       </div>
 
       {generalError && <Alert variant="error">{generalError}</Alert>}
@@ -210,12 +210,8 @@ export default function Step3Identity({ registration, onNext, onBack }) {
         {fieldErrors.nik && <p role="alert" className="text-sm text-danger">{fieldErrors.nik}</p>}
         {nikStatus === 'error' && nikMsg && (
           <p role="alert" className="flex items-start gap-1.5 text-sm text-danger">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
-              fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-              className="mt-0.5 shrink-0" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" />
-            </svg>
-            {nikMsg}
+            <AlertCircle size={15} strokeWidth={2} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>{nikMsg}</span>
           </p>
         )}
         {nikStatus === 'ok' && (
@@ -288,8 +284,8 @@ export default function Step3Identity({ registration, onNext, onBack }) {
       </div>
 
       {/* Alamat KTP */}
-      <div className="border-t border-line pt-4">
-        <p className="mb-4 text-base font-bold text-ink-900">Alamat KTP</p>
+      <div className="rounded-2xl bg-surface p-4 sm:p-5">
+        <p className="mb-4 text-base font-bold text-ink-900">Alamat sesuai KTP</p>
         <RegionSelect
           value={region}
           onChange={setRegion}

@@ -70,7 +70,7 @@ class CatalogSeeder extends Seeder
             ],
             'types' => [
                 ['slug' => 'kesehatan-pelayanan', 'name' => 'Kesehatan & Pelayanan', 'icon' => 'heart-pulse'],
-                ['slug' => 'teknologi-pemrograman', 'name' => 'Teknologi & Pemrograman', 'icon' => 'laptop'],
+                ['slug' => 'teknologi-pemrograman', 'name' => 'Teknologi Manufaktur', 'icon' => 'laptop'],
                 ['slug' => 'manajemen-akuntansi', 'name' => 'Manajemen & Akuntansi', 'icon' => 'briefcase'],
             ],
         ],

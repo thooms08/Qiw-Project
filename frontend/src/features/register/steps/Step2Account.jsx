@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import Input from '../../../components/ui/Input';
 import Alert from '../../../components/ui/Alert';
 import { registerPartnerRequest } from '../api';
@@ -74,10 +74,14 @@ export default function Step2Account({ onNext }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
       <div>
-        <h2 className="text-xl font-extrabold tracking-tight text-ink-900">Buat akun Mitra</h2>
-        <p className="mt-1 text-sm text-ink-500">Email dan password ini dipakai untuk masuk ke QIW.</p>
+        <h2 className="text-xl font-extrabold tracking-tight text-ink-900 sm:text-2xl">
+          Buat akun Mitra
+        </h2>
+        <p className="mt-1 text-sm text-ink-500">
+          Email dan password ini dipakai untuk masuk ke akun Mitra QIW.
+        </p>
       </div>
 
       {generalError && <Alert variant="error">{generalError}</Alert>}
@@ -127,18 +131,22 @@ export default function Step2Account({ onNext }) {
             <button
               type="button"
               onClick={() => setShowPass((v) => !v)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-ink-500 hover:text-ink-700"
+              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-surface hover:text-ink-700"
               aria-label={showPass ? 'Sembunyikan password' : 'Tampilkan password'}
             >
               {showPass ? <EyeOff size={18} strokeWidth={1.75} /> : <Eye size={18} strokeWidth={1.75} />}
             </button>
           </div>
-          {fieldErrors.password && <p className="text-sm text-danger">{fieldErrors.password}</p>}
+          {fieldErrors.password ? (
+            <p className="text-sm text-danger">{fieldErrors.password}</p>
+          ) : (
+            <p className="text-xs text-ink-500">Minimal 8 karakter dengan kombinasi huruf dan angka.</p>
+          )}
         </div>
         <Input
           id="password_confirmation"
           name="password_confirmation"
-          type="password"
+          type={showPass ? 'text' : 'password'}
           label="Konfirmasi password"
           placeholder="Ulangi password"
           required
@@ -152,9 +160,10 @@ export default function Step2Account({ onNext }) {
       <button
         type="submit"
         disabled={submitting}
-        className="h-12 w-full rounded-btn bg-brand text-base font-semibold text-white transition-all hover:bg-brand-hover active:scale-[0.98] disabled:opacity-50"
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-btn bg-brand text-base font-semibold text-white transition-all hover:bg-brand-hover active:scale-[0.98] disabled:opacity-50"
       >
-        {submitting ? 'Membuat akun...' : 'Buat akun dan lanjut'}
+        <span>{submitting ? 'Membuat akun...' : 'Buat akun dan lanjut'}</span>
+        {!submitting && <ArrowRight size={18} strokeWidth={2} aria-hidden="true" />}
       </button>
     </form>
   );

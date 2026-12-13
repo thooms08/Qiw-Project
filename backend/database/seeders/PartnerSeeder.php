@@ -7,6 +7,7 @@ use App\Models\PartnerCertificate;
 use App\Models\PartnerMedia;
 use App\Models\PartnerProfile;
 use App\Models\PartnerRegistration;
+use App\Models\ServiceType;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -52,34 +53,45 @@ class PartnerSeeder extends Seeder
      * @var array<int, array<string, mixed>>
      */
     private array $partners = [
-        // Kategori umum: otomatis terverifikasi
-        ['name' => 'Slamet Riyadi',    'email' => 'slamet@qiw.test',   'img' => 12, 'city' => 'Kota Yogyakarta', 'lat' => -7.7956, 'lng' => 110.3695, 'exp' => 8,  'jobs' => 126],
-        ['name' => 'Bambang Kurniawan', 'email' => 'bambang@qiw.test',  'img' => 33, 'city' => 'Sleman',           'lat' => -7.7295, 'lng' => 110.3865, 'exp' => 5,  'jobs' => 84],
-        ['name' => 'Joko Susilo',      'email' => 'joko@qiw.test',     'img' => 51, 'city' => 'Bantul',           'lat' => -7.8884, 'lng' => 110.3283, 'exp' => 3,  'jobs' => 41],
-        ['name' => 'Parto Wijaya',     'email' => 'parto@qiw.test',    'img' => 60, 'city' => 'Sleman',           'lat' => -7.7596, 'lng' => 110.4177, 'exp' => 10, 'jobs' => 158],
+        // Kategori umum
+        ['name' => 'Slamet Riyadi', 'email' => 'slamet@qiw.test', 'phone' => '6281227000101', 'gender' => 'L', 'birth_date' => '1988-05-12', 'type' => 'kuli-bangunan', 'img' => 12, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.7956, 'lng' => 110.3695, 'exp' => 8, 'jobs' => 126, 'status' => 'verified'],
+        ['name' => 'Bambang Kurniawan', 'email' => 'bambang@qiw.test', 'phone' => '6281227000102', 'gender' => 'L', 'birth_date' => '1991-08-20', 'type' => 'kuli-angkut', 'img' => 33, 'city' => 'Kabupaten Sleman', 'regency_code' => '34.04', 'lat' => -7.7295, 'lng' => 110.3865, 'exp' => 5, 'jobs' => 84, 'status' => 'verified'],
+        ['name' => 'Joko Susilo', 'email' => 'joko@qiw.test', 'phone' => '6281227000103', 'gender' => 'L', 'birth_date' => '1994-03-14', 'type' => 'kuli-serabutan', 'img' => 51, 'city' => 'Kabupaten Bantul', 'regency_code' => '34.02', 'lat' => -7.8884, 'lng' => 110.3283, 'exp' => 3, 'jobs' => 41, 'status' => 'verified'],
+        ['name' => 'Parto Wijaya', 'email' => 'parto@qiw.test', 'phone' => '6281227000104', 'gender' => 'L', 'birth_date' => '1985-11-02', 'type' => 'kuli-bangunan', 'img' => 60, 'city' => 'Kabupaten Sleman', 'regency_code' => '34.04', 'lat' => -7.7596, 'lng' => 110.4177, 'exp' => 10, 'jobs' => 158, 'status' => 'verified'],
 
-        // Kategori menengah: semua disetujui admin
-        ['name' => 'Dewi Lestari',     'email' => 'dewi@qiw.test',     'img' => 44, 'city' => 'Kota Yogyakarta', 'lat' => -7.7812, 'lng' => 110.3634, 'exp' => 6,  'jobs' => 203],
-        ['name' => 'Agus Prasetyo',    'email' => 'agus@qiw.test',     'img' => 15, 'city' => 'Kota Yogyakarta', 'lat' => -7.8104, 'lng' => 110.3542, 'exp' => 12, 'jobs' => 310],
-        ['name' => 'Hendra Gunawan',   'email' => 'hendra@qiw.test',   'img' => 68, 'city' => 'Sleman',           'lat' => -7.7123, 'lng' => 110.4210, 'exp' => 9,  'jobs' => 174],
-        ['name' => 'Siti Rahmawati',   'email' => 'siti@qiw.test',     'img' => 47, 'city' => 'Kota Yogyakarta', 'lat' => -7.7982, 'lng' => 110.3762, 'exp' => 4,  'jobs' => 57],
+        // Kategori menengah: mayoritas disetujui admin, satu menunggu
+        ['name' => 'Dewi Lestari', 'email' => 'dewi@qiw.test', 'phone' => '6281227000105', 'gender' => 'P', 'birth_date' => '1992-07-19', 'type' => 'perawatan-pelayanan', 'img' => 44, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.7812, 'lng' => 110.3634, 'exp' => 6, 'jobs' => 203, 'status' => 'verified'],
+        ['name' => 'Agus Prasetyo', 'email' => 'agus@qiw.test', 'phone' => '6281227000106', 'gender' => 'L', 'birth_date' => '1984-01-25', 'type' => 'servis-elektronik-mesin', 'img' => 15, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.8104, 'lng' => 110.3542, 'exp' => 12, 'jobs' => 310, 'status' => 'verified'],
+        ['name' => 'Hendra Gunawan', 'email' => 'hendra@qiw.test', 'phone' => '6281227000107', 'gender' => 'L', 'birth_date' => '1989-09-09', 'type' => 'supir-kendaraan', 'img' => 68, 'city' => 'Kabupaten Sleman', 'regency_code' => '34.04', 'lat' => -7.7123, 'lng' => 110.4210, 'exp' => 9, 'jobs' => 174, 'status' => 'verified'],
+        ['name' => 'Siti Rahmawati', 'email' => 'siti@qiw.test', 'phone' => '6281227000108', 'gender' => 'P', 'birth_date' => '1995-04-30', 'type' => 'perawatan-pelayanan', 'img' => 47, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.7982, 'lng' => 110.3762, 'exp' => 4, 'jobs' => 57, 'status' => 'pending'],
 
-        // Kategori tinggi: semua disetujui admin
-        ['name' => 'Maya Anggraini',   'email' => 'maya@qiw.test',     'img' => 32, 'city' => 'Sleman',           'lat' => -7.7712, 'lng' => 110.3990, 'exp' => 7,  'jobs' => 92],
-        ['name' => 'Rizky Pratama',    'email' => 'rizky@qiw.test',    'img' => 11, 'city' => 'Sleman',           'lat' => -7.7463, 'lng' => 110.4265, 'exp' => 5,  'jobs' => 118],
-        ['name' => 'Budi Hartono',     'email' => 'hartono@qiw.test',  'img' => 59, 'city' => 'Bantul',           'lat' => -7.8250, 'lng' => 110.3400, 'exp' => 11, 'jobs' => 137],
-        ['name' => 'Andi Saputra',     'email' => 'andi@qiw.test',     'img' => 14, 'city' => 'Kota Yogyakarta', 'lat' => -7.7648, 'lng' => 110.4065, 'exp' => 2,  'jobs' => 19],
+        // Kategori tinggi: mayoritas disetujui admin, satu menunggu
+        ['name' => 'Maya Anggraini', 'email' => 'maya@qiw.test', 'phone' => '6281227000109', 'gender' => 'P', 'birth_date' => '1990-12-03', 'type' => 'kesehatan-pelayanan', 'img' => 32, 'city' => 'Kabupaten Sleman', 'regency_code' => '34.04', 'lat' => -7.7712, 'lng' => 110.3990, 'exp' => 7, 'jobs' => 92, 'status' => 'verified'],
+        ['name' => 'Rizky Pratama', 'email' => 'rizky@qiw.test', 'phone' => '6281227000110', 'gender' => 'L', 'birth_date' => '1993-06-17', 'type' => 'teknologi-pemrograman', 'img' => 11, 'city' => 'Kabupaten Sleman', 'regency_code' => '34.04', 'lat' => -7.7463, 'lng' => 110.4265, 'exp' => 5, 'jobs' => 118, 'status' => 'verified'],
+        ['name' => 'Budi Hartono', 'email' => 'hartono@qiw.test', 'phone' => '6281227000111', 'gender' => 'L', 'birth_date' => '1986-02-28', 'type' => 'manajemen-akuntansi', 'img' => 59, 'city' => 'Kabupaten Bantul', 'regency_code' => '34.02', 'lat' => -7.8250, 'lng' => 110.3400, 'exp' => 11, 'jobs' => 137, 'status' => 'verified'],
+        ['name' => 'Andi Saputra', 'email' => 'andi@qiw.test', 'phone' => '6281227000112', 'gender' => 'L', 'birth_date' => '1997-10-11', 'type' => 'teknologi-pemrograman', 'img' => 14, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.7648, 'lng' => 110.4065, 'exp' => 2, 'jobs' => 19, 'status' => 'pending'],
     ];
 
     public function run(): void
     {
         $videos = $this->videoUrls();
+        $serviceTypes = ServiceType::with('category')->get()->keyBy('slug');
 
         foreach ($this->partners as $index => $data) {
+            $status = $data['status'];
+            $serviceType = $serviceTypes->get($data['type']);
+            $nik = '34710112058800'.str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT);
+            $addressDetail = 'Jl. Kebenaran No. '.($index + 2).' RT 003/002';
+            $physicalAnswers = [
+                'experience_years' => $data['exp'],
+                'work_mode' => 'Datang ke lokasi',
+            ];
             $user = User::updateOrCreate(
                 ['email' => $data['email']],
                 [
                     'name' => $data['name'],
+                    'display_name' => $data['name'],
+                    'phone_whatsapp' => $data['phone'],
                     'password' => Hash::make('password'),
                     'role' => Role::Partner,
                     'email_verified_at' => now(),
@@ -89,12 +101,31 @@ class PartnerSeeder extends Seeder
             PartnerProfile::updateOrCreate(
                 ['user_id' => $user->id],
                 [
-                    'bio' => "Mitra QIW {$data['name']}, berpengalaman {$data['exp']} tahun di bidangnya. Melayani area {$data['city']} dan sekitarnya dengan penuh tanggung jawab.",
-                    'address' => 'Jl. Kebenaran No. '.($index + 2).", {$data['city']}",
-                    'city' => $data['city'],
+                    'legal_name' => $data['name'],
+                    'birth_place' => $data['city'],
+                    'birth_date' => $data['birth_date'],
+                    'gender' => $data['gender'],
+                    'nik_encrypted' => PartnerRegistration::encryptNik($nik),
+                    'nik_hash' => PartnerRegistration::nikHash($nik),
+                    'service_type' => $serviceType?->name ?? 'Tukang Bangunan',
+                    'service_category' => $serviceType?->category?->name ?? 'Kategori Umum',
+                    'service_category_risk' => $serviceType?->category?->risk_level ?? 'low',
+                    'ktp_province_code' => '34',
+                    'ktp_province_name' => 'Daerah Istimewa Yogyakarta',
+                    'ktp_regency_code' => $data['regency_code'],
+                    'ktp_regency_name' => $data['city'],
+                    'ktp_address_detail' => $addressDetail,
+                    'ktp_postal_code' => '55242',
+                    'domicile_same_as_ktp' => true,
+                    'domicile_province_code' => '34',
+                    'domicile_province_name' => 'Daerah Istimewa Yogyakarta',
+                    'domicile_regency_code' => $data['regency_code'],
+                    'domicile_regency_name' => $data['city'],
+                    'domicile_address_detail' => $addressDetail,
+                    'domicile_postal_code' => '55242',
+                    'physical_answers' => $physicalAnswers,
                     'latitude' => $data['lat'],
                     'longitude' => $data['lng'],
-                    'photo_url' => $this->avatar($data['img']),
                     'experience_years' => $data['exp'],
                     'completed_jobs' => $data['jobs'],
                     'verification_status' => 'verified',
@@ -102,16 +133,35 @@ class PartnerSeeder extends Seeder
                 ]
             );
 
-            // PartnerRegistration harus approved agar guard di frontend bisa masuk area mitra.
+            // Pastikan registrasi wizard partner juga tersinkron agar Mitra terverifikasi bisa langsung masuk ke dasbor /partner
             PartnerRegistration::updateOrCreate(
                 ['user_id' => $user->id],
                 [
-                    'status' => 'approved',
-                    'nik_encrypted' => PartnerRegistration::encryptNik('SEED-'.$user->id),
-                    'nik_hash' => PartnerRegistration::nikHash('SEED-'.$user->id),
+                    'service_type_id' => $serviceType?->id,
+                    'status' => $status === 'verified' ? 'approved' : 'pending',
+                    'nik_encrypted' => PartnerRegistration::encryptNik($nik),
+                    'nik_hash' => PartnerRegistration::nikHash($nik),
                     'full_name' => $data['name'],
-                    'submitted_at' => now()->subDays(30),
-                    'reviewed_at' => now()->subDays(25),
+                    'birth_place' => $data['city'],
+                    'birth_date' => $data['birth_date'],
+                    'gender' => $data['gender'],
+                    'ktp_province_code' => '34',
+                    'ktp_province_name' => 'Daerah Istimewa Yogyakarta',
+                    'ktp_regency_code' => $data['regency_code'],
+                    'ktp_regency_name' => $data['city'],
+                    'ktp_address_detail' => $addressDetail,
+                    'ktp_postal_code' => '55242',
+                    'domicile_same_as_ktp' => true,
+                    'domicile_province_code' => '34',
+                    'domicile_province_name' => 'Daerah Istimewa Yogyakarta',
+                    'domicile_regency_code' => $data['regency_code'],
+                    'domicile_regency_name' => $data['city'],
+                    'domicile_address_detail' => $addressDetail,
+                    'domicile_postal_code' => '55242',
+                    'physical_answers' => $physicalAnswers,
+                    'current_step' => 7,
+                    'submitted_at' => now()->subDays(15),
+                    'reviewed_at' => $status === 'verified' ? now()->subDays(10) : null,
                 ]
             );
 

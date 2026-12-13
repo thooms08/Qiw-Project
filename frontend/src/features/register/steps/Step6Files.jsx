@@ -51,13 +51,17 @@ export default function Step6Files({ registration, onNext, onBack }) {
   const kinds = Object.entries(requirements).filter(([, min]) => min > 0).map(([k]) => k);
   // Pastikan ktp dan selfie selalu tampil
   const allKinds = ['ktp', 'selfie', ...kinds.filter((k) => k !== 'ktp' && k !== 'selfie')];
+  const metKindsCount = allKinds.filter((kind) => isMet(kind)).length;
+  const progressPercent = allKinds.length > 0 ? Math.round((metKindsCount / allKinds.length) * 100) : 0;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5 sm:gap-6">
       <div>
-        <h2 className="text-xl font-extrabold tracking-tight text-ink-900">Validasi berkas</h2>
+        <h2 className="text-xl font-extrabold tracking-tight text-ink-900 sm:text-2xl">
+          Validasi berkas
+        </h2>
         <p className="mt-1 text-sm text-ink-500">
-          Unggah semua berkas yang diperlukan untuk jenis pekerjaan: <strong>{registration?.service_type?.name}</strong>.
+          Unggah seluruh berkas wajib untuk jenis pekerjaan: <strong>{registration?.service_type?.name}</strong>.
         </p>
       </div>
 
@@ -65,8 +69,19 @@ export default function Step6Files({ registration, onNext, onBack }) {
 
       {/* Checklist progres */}
       <div className="rounded-2xl bg-surface p-4">
-        <p className="mb-3 text-sm font-bold text-ink-900">Progres berkas</p>
-        <ul className="flex flex-col gap-2">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <p className="text-sm font-bold text-ink-900">Progres kelengkapan berkas</p>
+          <span className="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-bold text-ink-700">
+            {metKindsCount}/{allKinds.length} lengkap
+          </span>
+        </div>
+        <div className="mb-3 h-2 overflow-hidden rounded-full bg-line">
+          <div
+            className="h-full rounded-full bg-success transition-all duration-300"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {allKinds.map((kind) => {
             const min = requirements[kind] ?? 1;
             const count = fileCounts[kind] ?? 0;
@@ -76,8 +91,8 @@ export default function Step6Files({ registration, onNext, onBack }) {
                 {met
                   ? <CheckCircle size={16} strokeWidth={2} className="shrink-0 text-success" aria-hidden="true" />
                   : <Circle size={16} strokeWidth={2} className="shrink-0 text-ink-300" aria-hidden="true" />}
-                <span className={met ? 'text-ink-900' : 'text-ink-500'}>
-                  {KIND_META[kind]?.label ?? kind}: {count}/{min}
+                <span className={met ? 'font-medium text-ink-900' : 'text-ink-500'}>
+                  {KIND_META[kind]?.label ?? kind} ({count}/{min})
                 </span>
               </li>
             );
@@ -88,6 +103,8 @@ export default function Step6Files({ registration, onNext, onBack }) {
       {/* Slot unggah per jenis */}
       {allKinds.map((kind) => {
         const min = requirements[kind] ?? 1;
+        const count = fileCounts[kind] ?? 0;
+        const met = count >= min;
         const existing = files.filter((f) => f.kind === kind);
         const slots = Array.from({ length: Math.max(min, existing.length + (existing.length < min ? 1 : 0)) }, (_, i) => ({
           index: i,
@@ -95,13 +112,23 @@ export default function Step6Files({ registration, onNext, onBack }) {
         }));
 
         return (
-          <div key={kind} className="flex flex-col gap-3">
-            <p className="text-base font-bold text-ink-900">
-              {KIND_META[kind]?.label}
-              <span className="ml-1 text-sm font-normal text-ink-500">
-                (min. {min})
+          <div key={kind} className="flex flex-col gap-3 rounded-2xl border border-line bg-canvas p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-base font-bold text-ink-900">
+                {KIND_META[kind]?.label}
+                <span className="ml-1.5 text-xs font-medium text-ink-500">
+                  (min. {min})
+                </span>
+              </p>
+              <span
+                className={[
+                  'rounded-full px-2.5 py-0.5 text-xs font-bold',
+                  met ? 'bg-success/10 text-success' : 'bg-surface text-ink-500',
+                ].join(' ')}
+              >
+                {met ? 'Terpenuhi' : `${count}/${min}`}
               </span>
-            </p>
+            </div>
             {slots.map(({ index, file }) => (
               <FileUploadSlot
                 key={file?.id ?? `empty-${index}`}

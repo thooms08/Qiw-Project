@@ -4,14 +4,21 @@ import Alert from '../../../components/ui/Alert';
 import { submitRegistrationRequest } from '../api';
 
 const GENDER_LABEL = { L: 'Laki-laki', P: 'Perempuan' };
-const RISK_LABEL = { low: 'Kategori Umum', medium: 'Kategori Menengah', high: 'Kategori Berisiko Tinggi' };
+const RISK_LABEL = { low: 'Kategori Umum', medium: 'Kategori Menengah', high: 'Kategori Khusus' };
+const FILE_KIND_LABEL = {
+  ktp: 'Foto KTP',
+  selfie: 'Foto wajah (selfie)',
+  proof_photo: 'Foto bukti pekerjaan',
+  proof_video: 'Video bukti pekerjaan',
+  certificate: 'Bukti sertifikasi',
+};
 
 function ReviewRow({ label, value }) {
   if (!value) return null;
   return (
-    <div className="flex items-start justify-between gap-4 py-2.5 border-b border-line last:border-0">
-      <span className="text-sm text-ink-500 shrink-0 w-32">{label}</span>
-      <span className="text-sm font-semibold text-ink-900 text-right">{value}</span>
+    <div className="flex flex-col gap-0.5 border-b border-line py-2.5 last:border-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+      <span className="shrink-0 text-xs font-medium text-ink-500 sm:w-36 sm:text-sm">{label}</span>
+      <span className="text-sm font-semibold text-ink-900 sm:text-right">{value}</span>
     </div>
   );
 }
@@ -19,7 +26,7 @@ function ReviewRow({ label, value }) {
 /**
  * Langkah 7: Tinjau & kirim.
  */
-export default function Step7Review({ registration, onNext, onBack, onSubmitSuccess }) {
+export default function Step7Review({ registration, onBack, onSubmitSuccess }) {
   const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -51,10 +58,12 @@ export default function Step7Review({ registration, onNext, onBack, onSubmitSucc
   const domicileLabel = registration?.domicile_same_as_ktp ? '(sama dengan alamat KTP)' : '';
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
       <div>
-        <h2 className="text-xl font-extrabold tracking-tight text-ink-900">Tinjau & kirim</h2>
-        <p className="mt-1 text-sm text-ink-500">Periksa data kamu sebelum mengirim pendaftaran.</p>
+        <h2 className="text-xl font-extrabold tracking-tight text-ink-900 sm:text-2xl">
+          Tinjau & kirim pendaftaran
+        </h2>
+        <p className="mt-1 text-sm text-ink-500">Periksa kembali data kamu sebelum dikirim untuk verifikasi admin.</p>
       </div>
 
       {error && (
@@ -116,7 +125,7 @@ export default function Step7Review({ registration, onNext, onBack, onSubmitSucc
             {Object.entries(registration.file_counts ?? {}).filter(([, v]) => v > 0).map(([kind, count]) => (
               <li key={kind} className="flex items-center gap-2 text-sm text-ink-700">
                 <CheckCircle size={14} strokeWidth={2} className="shrink-0 text-success" aria-hidden="true" />
-                {kind}: {count} berkas
+                <span>{FILE_KIND_LABEL[kind] ?? kind}: {count} berkas</span>
               </li>
             ))}
           </ul>

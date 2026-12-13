@@ -1,40 +1,57 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const CHOICE_KEY = 'qiw_location_choice';
+const AREA_KEY = 'qiw_manual_area';
+
+export const PRESET_AREAS = [
+  { id: 'jogja-pusat', label: 'Kota Yogyakarta', sublabel: 'Malioboro, Gondokusuman, Umbulharjo', lat: -7.7956, lng: 110.3695 },
+  { id: 'sleman-depok', label: 'Sleman (Depok & Mlati)', sublabel: 'Seturan, Gejayan, Pogung', lat: -7.7596, lng: 110.4065 },
+  { id: 'sleman-utara', label: 'Sleman (Ngaglik & Pakem)', sublabel: 'Jakal KM 8-14, Palagan', lat: -7.7123, lng: 110.3990 },
+  { id: 'bantul', label: 'Bantul & Selatan', sublabel: 'Kasihan, Sewon, Bantul Kota', lat: -7.8584, lng: 110.3350 },
+];
+
+function readSavedArea() {
+  try {
+    const raw = localStorage.getItem(AREA_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function getInitialLocationState() {
+  const saved = readSavedArea();
+  if (saved) {
+    return {
+      status: 'manual',
+      coords: { lat: saved.lat, lng: saved.lng },
+      areaLabel: saved.label,
+      shouldShowPrompt: false,
+    };
+  }
+  if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+    return { status: 'unavailable', coords: null, areaLabel: null, shouldShowPrompt: false };
+  }
+  const choice = localStorage.getItem(CHOICE_KEY);
+  if (choice === 'denied') {
+    return { status: 'denied', coords: null, areaLabel: null, shouldShowPrompt: false };
+  }
+  if (choice === 'granted') {
+    return { status: 'idle', coords: null, areaLabel: null, shouldShowPrompt: false };
+  }
+  return { status: 'idle', coords: null, areaLabel: null, shouldShowPrompt: true };
+}
 
 /**
- * Hook izin lokasi customer.
- *
- * status:
- * - 'idle'          : belum ada koordinat & belum pernah diminta
- * - 'requesting'    : sedang meminta izin
- * - 'granted'       : koordinat tersedia
- * - 'denied'        : ditolak pengguna (bisa minta lagi)
- * - 'unavailable'   : tidak didukung / gagal / timeout
+ * Hook izin lokasi customer + pilihan area manual.
  */
 export function useGeolocation() {
-  const [status, setStatus] = useState('idle');
-  const [coords, setCoords] = useState(null);
-  const [shouldShowPrompt, setShouldShowPrompt] = useState(false);
+  const [initial] = useState(getInitialLocationState);
+  const [status, setStatus] = useState(initial.status);
+  const [coords, setCoords] = useState(initial.coords);
+  const [areaLabel, setAreaLabel] = useState(initial.areaLabel);
+  const [shouldShowPrompt, setShouldShowPrompt] = useState(initial.shouldShowPrompt);
   const asked = useRef(false);
-
-  useEffect(() => {
-    if (!('geolocation' in navigator)) {
-      setStatus('unavailable');
-      return;
-    }
-
-    const choice = localStorage.getItem(CHOICE_KEY);
-    if (choice === 'granted') {
-      requestPosition(true);
-    } else if (choice === 'denied') {
-      setStatus('denied');
-    } else {
-      // Belum pernah ditanya: tampilkan popup sekali di beranda
-      setShouldShowPrompt(true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const requestPosition = useCallback((silent = false) => {
     if (!('geolocation' in navigator)) {
@@ -52,18 +69,24 @@ export function useGeolocation() {
             lat: position.coords.latitude,
             lng: position.coords.longitude,
           };
+          localStorage.removeItem(AREA_KEY);
           setCoords(next);
+          setAreaLabel('Lokasi GPS aktif');
           setStatus('granted');
           localStorage.setItem(CHOICE_KEY, 'granted');
           setShouldShowPrompt(false);
           resolve(next);
         },
         (error) => {
-          if (error.code === error.PERMISSION_DENIED) {
+          const saved = readSavedArea();
+          if (saved) {
+            setCoords({ lat: saved.lat, lng: saved.lng });
+            setAreaLabel(saved.label);
+            setStatus('manual');
+          } else if (error.code === error.PERMISSION_DENIED) {
             localStorage.setItem(CHOICE_KEY, 'denied');
             setStatus('denied');
           } else {
-            // POSITION_UNAVAILABLE / TIMEOUT
             setStatus('unavailable');
           }
           setShouldShowPrompt(false);
@@ -74,11 +97,38 @@ export function useGeolocation() {
     });
   }, []);
 
+  useEffect(() => {
+    const saved = readSavedArea();
+    if (!saved && typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+      if (localStorage.getItem(CHOICE_KEY) === 'granted') {
+        void Promise.resolve().then(() => requestPosition(true));
+      }
+    }
+  }, [requestPosition]);
+
+  const selectArea = useCallback((area) => {
+    if (!area) return;
+    localStorage.setItem(AREA_KEY, JSON.stringify(area));
+    localStorage.setItem(CHOICE_KEY, 'manual');
+    setCoords({ lat: area.lat, lng: area.lng });
+    setAreaLabel(area.label);
+    setStatus('manual');
+    setShouldShowPrompt(false);
+  }, []);
+
   const decline = useCallback(() => {
     localStorage.setItem(CHOICE_KEY, 'denied');
     setShouldShowPrompt(false);
     setStatus('denied');
   }, []);
 
-  return { status, coords, shouldShowPrompt, request: requestPosition, decline };
+  return {
+    status,
+    coords,
+    areaLabel,
+    shouldShowPrompt,
+    request: requestPosition,
+    selectArea,
+    decline,
+  };
 }

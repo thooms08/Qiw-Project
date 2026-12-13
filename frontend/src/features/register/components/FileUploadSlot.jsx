@@ -128,7 +128,7 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
             type="button"
             onClick={handleDelete}
             aria-label="Hapus berkas"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-canvas text-ink-500 transition-colors hover:bg-brand-light hover:text-danger active:scale-95"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-canvas text-ink-500 transition-colors hover:bg-brand-light hover:text-danger active:scale-95"
           >
             <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
           </button>
@@ -150,7 +150,7 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
             type="button"
             onClick={cancelUpload}
             aria-label="Batal unggah"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-canvas text-ink-500 hover:bg-brand-light hover:text-danger active:scale-95"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-canvas text-ink-500 hover:bg-brand-light hover:text-danger active:scale-95"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
@@ -159,7 +159,7 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="flex h-20 items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line bg-surface transition-colors hover:border-link hover:bg-link-light active:scale-[0.98]"
+          className="flex min-h-[84px] items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line bg-surface px-4 py-3 transition-colors hover:border-link hover:bg-link-light active:scale-[0.98]"
         >
           <UploadCloud size={22} strokeWidth={1.75} className="text-ink-500" aria-hidden="true" />
           <span className="text-sm font-semibold text-ink-500">

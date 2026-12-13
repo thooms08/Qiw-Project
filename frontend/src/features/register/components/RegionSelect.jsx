@@ -127,41 +127,80 @@ export default function RegionSelect({ label, value, onChange, disabled, errors 
 
   // Muat provinsi sekali
   useEffect(() => {
-    setLoadingProv(true);
-    fetchCached('provinces', getProvincesRequest)
-      .then(setProvinces)
-      .catch(() => setFetchError('Gagal memuat data wilayah. Coba muat ulang halaman.'))
-      .finally(() => setLoadingProv(false));
+    let active = true;
+    Promise.resolve().then(async () => {
+      if (!active) return;
+      setLoadingProv(true);
+      try {
+        const list = await fetchCached('provinces', getProvincesRequest);
+        if (active) setProvinces(list);
+      } catch {
+        if (active) setFetchError('Gagal memuat data wilayah. Coba muat ulang halaman.');
+      } finally {
+        if (active) setLoadingProv(false);
+      }
+    });
+    return () => { active = false; };
   }, []);
 
   // Muat kab/kota saat provinsi dipilih
   useEffect(() => {
-    if (!value?.province?.code) { setRegencies([]); return; }
-    setLoadingReg(true);
-    fetchCached('reg-' + value.province.code, () => getRegenciesRequest(value.province.code))
-      .then(setRegencies)
-      .catch(() => {})
-      .finally(() => setLoadingReg(false));
+    let active = true;
+    const code = value?.province?.code;
+    Promise.resolve().then(async () => {
+      if (!active) return;
+      if (!code) { setRegencies([]); return; }
+      setLoadingReg(true);
+      try {
+        const list = await fetchCached('reg-' + code, () => getRegenciesRequest(code));
+        if (active) setRegencies(list);
+      } catch {
+        // abaikan error jaringan sementara
+      } finally {
+        if (active) setLoadingReg(false);
+      }
+    });
+    return () => { active = false; };
   }, [value?.province?.code]);
 
   // Muat kecamatan
   useEffect(() => {
-    if (!value?.regency?.code) { setDistricts([]); return; }
-    setLoadingDist(true);
-    fetchCached('dist-' + value.regency.code, () => getDistrictsRequest(value.regency.code))
-      .then(setDistricts)
-      .catch(() => {})
-      .finally(() => setLoadingDist(false));
+    let active = true;
+    const code = value?.regency?.code;
+    Promise.resolve().then(async () => {
+      if (!active) return;
+      if (!code) { setDistricts([]); return; }
+      setLoadingDist(true);
+      try {
+        const list = await fetchCached('dist-' + code, () => getDistrictsRequest(code));
+        if (active) setDistricts(list);
+      } catch {
+        // abaikan error jaringan sementara
+      } finally {
+        if (active) setLoadingDist(false);
+      }
+    });
+    return () => { active = false; };
   }, [value?.regency?.code]);
 
   // Muat kelurahan/desa
   useEffect(() => {
-    if (!value?.district?.code) { setVillages([]); return; }
-    setLoadingVil(true);
-    fetchCached('vil-' + value.district.code, () => getVillagesRequest(value.district.code))
-      .then(setVillages)
-      .catch(() => {})
-      .finally(() => setLoadingVil(false));
+    let active = true;
+    const code = value?.district?.code;
+    Promise.resolve().then(async () => {
+      if (!active) return;
+      if (!code) { setVillages([]); return; }
+      setLoadingVil(true);
+      try {
+        const list = await fetchCached('vil-' + code, () => getVillagesRequest(code));
+        if (active) setVillages(list);
+      } catch {
+        // abaikan error jaringan sementara
+      } finally {
+        if (active) setLoadingVil(false);
+      }
+    });
+    return () => { active = false; };
   }, [value?.district?.code]);
 
   const change = (field, selected) => {
@@ -175,50 +214,52 @@ export default function RegionSelect({ label, value, onChange, disabled, errors 
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3.5">
       {label && <p className="text-base font-bold text-ink-900">{label}</p>}
       {fetchError && <p className="rounded-btn bg-brand-light p-3 text-sm text-danger">{fetchError}</p>}
 
-      <SearchableSelect
-        label="Provinsi"
-        options={provinces}
-        value={value?.province}
-        onChange={(opt) => change('province', opt)}
-        disabled={disabled}
-        loading={loadingProv}
-        error={errors[prefix + '_province_code']}
-        placeholder="Pilih provinsi..."
-      />
-      <SearchableSelect
-        label="Kabupaten / Kota"
-        options={regencies}
-        value={value?.regency}
-        onChange={(opt) => change('regency', opt)}
-        disabled={disabled || !value?.province?.code}
-        loading={loadingReg}
-        error={errors[prefix + '_regency_code']}
-        placeholder={value?.province ? 'Pilih kabupaten/kota...' : 'Pilih provinsi dulu'}
-      />
-      <SearchableSelect
-        label="Kecamatan"
-        options={districts}
-        value={value?.district}
-        onChange={(opt) => change('district', opt)}
-        disabled={disabled || !value?.regency?.code}
-        loading={loadingDist}
-        error={errors[prefix + '_district_code']}
-        placeholder={value?.regency ? 'Pilih kecamatan...' : 'Pilih kab/kota dulu'}
-      />
-      <SearchableSelect
-        label="Kelurahan / Desa"
-        options={villages}
-        value={value?.village}
-        onChange={(opt) => change('village', opt)}
-        disabled={disabled || !value?.district?.code}
-        loading={loadingVil}
-        error={errors[prefix + '_village_code']}
-        placeholder={value?.district ? 'Pilih kelurahan/desa...' : 'Pilih kecamatan dulu'}
-      />
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+        <SearchableSelect
+          label="Provinsi"
+          options={provinces}
+          value={value?.province}
+          onChange={(opt) => change('province', opt)}
+          disabled={disabled}
+          loading={loadingProv}
+          error={errors[prefix + '_province_code']}
+          placeholder="Pilih provinsi..."
+        />
+        <SearchableSelect
+          label="Kabupaten / Kota"
+          options={regencies}
+          value={value?.regency}
+          onChange={(opt) => change('regency', opt)}
+          disabled={disabled || !value?.province?.code}
+          loading={loadingReg}
+          error={errors[prefix + '_regency_code']}
+          placeholder={value?.province ? 'Pilih kabupaten/kota...' : 'Pilih provinsi dulu'}
+        />
+        <SearchableSelect
+          label="Kecamatan"
+          options={districts}
+          value={value?.district}
+          onChange={(opt) => change('district', opt)}
+          disabled={disabled || !value?.regency?.code}
+          loading={loadingDist}
+          error={errors[prefix + '_district_code']}
+          placeholder={value?.regency ? 'Pilih kecamatan...' : 'Pilih kab/kota dulu'}
+        />
+        <SearchableSelect
+          label="Kelurahan / Desa"
+          options={villages}
+          value={value?.village}
+          onChange={(opt) => change('village', opt)}
+          disabled={disabled || !value?.district?.code}
+          loading={loadingVil}
+          error={errors[prefix + '_village_code']}
+          placeholder={value?.district ? 'Pilih kelurahan/desa...' : 'Pilih kecamatan dulu'}
+        />
+      </div>
     </div>
   );
 }

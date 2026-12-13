@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './features/auth/AuthContext';
 import { useEffect, useState } from 'react';
 import RequireAuth from './features/auth/RequireAuth';
 import Login from './auth/Login';
+import RegisterCustomer from './auth/RegisterCustomer';
 import RegisterPartner from './auth/RegisterPartner';
 import CustomerLayout from './customer/CustomerLayout';
 import HomePage from './customer/pages/HomePage';
@@ -45,6 +46,7 @@ export default function App() {
         <Routes>
           {/* Halaman publik */}
           <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+          <Route path="/daftar" element={<GuestOnly><RegisterCustomer /></GuestOnly>} />
           <Route path="/daftar-mitra" element={<RegisterPartner />} />
 
           {/* Status pendaftaran Mitra */}

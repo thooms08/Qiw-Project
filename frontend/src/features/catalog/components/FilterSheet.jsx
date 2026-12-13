@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Check, MapPin, Star } from 'lucide-react';
 import BottomSheet from '../../../components/ui/BottomSheet';
-import { formatCompactRupiah } from '../../../lib/format';
 
 const PRICE_RANGES = [
   { label: '< Rp 50 rb /jam', min: 0, max: 50000 },
@@ -11,7 +11,7 @@ const PRICE_RANGES = [
 
 const DISTANCES = [3, 5, 10, 25];
 const RATINGS = [
-  { value: 4, label: '4+' },
+  { value: 4, label: '4,0+' },
   { value: 4.5, label: '4,5+' },
 ];
 
@@ -25,11 +25,14 @@ export default function FilterSheet({
   categories = [],
   initialFilters = {},
   hasLocation,
+  onRequestLocation,
 }) {
   const [draft, setDraft] = useState(initialFilters);
 
   useEffect(() => {
-    if (open) setDraft(initialFilters);
+    if (open) {
+      Promise.resolve().then(() => setDraft(initialFilters));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -37,28 +40,25 @@ export default function FilterSheet({
     setDraft((prev) => ({ ...prev, [key]: prev[key] === value ? undefined : value }));
 
   const activeCount = [
-    draft.category,
     draft.type,
     draft.distance,
     draft.priceMin !== undefined,
     draft.rating,
   ].filter(Boolean).length;
 
-  const typesOfCategory = draft.category
-    ? categories.find((c) => c.slug === draft.category)?.types ?? []
-    : categories.flatMap((c) => c.types);
+  const allTypes = categories.flatMap((c) => c.types ?? []);
 
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
-      title="Filter"
+      title="Filter layanan"
       footer={
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setDraft({})}
-            className="h-12 rounded-btn px-4 text-sm font-semibold text-ink-500 transition-colors hover:bg-surface"
+            className="h-12 rounded-btn px-4 text-sm font-semibold text-ink-500 transition-colors hover:bg-surface active:scale-95"
           >
             Reset
           </button>
@@ -74,24 +74,9 @@ export default function FilterSheet({
     >
       <div className="flex flex-col gap-6">
         <section>
-          <h3 className="mb-2 text-sm font-bold text-ink-900">Kategori</h3>
+          <h3 className="mb-2.5 text-sm font-bold text-ink-900">Jenis layanan</h3>
           <div className="flex flex-wrap gap-2">
-            {categories.map((category) => (
-              <Chip
-                key={category.slug}
-                active={draft.category === category.slug}
-                onClick={() => set('category', category.slug)}
-              >
-                {category.name}
-              </Chip>
-            ))}
-          </div>
-        </section>
-
-        <section>
-          <h3 className="mb-2 text-sm font-bold text-ink-900">Jenis layanan</h3>
-          <div className="flex flex-wrap gap-2">
-            {typesOfCategory.map((type) => (
+            {allTypes.map((type) => (
               <Chip
                 key={type.slug}
                 active={draft.type === type.slug}
@@ -103,9 +88,9 @@ export default function FilterSheet({
           </div>
         </section>
 
-        {hasLocation && (
-          <section>
-            <h3 className="mb-2 text-sm font-bold text-ink-900">Jarak maksimal</h3>
+        <section>
+          <h3 className="mb-2.5 text-sm font-bold text-ink-900">Jarak maksimal</h3>
+          {hasLocation ? (
             <div className="flex flex-wrap gap-2">
               {DISTANCES.map((km) => (
                 <Chip
@@ -117,11 +102,20 @@ export default function FilterSheet({
                 </Chip>
               ))}
             </div>
-          </section>
-        )}
+          ) : (
+            <button
+              type="button"
+              onClick={onRequestLocation}
+              className="flex w-full items-center gap-2.5 rounded-xl bg-link-light px-4 py-3 text-left text-sm font-semibold text-link-dark transition-colors hover:bg-link-soft active:scale-[0.98]"
+            >
+              <MapPin size={16} strokeWidth={2} className="shrink-0 text-link" aria-hidden="true" />
+              <span>Aktifkan lokasi atau pilih area untuk filter jarak</span>
+            </button>
+          )}
+        </section>
 
         <section>
-          <h3 className="mb-2 text-sm font-bold text-ink-900">Harga (per jam)</h3>
+          <h3 className="mb-2.5 text-sm font-bold text-ink-900">Tarif per jam</h3>
           <div className="flex flex-wrap gap-2">
             {PRICE_RANGES.map((range) => {
               const active =
@@ -146,7 +140,7 @@ export default function FilterSheet({
         </section>
 
         <section>
-          <h3 className="mb-2 text-sm font-bold text-ink-900">Rating minimal</h3>
+          <h3 className="mb-2.5 text-sm font-bold text-ink-900">Rating minimal</h3>
           <div className="flex flex-wrap gap-2">
             {RATINGS.map((rating) => (
               <Chip
@@ -154,7 +148,10 @@ export default function FilterSheet({
                 active={Number(draft.rating) === rating.value}
                 onClick={() => set('rating', rating.value)}
               >
-                {rating.label}
+                <span className="inline-flex items-center gap-1">
+                  <Star size={13} strokeWidth={2} className="fill-accent text-accent-muted" aria-hidden="true" />
+                  {rating.label}
+                </span>
               </Chip>
             ))}
           </div>
@@ -169,13 +166,14 @@ function Chip({ active, children, ...props }) {
     <button
       type="button"
       className={[
-        'h-9 rounded-full px-4 text-sm font-semibold transition-all active:scale-95',
+        'inline-flex min-h-[42px] items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition-all active:scale-95',
         active
-          ? 'bg-ink-900 text-white'
-          : 'bg-surface text-ink-700 hover:bg-line',
+          ? 'border-ink-900 bg-ink-900 text-white'
+          : 'border-line bg-surface text-ink-700 hover:border-link/40 hover:bg-link-light/60',
       ].join(' ')}
       {...props}
     >
+      {active && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
       {children}
     </button>
   );

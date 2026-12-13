@@ -8,6 +8,11 @@ export async function loginRequest(credentials) {
   return response.data;
 }
 
+export async function registerCustomerRequest(payload) {
+  const response = await api.post('/auth/register', payload);
+  return response.data;
+}
+
 export async function logoutRequest() {
   const response = await api.post('/auth/logout');
   return response.data;

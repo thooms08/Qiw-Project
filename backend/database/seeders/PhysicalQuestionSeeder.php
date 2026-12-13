@@ -71,9 +71,9 @@ class PhysicalQuestionSeeder extends Seeder
                 ['key' => 'available_schedule', 'label' => 'Ketersediaan jadwal kerja', 'type' => 'select', 'options' => ['Pagi', 'Siang', 'Sore', 'Malam', 'Fleksibel']],
             ],
             'teknologi-pemrograman' => [
-                ['key' => 'skills', 'label' => 'Bidang keahlian', 'type' => 'multiselect', 'options' => ['Servis laptop/komputer', 'Servis handphone', 'Instalasi CCTV', 'Jaringan/server', 'Pengembangan web', 'Pengembangan aplikasi mobile', 'Desain UI/UX']],
+                ['key' => 'skills', 'label' => 'Bidang keahlian', 'type' => 'multiselect', 'options' => ['Perakitan & fabrikasi', 'Servis mesin produksi', 'Las & kelistrikan industri', 'Servis laptop/komputer', 'Servis handphone', 'Instalasi CCTV', 'Jaringan/server']],
                 ['key' => 'experience_years', 'label' => 'Pengalaman', 'type' => 'number', 'unit' => 'tahun'],
-                ['key' => 'has_equipment', 'label' => 'Peralatan yang dimiliki (laptop, toolkit, dsb)', 'type' => 'text', 'required' => false],
+                ['key' => 'has_equipment', 'label' => 'Peralatan yang dimiliki (toolkit, mesin ukur, laptop, dsb)', 'type' => 'text', 'required' => false],
                 ['key' => 'work_mode', 'label' => 'Kesediaan bekerja', 'type' => 'select', 'options' => ['Datang ke lokasi', 'Jarak jauh', 'Keduanya']],
             ],
             'manajemen-akuntansi' => [

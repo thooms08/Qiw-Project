@@ -32,13 +32,13 @@ export async function getServiceRequest(slug, coords) {
 }
 
 /**
- * Ulasan layanan (pagination).
+ * Ulasan layanan berurutan (berfoto lebih dulu), dimuat bertahap.
  * @param {string} slug
- * @param {number} page
+ * @param {{ skip?: number, limit?: number }} [options]
  */
-export async function getReviewsRequest(slug, page = 1, signal) {
+export async function getReviewsRequest(slug, options = {}, signal) {
   const { data } = await api.get(`/services/${slug}/reviews`, {
-    params: { page },
+    params: { skip: options.skip, limit: options.limit },
     signal,
   });
   return data;

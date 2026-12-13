@@ -1,8 +1,8 @@
 import { useState } from 'react';
+import { motion } from 'motion/react';
 import Input from '../../../components/ui/Input';
 import Alert from '../../../components/ui/Alert';
 import RegionSelect from '../components/RegionSelect';
-import { saveStep4Request } from '../api';
 
 /**
  * Langkah 4: Alamat domisili.
@@ -48,7 +48,6 @@ export default function Step4Domicile({ registration, onNext, onBack }) {
   const [generalError, setGeneralError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const activeRegion = same ? ktpRegion : region;
   const activeAddress = same ? (registration?.ktp?.address_detail ?? '') : addressDetail;
   const activePostal = same ? (registration?.ktp?.postal_code ?? '') : postalCode;
 
@@ -89,21 +88,30 @@ export default function Step4Domicile({ registration, onNext, onBack }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
       <div>
-        <h2 className="text-xl font-extrabold tracking-tight text-ink-900">Alamat domisili</h2>
-        <p className="mt-1 text-sm text-ink-500">Tempat kamu tinggal saat ini.</p>
+        <h2 className="text-xl font-extrabold tracking-tight text-ink-900 sm:text-2xl">
+          Alamat domisili
+        </h2>
+        <p className="mt-1 text-sm text-ink-500">
+          Alamat tempat kamu tinggal dan menerima pesanan saat ini.
+        </p>
       </div>
 
       {generalError && <Alert variant="error">{generalError}</Alert>}
 
       {/* Checkbox sama dengan KTP */}
-      <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-surface p-4">
+      <label
+        className={[
+          'flex min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border p-4 transition-colors',
+          same ? 'border-link bg-link-light/60' : 'border-line bg-surface',
+        ].join(' ')}
+      >
         <input
           type="checkbox"
           checked={same}
           onChange={(e) => { setSame(e.target.checked); setFieldErrors({}); }}
-          className="mt-0.5 h-5 w-5 shrink-0 accent-brand"
+          className="h-5 w-5 shrink-0 accent-brand"
         />
         <span className="text-sm font-semibold text-ink-900">
           Sama dengan alamat KTP
@@ -117,7 +125,11 @@ export default function Step4Domicile({ registration, onNext, onBack }) {
 
       {/* Form domisili (hanya tampil bila berbeda) */}
       {!same && (
-        <>
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex flex-col gap-4 rounded-2xl bg-surface p-4 sm:p-5"
+        >
           <RegionSelect
             value={region}
             onChange={(v) => { setRegion(v); setFieldErrors({}); }}
@@ -140,7 +152,7 @@ export default function Step4Domicile({ registration, onNext, onBack }) {
             onChange={(e) => setPostalCode(e.target.value)}
             placeholder="12345"
           />
-        </>
+        </motion.div>
       )}
 
       <div className="flex gap-3">

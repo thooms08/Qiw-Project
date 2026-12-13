@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Check } from 'lucide-react';
 import Alert from '../../../components/ui/Alert';
-import { getPhysicalQuestionsRequest, saveStep5Request } from '../api';
+import { getPhysicalQuestionsRequest } from '../api';
 
 /** Render satu pertanyaan berdasarkan tipe. */
 function QuestionField({ question, value, onChange }) {
@@ -42,11 +43,14 @@ function QuestionField({ question, value, onChange }) {
               type="button"
               onClick={() => onChange(opt)}
               className={[
-                'h-9 rounded-full px-4 text-sm font-semibold transition-all active:scale-95',
-                value === opt ? 'bg-link text-white' : 'bg-surface text-ink-700 hover:bg-link-light',
+                'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition-all active:scale-95',
+                value === opt
+                  ? 'border-link bg-link text-white'
+                  : 'border-line bg-surface text-ink-700 hover:border-link/40 hover:bg-link-light',
               ].join(' ')}
             >
-              {opt}
+              {value === opt && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
+              <span>{opt}</span>
             </button>
           ))}
         </div>
@@ -71,11 +75,14 @@ function QuestionField({ question, value, onChange }) {
                 type="button"
                 onClick={() => onChange(checked ? vals.filter((v) => v !== opt) : [...vals, opt])}
                 className={[
-                  'h-9 rounded-full px-4 text-sm font-semibold transition-all active:scale-95',
-                  checked ? 'bg-link text-white' : 'bg-surface text-ink-700 hover:bg-link-light',
+                  'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition-all active:scale-95',
+                  checked
+                    ? 'border-link bg-link text-white'
+                    : 'border-line bg-surface text-ink-700 hover:border-link/40 hover:bg-link-light',
                 ].join(' ')}
               >
-                {opt}
+                {checked && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
+                <span>{opt}</span>
               </button>
             );
           })}
@@ -168,11 +175,13 @@ export default function Step5Physical({ registration, onNext, onBack }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
       <div>
-        <h2 className="text-xl font-extrabold tracking-tight text-ink-900">Data fisik</h2>
+        <h2 className="text-xl font-extrabold tracking-tight text-ink-900 sm:text-2xl">
+          Data fisik & keahlian
+        </h2>
         <p className="mt-1 text-sm text-ink-500">
-          Informasi untuk jenis pekerjaan: <strong>{registration?.service_type?.name}</strong>
+          Informasi khusus untuk bidang: <strong>{registration?.service_type?.name}</strong>
         </p>
       </div>
 

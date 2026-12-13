@@ -51,7 +51,8 @@ export default function ChatScreen({ basePath }) {
   }, []);
 
   useEffect(() => {
-    loadConversations('');
+    const t = window.setTimeout(() => loadConversations(''), 0);
+    return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -82,8 +83,12 @@ export default function ChatScreen({ basePath }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, search]);
 
+  const containerHeight = basePath.startsWith('/partner')
+    ? 'h-[calc(100dvh-7rem)] lg:h-[calc(100dvh-4rem)]'
+    : 'h-[calc(100dvh-3.5rem)] lg:h-[calc(100dvh-4rem)]';
+
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] lg:h-[calc(100dvh-4rem)]">
+    <div className={`flex ${containerHeight}`}>
       {/* Panel daftar percakapan */}
       <div
         className={`${

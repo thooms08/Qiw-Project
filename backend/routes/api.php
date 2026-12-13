@@ -21,6 +21,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderProofController;
 use App\Http\Controllers\Partner\AuthPartnerController;
+use App\Http\Controllers\Partner\DashboardController;
 use App\Http\Controllers\Partner\RegistrationController;
 use App\Http\Controllers\PartnerLedgerController;
 use App\Http\Controllers\PartnerOrderController;
@@ -45,6 +46,7 @@ use Illuminate\Support\Facades\Route;
 */
 Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'login'])->name('auth.login');
+    Route::post('register', [AuthController::class, 'register'])->name('auth.register');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('logout', [AuthController::class, 'logout'])->name('auth.logout');
@@ -136,6 +138,11 @@ Route::get('/partner/registration/files/{fileId}', [RegistrationController::clas
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('partner.dashboard');
+    Route::patch('/services/{serviceId}/toggle', [DashboardController::class, 'toggleService'])
+        ->whereNumber('serviceId')
+        ->name('partner.services.toggle');
+
     Route::get('/registration', [RegistrationController::class, 'show'])->name('partner.registration.show');
     Route::post('/registration/step1', [RegistrationController::class, 'saveStep1'])->name('partner.registration.step1');
     Route::post('/registration/step3', [RegistrationController::class, 'saveStep3'])->name('partner.registration.step3');

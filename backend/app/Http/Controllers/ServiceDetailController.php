@@ -15,6 +15,9 @@ use Illuminate\Http\Request;
  */
 class ServiceDetailController extends Controller
 {
+    /** Jumlah ulasan yang tampil lebih dulu di detail layanan. */
+    private const PREVIEW_REVIEWS = 3;
+
     /**
      * Detail layanan: data lengkap, galeri, profil mitra, ringkasan ulasan.
      */
@@ -31,7 +34,7 @@ class ServiceDetailController extends Controller
             ->with([
                 'partner.profile',
                 'serviceType.category',
-                'reviews' => fn ($r) => $r->with('user')->latest(),
+                'reviews' => fn ($r) => $r->with('user')->photoFirst(),
             ]);
 
         if ($request->has('lat') && $request->has('lng')) {
@@ -93,23 +96,22 @@ class ServiceDetailController extends Controller
                     ]),
             ],
             'reviews' => [
-                'list' => $reviews->take(5)->map(fn ($review) => [
-                    'id' => $review->id,
-                    'author' => $review->user?->name ?? 'Pelanggan QIW',
-                    'rating' => $review->rating,
-                    'comment' => $review->comment,
-                    'date' => $review->created_at->translatedFormat('d M Y'),
-                ])->values(),
+                // Ulasan berfoto diprioritaskan; sisanya dimuat lewat "lihat semua ulasan"
+                'list' => $reviews->take(self::PREVIEW_REVIEWS)
+                    ->map(fn ($review) => $review->toPublicArray())
+                    ->values(),
                 'distribution' => $distribution,
                 'avg' => (float) $service->rating_avg,
                 'total' => $service->reviews_count,
-                'total_loaded' => $reviews->count(),
+                'with_photos' => $reviews->filter(fn ($review) => ! empty($review->photos))->count(),
+                'total_loaded' => min(self::PREVIEW_REVIEWS, $reviews->count()),
             ],
         ]);
     }
 
     /**
-     * Ulasan layanan (pagination, dipakai "muat ulasan lainnya").
+     * Ulasan layanan berurutan (berfoto dulu), dimuat bertahap lewat skip/limit.
+     * Dipakai tombol "Lihat semua ulasan" setelah 3 ulasan utama.
      */
     public function reviews(Request $request, string $slug): JsonResponse
     {
@@ -123,25 +125,28 @@ class ServiceDetailController extends Controller
             return response()->json(['message' => 'Layanan tidak ditemukan.'], 404);
         }
 
-        $page = max(1, $request->integer('page', 1));
-        $reviews = $service->reviews()
+        $validated = $request->validate([
+            'skip' => ['nullable', 'integer', 'min:0'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:20'],
+        ]);
+        $skip = (int) ($validated['skip'] ?? self::PREVIEW_REVIEWS);
+        $limit = (int) ($validated['limit'] ?? 10);
+
+        $total = $service->reviews()->count();
+        $items = $service->reviews()
             ->with('user')
-            ->latest()
-            ->paginate(5, ['*'], 'page', $page);
+            ->photoFirst()
+            ->skip($skip)
+            ->take($limit)
+            ->get();
 
         return response()->json([
-            'data' => collect($reviews->items())->map(fn ($review) => [
-                'id' => $review->id,
-                'author' => $review->user?->name ?? 'Pelanggan QIW',
-                'rating' => $review->rating,
-                'comment' => $review->comment,
-                'date' => $review->created_at->translatedFormat('d M Y'),
-            ])->values(),
+            'data' => $items->map(fn ($review) => $review->toPublicArray())->values(),
             'meta' => [
-                'current_page' => $reviews->currentPage(),
-                'last_page' => $reviews->lastPage(),
-                'total' => $reviews->total(),
-                'has_more' => $reviews->hasMorePages(),
+                'total' => $total,
+                'skip' => $skip,
+                'loaded' => $skip + $items->count(),
+                'has_more' => ($skip + $items->count()) < $total,
             ],
         ]);
     }

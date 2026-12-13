@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { CheckCircle, MapPin, Shield, User } from 'lucide-react';
+import { CheckCircle, LogOut, MapPin, Shield, User } from 'lucide-react';
 import { useAuth } from '../../../features/auth/AuthContext';
+import BottomSheet from '../../../components/ui/BottomSheet';
 import { useProfile } from '../hooks/useProfile';
 import ProfileSection from '../components/ProfileSection';
 import PhotoUpload from '../components/PhotoUpload';
@@ -37,9 +39,12 @@ function Toast({ message, onClose }) {
 }
 
 export default function CustomerProfilePage() {
-  const { user: authUser, login } = useAuth();
+  const navigate = useNavigate();
+  const { user: authUser, logout } = useAuth();
   const { profile, setProfile, loading, error, load } = useProfile();
   const [toast, setToast] = useState('');
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   // Info pribadi
   const [infoForm, setInfoForm] = useState({ display_name: '', email: '', phone_whatsapp: '', current_password_for_email: '' });
@@ -317,7 +322,55 @@ export default function CustomerProfilePage() {
           <Shield size={18} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p>Email dan nomor WhatsApp kamu bersifat privat dan tidak akan ditampilkan ke pengguna lain.</p>
         </div>
+
+        {/* Tombol keluar akun (terutama berguna di mobile) */}
+        <button
+          type="button"
+          onClick={() => setLogoutOpen(true)}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-btn bg-brand-light text-sm font-semibold text-danger transition-colors hover:bg-brand-soft active:scale-95"
+        >
+          <LogOut size={17} strokeWidth={2} aria-hidden="true" />
+          Keluar dari akun
+        </button>
       </div>
+
+      <BottomSheet
+        open={logoutOpen}
+        onClose={() => !loggingOut && setLogoutOpen(false)}
+        title="Keluar dari QIW?"
+        footer={
+          <div className="flex gap-3">
+            <button
+              type="button"
+              disabled={loggingOut}
+              onClick={() => setLogoutOpen(false)}
+              className="h-12 flex-1 rounded-btn bg-surface px-4 text-sm font-semibold text-ink-700 transition-colors hover:bg-line active:scale-95"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={loggingOut}
+              onClick={async () => {
+                setLoggingOut(true);
+                try {
+                  await logout();
+                  navigate('/login', { replace: true });
+                } finally {
+                  setLoggingOut(false);
+                }
+              }}
+              className="h-12 flex-1 rounded-btn bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover active:scale-95 disabled:opacity-50"
+            >
+              {loggingOut ? 'Keluar...' : 'Ya, keluar'}
+            </button>
+          </div>
+        }
+      >
+        <p className="text-sm text-ink-700">
+          Kamu harus masuk kembali dengan email dan password untuk mengakses akunmu.
+        </p>
+      </BottomSheet>
 
       <AnimatePresence>
         {toast && (

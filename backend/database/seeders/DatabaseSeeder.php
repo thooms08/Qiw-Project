@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             CatalogSeeder::class,
             PartnerSeeder::class,
             ServiceSeeder::class,
+            ReviewPhotoSeeder::class,
             ChatSeeder::class,
             PhysicalQuestionSeeder::class,
         ]);
