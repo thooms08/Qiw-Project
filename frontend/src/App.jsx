@@ -30,11 +30,23 @@ import PartnerSaldoPage from './features/orders/pages/PartnerSaldoPage';
 import TermsPage from './features/orders/pages/TermsPage';
 import CustomerReviewsPage from './features/orders/pages/CustomerReviewsPage';
 import PartnerReviewsPage from './features/orders/pages/PartnerReviewsPage';
+import AdminLayout from './features/admin/AdminLayout';
+import AdminDashboardPage from './features/admin/pages/AdminDashboardPage';
+import AdminRegistrationsPage from './features/admin/pages/AdminRegistrationsPage';
+import AdminRegistrationDetailPage from './features/admin/pages/AdminRegistrationDetailPage';
+import AdminProofsPage from './features/admin/pages/AdminProofsPage';
+import AdminUsersPage from './features/admin/pages/AdminUsersPage';
+import AdminOrdersPage from './features/admin/pages/AdminOrdersPage';
+import AdminRefundsPage from './features/admin/pages/AdminRefundsPage';
+import AdminSettingsPage from './features/admin/pages/AdminSettingsPage';
+import AdminAuditPage from './features/admin/pages/AdminAuditPage';
+import AdminWithdrawalsPage from './features/admin/pages/AdminWithdrawalsPage';
 
 function RootRedirect() {
   const { user, isLoading } = useAuth();
   if (isLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
+  if (user.role === 'admin') return <Navigate to="/admin" replace />;
   if (user.role === 'partner') return <Navigate to="/partner" replace />;
   return <Navigate to="/" replace />;
 }
@@ -114,6 +126,27 @@ export default function App() {
             <Route path="profil" element={<PartnerProfilePage />} />
           </Route>
 
+          {/* Area admin */}
+          <Route
+            path="/admin"
+            element={
+              <RequireAuth requiredRole="admin">
+                <AdminLayout />
+              </RequireAuth>
+            }
+          >
+            <Route index element={<AdminDashboardPage />} />
+            <Route path="verifikasi-mitra" element={<AdminRegistrationsPage />} />
+            <Route path="verifikasi-mitra/:id" element={<AdminRegistrationDetailPage />} />
+            <Route path="bukti-tambahan" element={<AdminProofsPage />} />
+            <Route path="pengguna" element={<AdminUsersPage />} />
+            <Route path="order" element={<AdminOrdersPage />} />
+            <Route path="refund" element={<AdminRefundsPage />} />
+            <Route path="pengaturan" element={<AdminSettingsPage />} />
+            <Route path="audit" element={<AdminAuditPage />} />
+            <Route path="penarikan" element={<AdminWithdrawalsPage />} />
+          </Route>
+
           <Route path="*" element={<RootRedirect />} />
         </Routes>
       </AuthProvider>
@@ -145,7 +178,8 @@ function GuestOnly({ children }) {
   const { user, isLoading } = useAuth();
   if (isLoading) return null;
   if (user) {
-    return <Navigate to={user.role === 'partner' ? '/partner' : '/'} replace />;
+    const target = user.role === 'admin' ? '/admin' : user.role === 'partner' ? '/partner' : '/';
+    return <Navigate to={target} replace />;
   }
   return children;
 }
