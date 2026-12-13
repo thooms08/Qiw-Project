@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PartnerProfile;
 use App\Models\ProfileChangeLog;
+use App\Models\Review;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -307,6 +308,30 @@ class ProfileController extends Controller
         }
 
         if ($isPartner && $profile) {
+            // Agregat rating dari semua layanan mitra
+            $services = $user->services()->get(['id', 'rating_avg', 'reviews_count', 'title', 'slug']);
+            $totalReviews = $services->sum('reviews_count');
+            $ratingAvg = $totalReviews > 0
+                ? round($services->sum(fn ($s) => $s->rating_avg * $s->reviews_count) / $totalReviews, 2)
+                : 0.0;
+
+            // 5 ulasan terbaru dari semua layanan mitra
+            $recentReviews = Review::whereIn('service_id', $services->pluck('id'))
+                ->with('user')
+                ->latest()
+                ->take(5)
+                ->get()
+                ->map(fn ($r) => [
+                    'id' => $r->id,
+                    'author' => $r->user?->name ?? 'Pelanggan QIW',
+                    'rating' => $r->rating,
+                    'comment' => $r->comment,
+                    'service_title' => $services->firstWhere('id', $r->service_id)?->title,
+                    'date' => $r->created_at->translatedFormat('d M Y'),
+                ])
+                ->values()
+                ->all();
+
             $payload['partner'] = [
                 'verification_status' => $profile->verification_status,
                 'service_type' => $profile->service_type,
@@ -347,6 +372,10 @@ class ProfileController extends Controller
                 'city' => $profile->city ?? $profile->domicile_regency_name,
                 'experience_years' => $profile->experience_years,
                 'completed_jobs' => $profile->completed_jobs,
+                // Rating dan ulasan
+                'rating_avg' => $ratingAvg,
+                'reviews_count' => $totalReviews,
+                'recent_reviews' => $recentReviews,
             ];
         }
 
