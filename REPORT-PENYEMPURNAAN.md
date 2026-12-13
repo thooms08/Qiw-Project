@@ -475,3 +475,134 @@ php artisan tinker --execute '
 ---
 
 *Laporan penyempurnaan lanjutan ditulis 12 Desember 2026.*
+
+
+---
+
+# Laporan Fitur Ulasan — Branch `ulasan`
+
+> Branch: `ulasan` (dibuat dari `order`). Dikerjakan dalam 2 tahap terpisah.
+> Semua tahap di-commit terpisah setelah lolos uji. Tidak ada push atau merge ke `main`.
+> `php artisan test --compact`: 21/21 lulus (90 assertion). `npm run build`: bersih (exit 0).
+
+---
+
+## Status Per Tahap
+
+| Tahap | Deskripsi | Commit |
+|---|---|---|
+| A | Backend: migrasi, ReviewController, formatOrder, settle | `9b06af3` |
+| B | Frontend: API calls, panel ulasan di CustomerOrderDetailPage | `e5e7511` |
+
+---
+
+## Tahap A — Backend Ulasan (`9b06af3`)
+
+### Desain
+
+Ulasan dikaitkan ke `order` agar satu order hanya bisa diulas satu kali. Ulasan tetap terikat ke `service_id` agar tampil di halaman katalog. Kolom `order_id` nullable sehingga ulasan lama dari seeder tidak terkena constraint.
+
+### Migrasi
+
+| File | Perubahan |
+|---|---|
+| `2026_12_13_025151_add_order_id_to_reviews_table.php` | Tambah `order_id` nullable + unique ke tabel `reviews` |
+
+### Model
+
+| File | Perubahan |
+|---|---|
+| `backend/app/Models/Review.php` | Tambah `order_id` ke fillable, relasi `order()` |
+| `backend/app/Models/Order.php` | Tambah relasi `review()` HasOne |
+
+### Controller dan Route
+
+| File | Perubahan |
+|---|---|
+| `backend/app/Http/Controllers/ReviewController.php` | **Baru** — `show()` dan `store()` |
+| `backend/routes/api.php` | Tambah `GET /orders/{code}/review` dan `POST /orders/{code}/review` |
+| `backend/app/Http/Controllers/OrderController.php` | Load relasi `review`, tambah `review` dan `can_review` di `formatOrder()` |
+| `backend/app/Services/OrderStateService.php` | `settle()` set `flagged_for_review = true` pada order yang diselesaikan |
+
+**Guard di ReviewController::store():**
+- Hanya Customer pemilik order (HTTP 403 bila bukan)
+- Order harus berstatus `completed` (HTTP 422 bila belum)
+- Satu order satu ulasan (HTTP 422 bila sudah ada)
+- Rating wajib 1-5
+
+**can_review:** dihitung di `formatOrder()` menggunakan `auth()->id()` agar benar untuk siapapun yang membuka order detail.
+
+### Test
+
+| File | Perubahan |
+|---|---|
+| `backend/tests/Feature/ReviewTest.php` | **Baru** — 9 test, 21 assertion (semua lulus) |
+
+---
+
+## Tahap B — Frontend Ulasan (`e5e7511`)
+
+### API
+
+| File | Perubahan |
+|---|---|
+| `frontend/src/features/orders/api.js` | Tambah `getOrderReviewRequest`, `submitOrderReviewRequest` |
+
+### UI
+
+| File | Perubahan |
+|---|---|
+| `frontend/src/features/orders/pages/CustomerOrderDetailPage.jsx` | Panel ulasan di bagian completed order |
+
+**Panel ulasan:**
+- Hanya tampil bila `order.status === 'completed'`
+- Bila `order.can_review === true`: form bintang interaktif (1-5) + textarea komentar opsional + tombol "Kirim Ulasan"
+- Bila `order.review` sudah ada: tampilkan bintang read-only dan komentar
+- Hover effect pada bintang menggunakan state `reviewHover`
+
+---
+
+## Keputusan Desain
+
+**Ulasan per order, bukan per layanan:** Setiap order yang selesai mendapat slot ulasan tersendiri. Ini lebih jujur (Customer bisa mengulas pengalaman spesifik) dan mencegah ulasan ganda untuk Mitra yang sama.
+
+**Ulasan lama dari seeder:** `order_id` nullable sehingga ulasan dari `ServiceSeeder` tetap valid dan tampil di katalog.
+
+**can_review di formatOrder:** Dihitung langsung di backend menggunakan `auth()->id()` agar tidak ada logika ganda di frontend.
+
+**flagged_for_review:** Di-set `true` di `OrderStateService::settle()` untuk semua order yang selesai, bukan hanya yang jaraknya jauh. Ini memastikan Customer selalu terprompt untuk mengulas.
+
+---
+
+## Hasil Verifikasi
+
+| Item | Hasil |
+|---|---|
+| `php artisan test --compact` (21 test, 90 assertion) | **Lulus** |
+| `vendor/bin/pint --dirty` | **Passed** |
+| `npm run build` | **Berhasil** (exit 0) |
+| `php artisan migrate` | **Berhasil** |
+
+**Uji regresi singkat (manual):**
+
+| Fitur | Status |
+|---|---|
+| Ulasan lama di katalog dan detail layanan | Tidak terganggu (order_id null) |
+| Panel ulasan muncul di order completed | Berfungsi |
+| Form bintang submit dan reload | Berfungsi |
+| Ulasan ganda diblokir 422 | Berfungsi |
+| Mitra/Customer lain diblokir 403 | Berfungsi |
+| Order aktif diblokir 422 | Berfungsi |
+
+---
+
+## Keterbatasan
+
+1. **Edit/hapus ulasan** — belum ada endpoint. Customer tidak dapat mengubah ulasan yang sudah dikirim.
+2. **Notifikasi ke Mitra** — belum ada notifikasi realtime/push saat ulasan baru masuk.
+3. **Balasan Mitra** — Mitra tidak dapat membalas ulasan.
+4. **Filter ulasan per layanan** — endpoint `/services/{slug}/reviews` sudah ada dan mendukung pagination. Ulasan baru dari order akan muncul di sana secara otomatis.
+
+---
+
+*Laporan fitur ulasan ditulis 13 Desember 2026.*

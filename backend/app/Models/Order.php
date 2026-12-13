@@ -160,6 +160,12 @@ class Order extends Model
         return $this->hasOne(OrderProof::class)->where('kind', 'partner_completion');
     }
 
+    /** @return HasOne<Review, $this> */
+    public function review(): HasOne
+    {
+        return $this->hasOne(Review::class);
+    }
+
     // -------------------------------------------------------------------------
     // Helper status
     // -------------------------------------------------------------------------

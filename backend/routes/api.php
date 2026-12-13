@@ -15,6 +15,7 @@ use App\Http\Controllers\BankAccountController;
 use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\CustomerReviewController;
 use App\Http\Controllers\NikController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
@@ -23,11 +24,14 @@ use App\Http\Controllers\Partner\AuthPartnerController;
 use App\Http\Controllers\Partner\RegistrationController;
 use App\Http\Controllers\PartnerLedgerController;
 use App\Http\Controllers\PartnerOrderController;
+use App\Http\Controllers\PartnerReviewController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfilePasswordController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\ProfileUsernameController;
 use App\Http\Controllers\RegionController;
+use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\ReviewReplyController;
 use App\Http\Controllers\ServiceDetailController;
 use App\Http\Controllers\TermsController;
 use App\Http\Controllers\WithdrawalController;
@@ -228,6 +232,28 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders/{code}/proofs/customer', [OrderProofController::class, 'uploadCustomerProof'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('orders.proofs.customer');
+
+    // Ulasan Customer setelah order selesai
+    Route::get('/orders/{code}/review', [ReviewController::class, 'show'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('orders.review.show');
+    Route::post('/orders/{code}/review', [ReviewController::class, 'store'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('orders.review.store');
+
+    // Edit & hapus ulasan (by review ID)
+    Route::patch('/reviews/{id}', [ReviewController::class, 'update'])
+        ->whereNumber('id')
+        ->name('reviews.update');
+    Route::delete('/reviews/{id}', [ReviewController::class, 'destroy'])
+        ->whereNumber('id')
+        ->name('reviews.destroy');
+
+    // Tab ulasan Customer
+    Route::get('/customer/reviews', [CustomerReviewController::class, 'index'])
+        ->name('customer.reviews.index');
+    Route::get('/customer/reviews/pending', [CustomerReviewController::class, 'pending'])
+        ->name('customer.reviews.pending');
 });
 
 /*
@@ -287,6 +313,21 @@ Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(fu
     Route::get('/withdrawals', [WithdrawalController::class, 'index'])->name('partner.withdrawals.index');
     Route::post('/withdrawals', [WithdrawalController::class, 'store'])->name('partner.withdrawals.store');
     Route::get('/withdrawals/summary', [WithdrawalController::class, 'summary'])->name('partner.withdrawals.summary');
+
+    // Tab ulasan Mitra
+    Route::get('/reviews', [PartnerReviewController::class, 'index'])->name('partner.reviews.index');
+    Route::get('/reviews/summary', [PartnerReviewController::class, 'summary'])->name('partner.reviews.summary');
+
+    // Balasan Mitra
+    Route::post('/reviews/{reviewId}/reply', [ReviewReplyController::class, 'store'])
+        ->whereNumber('reviewId')
+        ->name('partner.reviews.reply.store');
+    Route::patch('/review-replies/{id}', [ReviewReplyController::class, 'update'])
+        ->whereNumber('id')
+        ->name('partner.reviews.reply.update');
+    Route::delete('/review-replies/{id}', [ReviewReplyController::class, 'destroy'])
+        ->whereNumber('id')
+        ->name('partner.reviews.reply.destroy');
 });
 
 /*
