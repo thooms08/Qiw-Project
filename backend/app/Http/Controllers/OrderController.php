@@ -400,7 +400,7 @@ class OrderController extends Controller
         $order = Order::with([
             'service', 'partner.profile', 'customer',
             'statusHistories', 'activePayment', 'refund',
-            'customerProofs', 'partnerProof',
+            'customerProofs', 'partnerProof', 'review',
         ])->where('code', $code)->firstOrFail();
 
         $this->authorize('view', $order);
@@ -646,6 +646,16 @@ class OrderController extends Controller
             'waiting_timeout_at' => $order->waiting_timeout_at?->toISOString(),
             'customer_at_location' => (bool) $order->customer_at_location,
             'customer_absent_claimed' => $order->customer_absent_claimed_at !== null,
+            // Ulasan
+            'review' => $order->review ? [
+                'id' => $order->review->id,
+                'rating' => $order->review->rating,
+                'comment' => $order->review->comment,
+                'created_at' => $order->review->created_at->toISOString(),
+            ] : null,
+            'can_review' => $order->customer_id === auth()->id()
+                && $order->status === 'completed'
+                && $order->review === null,
         ];
     }
 

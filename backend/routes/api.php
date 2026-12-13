@@ -18,6 +18,7 @@ use App\Http\Controllers\ProfilePasswordController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\ProfileUsernameController;
 use App\Http\Controllers\RegionController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ServiceDetailController;
 use App\Http\Controllers\TermsController;
 use App\Http\Controllers\WithdrawalController;
@@ -218,6 +219,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders/{code}/proofs/customer', [OrderProofController::class, 'uploadCustomerProof'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('orders.proofs.customer');
+
+    // Ulasan Customer setelah order selesai
+    Route::get('/orders/{code}/review', [ReviewController::class, 'show'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('orders.review.show');
+    Route::post('/orders/{code}/review', [ReviewController::class, 'store'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('orders.review.store');
 });
 
 /*

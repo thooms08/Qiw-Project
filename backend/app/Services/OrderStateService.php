@@ -149,7 +149,10 @@ class OrderStateService
                 );
             }
 
-            $locked->update(['settlement_done' => true]);
+            $locked->update([
+                'settlement_done' => true,
+                'flagged_for_review' => true,
+            ]);
         });
     }
 }
