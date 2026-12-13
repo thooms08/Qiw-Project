@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Camera, CheckCircle, ChevronLeft, Clock, ExternalLink, MapPin, MessageCircle, X } from 'lucide-react';
+import { Camera, CheckCircle, ChevronLeft, Clock, ExternalLink, MapPin, MessageCircle, Star, X } from 'lucide-react';
 import {
   cancelOrderRequest,
   continuePaymentRequest,
   customerAtLocationRequest,
   getOrderRequest,
+  submitOrderReviewRequest,
   switchToDpRequest,
   uploadCustomerProofRequest,
 } from '../api';
@@ -174,6 +175,26 @@ export default function CustomerOrderDetailPage() {
   const waitCountdown = useCountdown(order?.waiting_timeout_at ?? null);
 
   const [confirmingAtLocation, setConfirmingAtLocation] = useState(false);
+
+  // ---- Ulasan ----
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewHover, setReviewHover] = useState(0);
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const handleSubmitReview = async () => {
+    if (!reviewRating) return;
+    setSubmittingReview(true);
+    try {
+      await submitOrderReviewRequest(code, { rating: reviewRating, comment: reviewComment || null });
+      showToast('Ulasan berhasil dikirim.');
+      load();
+    } catch (err) {
+      showToast(err.response?.data?.message ?? 'Gagal mengirim ulasan.');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   const handleCustomerAtLocation = async () => {
     setConfirmingAtLocation(true);
@@ -474,6 +495,83 @@ export default function CustomerOrderDetailPage() {
             </button>
           )}
         </div>
+
+        {/* Panel ulasan — tampil bila order selesai */}
+        {order.status === 'completed' && (
+          <div className="rounded-2xl bg-canvas p-4 shadow-sm">
+            {order.review ? (
+              /* Ulasan sudah ada */
+              <>
+                <p className="mb-3 text-sm font-bold text-ink-900">Ulasanmu</p>
+                <div className="flex items-center gap-1 mb-2">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <Star
+                      key={s}
+                      size={20}
+                      strokeWidth={1.75}
+                      className={s <= order.review.rating ? 'fill-accent text-accent' : 'text-line'}
+                      aria-hidden="true"
+                    />
+                  ))}
+                  <span className="ml-2 text-sm font-semibold text-ink-900">{order.review.rating}/5</span>
+                </div>
+                {order.review.comment && (
+                  <p className="text-sm text-ink-700">{order.review.comment}</p>
+                )}
+              </>
+            ) : order.can_review ? (
+              /* Form tulis ulasan */
+              <>
+                <p className="mb-1 text-sm font-bold text-ink-900">Beri ulasan untuk pesanan ini</p>
+                <p className="mb-3 text-xs text-ink-500">Ulasanmu membantu Customer lain memilih Mitra terbaik.</p>
+                {/* Bintang */}
+                <div className="mb-3 flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setReviewRating(s)}
+                      onMouseEnter={() => setReviewHover(s)}
+                      onMouseLeave={() => setReviewHover(0)}
+                      className="p-0.5 transition-transform active:scale-90"
+                      aria-label={`${s} bintang`}
+                    >
+                      <Star
+                        size={28}
+                        strokeWidth={1.75}
+                        className={
+                          s <= (reviewHover || reviewRating)
+                            ? 'fill-accent text-accent'
+                            : 'text-line'
+                        }
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ))}
+                  {reviewRating > 0 && (
+                    <span className="ml-2 text-sm font-semibold text-ink-900">{reviewRating}/5</span>
+                  )}
+                </div>
+                {/* Komentar opsional */}
+                <textarea
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  rows={3}
+                  placeholder="Ceritakan pengalamanmu (opsional)..."
+                  className="mb-3 w-full rounded-btn bg-surface px-3 py-2 text-sm text-ink-900 placeholder:text-ink-300 focus:outline-none focus:ring-2 focus:ring-link"
+                />
+                <button
+                  type="button"
+                  onClick={handleSubmitReview}
+                  disabled={!reviewRating || submittingReview}
+                  className="h-11 w-full rounded-btn bg-brand text-sm font-semibold text-white hover:bg-brand-hover active:scale-95 disabled:opacity-50"
+                >
+                  {submittingReview ? 'Mengirim...' : 'Kirim Ulasan'}
+                </button>
+              </>
+            ) : null}
+          </div>
+        )}
 
         {/* Lokasi */}
         {order.location && (

@@ -129,6 +129,18 @@ export async function openChatWithCustomerRequest(code) {
   return data;
 }
 
+/** Ambil ulasan order (bila sudah ada). */
+export async function getOrderReviewRequest(code) {
+  const { data } = await api.get(`/orders/${code}/review`);
+  return data;
+}
+
+/** Tulis ulasan untuk order yang sudah selesai. */
+export async function submitOrderReviewRequest(code, payload) {
+  const { data } = await api.post(`/orders/${code}/review`, payload);
+  return data;
+}
+
 /** Ubah metode pembayaran dari tunai ke DP (Customer). */
 export async function switchToDpRequest(code) {
   const { data } = await api.post(`/orders/${code}/switch-to-dp`);
