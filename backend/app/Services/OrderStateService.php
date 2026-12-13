@@ -24,7 +24,8 @@ class OrderStateService
     private static array $allowedTransitions = [
         'waiting_payment' => ['waiting_confirmation', 'expired', 'cancelled'],
         'waiting_confirmation' => ['on_the_way', 'rejected', 'cancelled', 'expired'],
-        'on_the_way' => ['in_progress', 'cancelled'],
+        'on_the_way' => ['partner_arrived', 'cancelled'],
+        'partner_arrived' => ['in_progress', 'cancelled'],
         'in_progress' => ['completed'],
     ];
 

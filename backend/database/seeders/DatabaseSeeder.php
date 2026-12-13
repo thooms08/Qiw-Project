@@ -6,16 +6,13 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 /**
- * Seeder utama: kategori & jenis layanan dulu (butuh referensi),
- * lalu mitra, lalu layanan + ulasan + customer dummy.
+ * Seeder utama: katalog, Mitra, layanan, chat, pertanyaan fisik, profil, penarikan, Admin.
+ * Pesanan TIDAK di-seed — pengujian order dilakukan lewat alur aplikasi sungguhan.
  */
 class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
         $this->call([
@@ -28,7 +25,7 @@ class DatabaseSeeder extends Seeder
 
         $this->call([ProfileSeeder::class]);
 
-        $this->call([OrderSeeder::class]);
         $this->call([WithdrawalSeeder::class]);
+        $this->call([AdminSeeder::class]);
     }
 }

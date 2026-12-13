@@ -48,6 +48,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/profile/info', [ProfileController::class, 'updateInfo'])->name('profile.info');
     Route::patch('/profile/domicile', [ProfileController::class, 'updateDomicile'])->name('profile.domicile');
     Route::patch('/profile/physical', [ProfileController::class, 'updatePhysical'])->name('profile.physical');
+    Route::patch('/profile/location', [ProfileController::class, 'updateLocation'])->name('profile.location');
 
     Route::get('/profile/username/check', [ProfileUsernameController::class, 'check'])->name('profile.username.check');
     Route::patch('/profile/username', [ProfileUsernameController::class, 'update'])->name('profile.username.update');
@@ -203,6 +204,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders/{code}/cancel', [OrderController::class, 'cancel'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('orders.cancel');
+    Route::post('/orders/{code}/customer-at-location', [OrderController::class, 'customerAtLocation'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('orders.customerAtLocation');
     Route::post('/orders/{code}/continue-payment', [OrderController::class, 'continuePayment'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('orders.continue-payment');
@@ -244,15 +248,24 @@ Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(fu
     Route::post('/orders/{code}/open-chat', [PartnerOrderController::class, 'openChat'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('partner.orders.open-chat');
+    Route::post('/orders/{code}/arrive', [PartnerOrderController::class, 'arrive'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('partner.orders.arrive');
+    Route::post('/orders/{code}/claim-absent', [PartnerOrderController::class, 'claimAbsent'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('partner.orders.claimAbsent');
 
     // Foto konfirmasi selesai Mitra
     Route::post('/orders/{code}/proofs/partner', [OrderProofController::class, 'uploadPartnerProof'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('partner.orders.proofs');
 
-    // Saldo Mitra
+    // Saldo dan ledger Mitra
     Route::get('/ledger/summary', [PartnerLedgerController::class, 'summary'])->name('partner.ledger.summary');
     Route::get('/ledger/transactions', [PartnerLedgerController::class, 'transactions'])->name('partner.ledger.transactions');
+    Route::get('/ledger/in', [PartnerLedgerController::class, 'transactionsIn'])->name('partner.ledger.in');
+    Route::get('/ledger/out', [PartnerLedgerController::class, 'transactionsOut'])->name('partner.ledger.out');
+    Route::get('/ledger/transactions/{id}', [PartnerLedgerController::class, 'show'])->whereNumber('id')->name('partner.ledger.show');
 
     // Rekening bank / e-wallet
     Route::get('/bank-accounts', [BankAccountController::class, 'index'])->name('partner.bank-accounts.index');

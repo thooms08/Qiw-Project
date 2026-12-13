@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { CheckCircle, Shield, User } from 'lucide-react';
+import { CheckCircle, MapPin, Shield, User } from 'lucide-react';
 import { useAuth } from '../../../features/auth/AuthContext';
 import { useProfile } from '../hooks/useProfile';
 import ProfileSection from '../components/ProfileSection';
 import PhotoUpload from '../components/PhotoUpload';
 import PasswordForm from '../components/PasswordForm';
 import UsernameField from '../components/UsernameField';
-import RegionSelect from '../components/RegionSelect';
+import LocationPicker from '../components/LocationPicker';
 import Input from '../../../components/ui/Input';
 import Alert from '../../../components/ui/Alert';
 import {
   updateInfoRequest,
-  updateDomicileRequest,
+  updateLocationRequest,
   updateUsernameRequest,
 } from '../api';
 
@@ -47,10 +47,10 @@ export default function CustomerProfilePage() {
   const [needsPwd, setNeedsPwd] = useState(false);
   const [savingInfo, setSavingInfo] = useState(false);
 
-  // Alamat
-  const [addressDetail, setAddressDetail] = useState('');
-  const [region, setRegion] = useState({ province: null, regency: null, district: null, village: null });
-  const [savingAddr, setSavingAddr] = useState(false);
+  // Lokasi (Tahap B: diambil dari profile.location)
+  const [locationForm, setLocationForm] = useState({});
+  const [locationErrors, setLocationErrors] = useState({});
+  const [savingLocation, setSavingLocation] = useState(false);
 
   // Username
   const [username, setUsername] = useState('');
@@ -69,14 +69,23 @@ export default function CustomerProfilePage() {
       current_password_for_email: '',
     });
     setUsername(profile.username ?? '');
-    // Domisili customer: gunakan partner domicile fields atau address
-    setAddressDetail(profile.partner?.domicile?.address_detail ?? '');
-    setRegion({
-      province: profile.partner?.domicile?.province_code ? { code: profile.partner.domicile.province_code, name: profile.partner.domicile.province_name } : null,
-      regency: profile.partner?.domicile?.regency_code ? { code: profile.partner.domicile.regency_code, name: profile.partner.domicile.regency_name } : null,
-      district: profile.partner?.domicile?.district_code ? { code: profile.partner.domicile.district_code, name: profile.partner.domicile.district_name } : null,
-      village: profile.partner?.domicile?.village_code ? { code: profile.partner.domicile.village_code, name: profile.partner.domicile.village_name } : null,
-    });
+    // Lokasi Customer dari profile.location
+    if (profile.location) {
+      setLocationForm({
+        location_province_code: profile.location.province_code ?? '',
+        location_province_name: profile.location.province_name ?? '',
+        location_regency_code: profile.location.regency_code ?? '',
+        location_regency_name: profile.location.regency_name ?? '',
+        location_district_code: profile.location.district_code ?? '',
+        location_district_name: profile.location.district_name ?? '',
+        location_village_code: profile.location.village_code ?? '',
+        location_village_name: profile.location.village_name ?? '',
+        location_address_detail: profile.location.address_detail ?? '',
+        location_landmark: profile.location.landmark ?? '',
+        location_latitude: profile.location.latitude ?? null,
+        location_longitude: profile.location.longitude ?? null,
+      });
+    }
   }, [profile]);
 
   const showToast = (msg) => setToast(msg);
@@ -131,6 +140,38 @@ export default function CustomerProfilePage() {
       return null;
     } finally {
       setSavingUsername(false);
+    }
+  };
+
+  const saveLocation = async () => {
+    setLocationErrors({});
+    if (!locationForm.location_province_code || !locationForm.location_regency_code) {
+      setLocationErrors({ location_province_code: 'Pilih provinsi dan kab/kota.' });
+      return null;
+    }
+    if (!locationForm.location_address_detail?.trim()) {
+      setLocationErrors({ location_address_detail: 'Alamat detail wajib diisi.' });
+      return null;
+    }
+    if (!locationForm.location_latitude || !locationForm.location_longitude) {
+      setLocationErrors({ location_latitude: 'Titik lokasi wajib diisi. Tekan "Gunakan lokasi saat ini".' });
+      return null;
+    }
+    setSavingLocation(true);
+    try {
+      await updateLocationRequest(locationForm);
+      await load();
+      return 'Lokasi berhasil diperbarui.';
+    } catch (err) {
+      const se = err.response?.data?.errors;
+      if (se) {
+        const m = {};
+        for (const [k, v] of Object.entries(se)) m[k] = Array.isArray(v) ? v[0] : v;
+        setLocationErrors(m);
+      }
+      return null;
+    } finally {
+      setSavingLocation(false);
     }
   };
 
@@ -249,6 +290,25 @@ export default function CustomerProfilePage() {
         <ProfileSection title="Keamanan akun" hideFooter>
           <PasswordForm
             onSuccess={(msg) => { showToast(msg); }}
+          />
+        </ProfileSection>
+
+        {/* Lokasi */}
+        <ProfileSection
+          title="Lokasi pengiriman pesanan"
+          onSave={async () => { const msg = await saveLocation(); if (msg) showToast(msg); return msg; }}
+          saving={savingLocation}
+        >
+          {profile?.location && !profile.location.is_complete && (
+            <div className="mb-3 flex items-start gap-2 rounded-btn bg-accent-light px-3 py-2 text-xs font-medium text-accent-dark">
+              <MapPin size={14} strokeWidth={2} className="mt-0.5 shrink-0" aria-hidden="true" />
+              Lokasi belum lengkap. Lengkapi untuk dapat membuat pesanan.
+            </div>
+          )}
+          <LocationPicker
+            value={locationForm}
+            onChange={setLocationForm}
+            errors={locationErrors}
           />
         </ProfileSection>
 

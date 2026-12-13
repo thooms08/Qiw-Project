@@ -1,15 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ExternalLink, Info, MapPin } from 'lucide-react';
+import { ChevronLeft, Clock, ExternalLink, Info, MapPin } from 'lucide-react';
 import { getServiceRequest } from '../../catalog/api';
 import { createOrderRequest, getOrderQuoteRequest } from '../api';
-import { useGeolocation } from '../../../hooks/useGeolocation';
+import { getProfileRequest } from '../../profile/api';
 import PriceSummary from '../components/PriceSummary';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
 import Input from '../../../components/ui/Input';
 import Alert from '../../../components/ui/Alert';
 import { formatRupiah, UNIT_LABELS } from '../../../lib/format';
-import RegionSelect from '../../profile/components/RegionSelect';
 
 const UNIT_OPTIONS = [
   { value: 'minute', label: 'Menit' },
@@ -26,10 +25,6 @@ function generateRequestId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-/**
- * Hitung pratinjau biaya menggunakan rumus identik dengan backend.
- * Dipakai sambil menunggu konfirmasi endpoint /orders/quote agar tidak pernah menampilkan Rp 0.
- */
 function buildQuoteFromService(service, unit, duration, paymentMethod, minDp = DEFAULT_MIN_DP) {
   if (!service?.price || !duration) return null;
 
@@ -56,6 +51,7 @@ function buildQuoteFromService(service, unit, duration, paymentMethod, minDp = D
     minimum_dp: minDp,
     is_total_valid: total > 0,
     is_dp_valid: paymentMethod !== 'xendit' || (dpAmount > 0 && dpAmount >= minDp),
+    eta: null,
   };
 }
 
@@ -63,7 +59,6 @@ export default function OrderCheckoutPage() {
   const { slug } = useParams();
   const [sp] = useSearchParams();
   const navigate = useNavigate();
-  const { coords } = useGeolocation();
 
   const paramUnit = sp.get('unit');
   const initialUnit = ['minute', 'hour', 'day'].includes(paramUnit) ? paramUnit : 'hour';
@@ -72,41 +67,29 @@ export default function OrderCheckoutPage() {
 
   const [service, setService] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [customerLocation, setCustomerLocation] = useState(null); // dari profil
+  const [locationLoading, setLocationLoading] = useState(true);
 
-  // Form state
+  // Form state (hanya yang masih relevan — alamat sudah dari profil)
   const [unit, setUnit] = useState(initialUnit);
   const [duration, setDuration] = useState(initialDuration);
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [scheduleType, setScheduleType] = useState('asap');
   const [scheduledAt, setScheduledAt] = useState('');
+  const [notes, setNotes] = useState('');
   const [tosAgreed, setTosAgreed] = useState(false);
 
-  const [region, setRegion] = useState({ province: null, regency: null, district: null, village: null });
-  const [addressDetail, setAddressDetail] = useState('');
-  const [landmark, setLandmark] = useState('');
-  const [notes, setNotes] = useState('');
-  const [manualCoords, setManualCoords] = useState(null);
-
-  const lat = manualCoords?.lat ?? coords?.lat ?? null;
-  const lng = manualCoords?.lng ?? coords?.lng ?? null;
-
-  // Quote state (sumber kebenaran tunggal dari backend)
   const [backendQuote, setBackendQuote] = useState(null);
-
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
 
   const submittingRef = useRef(false);
   const clientRequestIdRef = useRef(null);
-
-  // Refs untuk scroll otomatis saat validasi gagal
   const errorAlertRef = useRef(null);
   const scheduleSectionRef = useRef(null);
-  const locationSectionRef = useRef(null);
-  const regionSectionRef = useRef(null);
-  const addressDetailRef = useRef(null);
 
+  // Load layanan
   useEffect(() => {
     let active = true;
     const requestedUnit = sp.get('unit');
@@ -128,12 +111,19 @@ export default function OrderCheckoutPage() {
         if (active) setLoading(false);
       });
 
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [slug, sp]);
 
-  // Sinkronkan ringkasan biaya dengan backend setiap parameter berubah
+  // Load lokasi Customer dari profil
+  useEffect(() => {
+    setLocationLoading(true);
+    getProfileRequest()
+      .then((profile) => setCustomerLocation(profile?.location ?? null))
+      .catch(() => setCustomerLocation(null))
+      .finally(() => setLocationLoading(false));
+  }, []);
+
+  // Quote dari backend — gunakan koordinat profil Customer
   useEffect(() => {
     if (!service?.id || !duration) return undefined;
 
@@ -146,11 +136,9 @@ export default function OrderCheckoutPage() {
         duration,
         payment_method: paymentMethod,
       },
-      controller.signal
+      controller.signal,
     )
-      .then((data) => {
-        setBackendQuote(data);
-      })
+      .then((data) => setBackendQuote(data))
       .catch((err) => {
         if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
           setBackendQuote(null);
@@ -171,12 +159,9 @@ export default function OrderCheckoutPage() {
     return buildQuoteFromService(service, unit, duration, paymentMethod, backendQuote?.minimum_dp ?? DEFAULT_MIN_DP);
   }, [backendQuote, service, unit, duration, paymentMethod]);
 
-  const scrollToTarget = (ref, focus = false) => {
+  const scrollToTarget = (ref) => {
     if (!ref?.current) return;
     ref.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    if (focus && typeof ref.current.focus === 'function') {
-      window.setTimeout(() => ref.current?.focus({ preventScroll: true }), 250);
-    }
   };
 
   const handleSubmit = async (e) => {
@@ -202,27 +187,10 @@ export default function OrderCheckoutPage() {
       return;
     }
 
-    if (!lat || !lng) {
-      setFieldErrors({});
-      setError('Titik lokasi wajib diisi. Aktifkan lokasi perangkat kamu.');
-      scrollToTarget(locationSectionRef);
-      return;
-    }
-
-    if (!region.province?.code || !region.regency?.code) {
-      const nextErr = {};
-      if (!region.province?.code) nextErr.location_province_code = 'Pilih provinsi lokasi pekerjaan.';
-      if (!region.regency?.code) nextErr.location_regency_code = 'Pilih kabupaten/kota lokasi pekerjaan.';
-      setFieldErrors(nextErr);
-      setError('Lengkapi provinsi dan kota/kabupaten lokasi pekerjaan.');
-      scrollToTarget(regionSectionRef);
-      return;
-    }
-
-    if (!addressDetail.trim()) {
-      setFieldErrors({ location_address_detail: 'Alamat detail wajib diisi.' });
-      setError('Alamat detail wajib diisi.');
-      scrollToTarget(addressDetailRef, true);
+    // Lokasi wajib lengkap (dari profil)
+    if (!customerLocation?.is_complete) {
+      setError('Lokasi profil kamu belum lengkap. Buka halaman Profil dan isi alamat serta titik lokasi terlebih dahulu.');
+      scrollToTarget(errorAlertRef);
       return;
     }
 
@@ -248,19 +216,8 @@ export default function OrderCheckoutPage() {
         price_unit: unit,
         schedule_type: scheduleType,
         scheduled_at: scheduleType === 'scheduled' ? scheduledAt : null,
-        location_province_code: region.province?.code,
-        location_province_name: region.province?.name,
-        location_regency_code: region.regency?.code ?? '',
-        location_regency_name: region.regency?.name ?? '',
-        location_district_code: region.district?.code ?? null,
-        location_district_name: region.district?.name ?? null,
-        location_village_code: region.village?.code ?? null,
-        location_village_name: region.village?.name ?? null,
-        location_address_detail: addressDetail,
-        location_landmark: landmark || null,
+        // Lokasi diambil dari profil Customer di backend — hanya kirim catatan opsional
         location_notes: notes || null,
-        location_latitude: lat,
-        location_longitude: lng,
         tos_agreed: true,
         client_request_id: clientRequestIdRef.current,
       };
@@ -279,15 +236,15 @@ export default function OrderCheckoutPage() {
         for (const [k, v] of Object.entries(se)) m[k] = Array.isArray(v) ? v[0] : v;
         setFieldErrors(m);
         setError('Periksa kembali isian yang ditandai.');
-
         if (m.scheduled_at) scrollToTarget(scheduleSectionRef);
-        else if (m.location_latitude || m.location_longitude) scrollToTarget(locationSectionRef);
-        else if (m.location_province_code || m.location_regency_code) scrollToTarget(regionSectionRef);
-        else if (m.location_address_detail) scrollToTarget(addressDetailRef, true);
         else scrollToTarget(errorAlertRef);
       } else {
         setError(err.response?.data?.message ?? 'Gagal membuat pesanan. Coba lagi.');
-        window.setTimeout(() => scrollToTarget(errorAlertRef), 50);
+        // Jika lokasi tidak lengkap, arahkan ke profil
+        if (err.response?.data?.error_code === 'location_incomplete') {
+          setError('Lokasi profil belum lengkap. Lengkapi di halaman Profil sebelum memesan.');
+        }
+        scrollToTarget(errorAlertRef);
       }
     } finally {
       submittingRef.current = false;
@@ -319,12 +276,15 @@ export default function OrderCheckoutPage() {
   }
 
   const minDuration = Math.max(1, service.price.min_duration);
+  const locationReady = !locationLoading && customerLocation?.is_complete;
   const priceReady = Boolean(quote && quote.is_total_valid);
   const dpValid = Boolean(quote && quote.is_dp_valid);
-  const canSubmit = !submitting && priceReady && dpValid && tosAgreed;
+  const canSubmit = !submitting && priceReady && dpValid && tosAgreed && locationReady;
 
   let disabledHint = '';
-  if (!priceReady) {
+  if (!locationReady && !locationLoading) {
+    disabledHint = 'Lokasi profil belum lengkap. Lengkapi di halaman Profil.';
+  } else if (!priceReady) {
     disabledHint = 'Menunggu perhitungan biaya layanan.';
   } else if (paymentMethod === 'xendit' && !dpValid) {
     disabledHint = `Minimal DP Rp ${quote.minimum_dp.toLocaleString('id-ID')} untuk pembayaran online. Tambah durasi atau pilih Tunai.`;
@@ -334,6 +294,7 @@ export default function OrderCheckoutPage() {
 
   const submitLabel = (() => {
     if (submitting) return 'Memproses...';
+    if (!locationReady && !locationLoading) return 'Lokasi belum lengkap';
     if (!priceReady) return 'Menghitung biaya...';
     if (paymentMethod === 'xendit') return `Pesan dan Bayar DP ${formatRupiah(quote.dp_amount)}`;
     return 'Pesan (Bayar Tunai di Tempat)';
@@ -390,10 +351,7 @@ export default function OrderCheckoutPage() {
           <div className="mt-3 flex items-center gap-3">
             <button
               type="button"
-              onClick={() => {
-                clientRequestIdRef.current = null;
-                setDuration((d) => Math.max(minDuration, d - 1));
-              }}
+              onClick={() => { clientRequestIdRef.current = null; setDuration((d) => Math.max(minDuration, d - 1)); }}
               className="h-11 w-11 rounded-btn bg-surface text-xl font-bold text-ink-700 hover:bg-line active:scale-95"
               aria-label="Kurangi durasi"
             >
@@ -404,10 +362,7 @@ export default function OrderCheckoutPage() {
             </span>
             <button
               type="button"
-              onClick={() => {
-                clientRequestIdRef.current = null;
-                setDuration((d) => Math.min(1440, d + 1));
-              }}
+              onClick={() => { clientRequestIdRef.current = null; setDuration((d) => Math.min(1440, d + 1)); }}
               className="h-11 w-11 rounded-btn bg-surface text-xl font-bold text-ink-700 hover:bg-line active:scale-95"
               aria-label="Tambah durasi"
             >
@@ -426,6 +381,23 @@ export default function OrderCheckoutPage() {
           className="mb-4"
         />
 
+        {/* ETA perkiraan tiba */}
+        {quote?.eta && (
+          <div className="mb-4 flex items-start gap-3 rounded-2xl bg-canvas p-4 shadow-sm">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-link-light">
+              <Clock size={16} strokeWidth={1.75} className="text-link" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm font-bold text-ink-900">
+                Perkiraan Mitra tiba {quote.eta.label} setelah pesanan diterima
+              </p>
+              <p className="mt-0.5 text-xs text-ink-500">
+                Jarak estimasi {quote.eta.distance_km} km. Ini perkiraan dan dapat berubah.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Metode pembayaran */}
         <div className="mb-4 rounded-2xl bg-canvas p-4 shadow-sm">
           <p className="mb-3 text-sm font-bold text-ink-900">Metode pembayaran</p>
@@ -437,19 +409,12 @@ export default function OrderCheckoutPage() {
               <button
                 key={opt.value}
                 type="button"
-                onClick={() => {
-                  clientRequestIdRef.current = null;
-                  setPaymentMethod(opt.value);
-                }}
+                onClick={() => { clientRequestIdRef.current = null; setPaymentMethod(opt.value); }}
                 className={`flex items-start gap-3 rounded-2xl p-3 text-left transition-all ${
                   paymentMethod === opt.value ? 'bg-link-light ring-2 ring-link' : 'bg-surface hover:bg-line'
                 }`}
               >
-                <span
-                  className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 ${
-                    paymentMethod === opt.value ? 'border-link bg-link' : 'border-ink-300 bg-canvas'
-                  }`}
-                />
+                <span className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 ${paymentMethod === opt.value ? 'border-link bg-link' : 'border-ink-300 bg-canvas'}`} />
                 <span>
                   <span className="block text-sm font-bold text-ink-900">{opt.label}</span>
                   <span className="text-xs text-ink-500">{opt.desc}</span>
@@ -463,17 +428,12 @@ export default function OrderCheckoutPage() {
         <div ref={scheduleSectionRef} className="mb-4 rounded-2xl bg-canvas p-4 shadow-sm">
           <p className="mb-3 text-sm font-bold text-ink-900">Jadwal</p>
           <div className="flex gap-2">
-            {[
-              { value: 'asap', label: 'Secepatnya' },
-              { value: 'scheduled', label: 'Jadwalkan' },
-            ].map((o) => (
+            {[{ value: 'asap', label: 'Secepatnya' }, { value: 'scheduled', label: 'Jadwalkan' }].map((o) => (
               <button
                 key={o.value}
                 type="button"
                 onClick={() => setScheduleType(o.value)}
-                className={`h-10 flex-1 rounded-btn text-sm font-semibold transition-all active:scale-95 ${
-                  scheduleType === o.value ? 'bg-link text-white' : 'bg-surface text-ink-700 hover:bg-line'
-                }`}
+                className={`h-10 flex-1 rounded-btn text-sm font-semibold transition-all active:scale-95 ${scheduleType === o.value ? 'bg-link text-white' : 'bg-surface text-ink-700 hover:bg-line'}`}
               >
                 {o.label}
               </button>
@@ -492,56 +452,67 @@ export default function OrderCheckoutPage() {
           )}
         </div>
 
-        {/* Alamat lokasi */}
-        <div ref={locationSectionRef} className="mb-4 rounded-2xl bg-canvas p-4 shadow-sm">
-          <p className="mb-3 text-sm font-bold text-ink-900">Lokasi pekerjaan</p>
-
-          {/* Titik koordinat */}
-          <div className="mb-3 flex items-center gap-2 rounded-btn bg-surface p-3">
-            <MapPin size={16} className={lat ? 'text-success' : 'text-ink-300'} strokeWidth={2} aria-hidden="true" />
-            <span className="text-sm text-ink-700">
-              {lat ? `Koordinat: ${lat.toFixed(5)}, ${lng.toFixed(5)}` : 'Aktifkan lokasi untuk mendapat koordinat'}
-            </span>
-            {!lat && coords && (
-              <button
-                type="button"
-                onClick={() => setManualCoords({ lat: coords.lat, lng: coords.lng })}
-                className="ml-auto text-xs font-semibold text-link hover:underline"
-              >
-                Pakai lokasiku
-              </button>
-            )}
+        {/* Lokasi pengiriman — pratinjau dari profil */}
+        <div className="mb-4 rounded-2xl bg-canvas p-4 shadow-sm">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-sm font-bold text-ink-900">Lokasi pekerjaan</p>
+            <Link
+              to="/profil"
+              className="text-xs font-semibold text-link hover:underline"
+            >
+              Ubah di Profil
+            </Link>
           </div>
 
-          <div ref={regionSectionRef}>
-            <RegionSelect value={region} onChange={setRegion} errors={fieldErrors} prefix="location" />
-          </div>
-          <div className="mt-3 flex flex-col gap-3">
-            <Input
-              ref={addressDetailRef}
-              id="address_detail"
-              label="Alamat detail (jalan, nomor, RT/RW)"
-              required
-              value={addressDetail}
-              onChange={(e) => setAddressDetail(e.target.value)}
-              error={fieldErrors.location_address_detail}
-              placeholder="Jl. Contoh No. 1 RT 001/002"
-            />
-            <Input
-              id="landmark"
-              label="Patokan (opsional)"
-              value={landmark}
-              onChange={(e) => setLandmark(e.target.value)}
-              placeholder="Di depan toko ABC"
-            />
+          {locationLoading ? (
+            <div className="h-14 animate-pulse rounded-btn bg-surface" />
+          ) : customerLocation?.is_complete ? (
+            <div className="flex items-start gap-2 rounded-btn bg-green-50 p-3">
+              <MapPin size={16} strokeWidth={2} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-ink-900">
+                  {customerLocation.address_detail}
+                  {customerLocation.landmark ? ` (${customerLocation.landmark})` : ''}
+                </p>
+                <p className="mt-0.5 text-xs text-ink-500">
+                  {[customerLocation.village_name, customerLocation.district_name, customerLocation.regency_name, customerLocation.province_name]
+                    .filter(Boolean)
+                    .join(', ')}
+                </p>
+                <p className="mt-0.5 text-xs text-ink-400">
+                  Koordinat: {customerLocation.latitude?.toFixed(5)}, {customerLocation.longitude?.toFixed(5)}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-start gap-2 rounded-btn bg-brand-light p-3">
+              <MapPin size={16} strokeWidth={2} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-semibold text-danger">Lokasi belum diisi</p>
+                <p className="mt-0.5 text-xs text-ink-700">
+                  Kamu perlu melengkapi alamat dan titik lokasi di halaman Profil sebelum bisa memesan.
+                </p>
+                <Link
+                  to="/profil"
+                  className="mt-2 inline-block rounded-btn bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover"
+                >
+                  Lengkapi sekarang
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {/* Catatan opsional untuk Mitra */}
+          {customerLocation?.is_complete && (
             <Input
               id="notes"
               label="Catatan untuk Mitra (opsional)"
+              className="mt-3"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Parkir di depan gerbang"
+              placeholder="Parkir di depan gerbang, bell tidak berbunyi, dll."
             />
-          </div>
+          )}
         </div>
 
         {/* Pengingat */}
@@ -553,10 +524,9 @@ export default function OrderCheckoutPage() {
         {/* Ruang kosong agar konten terakhir tidak tertutup bilah aksi fixed */}
         <div className="h-48 sm:h-44" aria-hidden="true" />
 
-        {/* Bilah aksi tetap menempel di bawah layar (mobile, tablet, dan desktop) */}
+        {/* Bilah aksi fixed */}
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 shadow-float backdrop-blur-md">
           <div className="mx-auto max-w-2xl px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3">
-            {/* Ringkasan nominal yang dibayar sekarang */}
             <div className="mb-2 flex items-center justify-between text-xs sm:text-sm">
               <span className="text-ink-500">
                 Total {priceReady ? formatRupiah(quote.total) : '-'}
@@ -566,7 +536,6 @@ export default function OrderCheckoutPage() {
               </span>
             </div>
 
-            {/* Checkbox Syarat & Ketentuan */}
             <label className="mb-2.5 flex cursor-pointer items-start gap-2.5">
               <input
                 type="checkbox"

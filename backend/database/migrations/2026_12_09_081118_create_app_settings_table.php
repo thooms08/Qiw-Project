@@ -29,8 +29,6 @@ return new class extends Migration
             ['key' => 'partner_response_timeout_minutes', 'value' => '15', 'description' => 'Batas waktu Mitra merespons order masuk (menit)', 'created_at' => now(), 'updated_at' => now()],
             // Batas waktu pembayaran DP (menit, sama dengan invoice Xendit)
             ['key' => 'payment_timeout_minutes', 'value' => '60', 'description' => 'Batas waktu pembayaran DP via Xendit (menit)', 'created_at' => now(), 'updated_at' => now()],
-            // Maks order aktif per Customer
-            ['key' => 'max_active_orders_per_customer', 'value' => '3', 'description' => 'Jumlah maksimum order aktif (pending/berlangsung) per Customer', 'created_at' => now(), 'updated_at' => now()],
             // Maks pembatalan per hari per Customer
             ['key' => 'max_cancellations_per_day_per_customer', 'value' => '3', 'description' => 'Jumlah maksimum pembatalan order per Customer per hari', 'created_at' => now(), 'updated_at' => now()],
             // Batas waktu unggah foto Customer setelah Mitra konfirmasi selesai (menit)
@@ -44,7 +42,7 @@ return new class extends Migration
             // Ambang jarak Mitra saat mulai kerja (meter), untuk tandai peninjauan admin
             ['key' => 'work_start_location_threshold_meters', 'value' => '500', 'description' => 'Jarak maksimum Mitra ke lokasi order saat mulai kerja sebelum ditandai (meter)', 'created_at' => now(), 'updated_at' => now()],
             // Versi Syarat & Ketentuan aktif
-            ['key' => 'tos_version', 'value' => '1.0', 'description' => 'Versi aktif Syarat dan Ketentuan platform', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'tos_version', 'value' => '1.1', 'description' => 'Versi aktif Syarat dan Ketentuan platform', 'created_at' => now(), 'updated_at' => now()],
         ]);
     }
 

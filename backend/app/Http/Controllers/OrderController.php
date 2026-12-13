@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Service;
+use App\Models\UserNotification;
 use App\Services\OrderStateService;
 use App\Services\XenditService;
 use Illuminate\Http\JsonResponse;
@@ -40,7 +41,7 @@ class OrderController extends Controller
             'payment_method' => ['required', 'in:cash,xendit'],
         ]);
 
-        $service = Service::findOrFail($validated['service_id']);
+        $service = Service::with('partner.profile')->findOrFail($validated['service_id']);
         $pricing = $this->calculatePricing(
             $service,
             $validated['price_unit'],
@@ -48,7 +49,44 @@ class OrderController extends Controller
             $validated['payment_method']
         );
 
-        return response()->json($pricing);
+        // ETA: gunakan koordinat profil Customer (dari DB) — bukan dari frontend
+        $eta = null;
+        $customer = $request->user();
+        $customerLat = $customer?->location_latitude;
+        $customerLng = $customer?->location_longitude;
+        $partnerLat = $service->partner?->profile?->latitude;
+        $partnerLng = $service->partner?->profile?->longitude;
+
+        if ($customerLat && $customerLng && $partnerLat && $partnerLng) {
+            $roadFactor = AppSetting::getFloat('eta_road_factor', 1.3);
+            $avgSpeedKmh = AppSetting::getFloat('eta_avg_speed_kmh', 30.0);
+            $prepMinutes = AppSetting::getInt('eta_prep_minutes', 10);
+
+            $earthRadius = 6371.0;
+            $dLat = deg2rad($partnerLat - $customerLat);
+            $dLng = deg2rad($partnerLng - $customerLng);
+            $a = sin($dLat / 2) ** 2
+                + cos(deg2rad($customerLat)) * cos(deg2rad($partnerLat)) * sin($dLng / 2) ** 2;
+            $straightKm = $earthRadius * 2 * atan2(sqrt($a), sqrt(1 - $a));
+            $estimatedKm = $straightKm * $roadFactor;
+            $travelMinutes = (int) ceil(($estimatedKm / $avgSpeedKmh) * 60);
+            $totalMinutes = $travelMinutes + $prepMinutes;
+
+            $label = $totalMinutes < 60
+                ? "sekitar {$totalMinutes} menit"
+                : 'sekitar '.floor($totalMinutes / 60).' jam '.($totalMinutes % 60 > 0 ? ($totalMinutes % 60).' menit' : '');
+
+            $eta = [
+                'minutes' => $totalMinutes,
+                'travel_minutes' => $travelMinutes,
+                'prep_minutes' => $prepMinutes,
+                'label' => $label,
+                'distance_km' => round($estimatedKm, 1),
+                'is_estimate' => true,
+            ];
+        }
+
+        return response()->json(array_merge($pricing, ['eta' => $eta]));
     }
 
     // -------------------------------------------------------------------------
@@ -78,19 +116,8 @@ class OrderController extends Controller
             'price_unit' => ['required', 'in:minute,hour,day'],
             'schedule_type' => ['required', 'in:asap,scheduled'],
             'scheduled_at' => ['required_if:schedule_type,scheduled', 'nullable', 'date', 'after:now'],
-            'location_province_code' => ['required', 'string', 'max:10'],
-            'location_province_name' => ['required', 'string', 'max:100'],
-            'location_regency_code' => ['required', 'string', 'max:10'],
-            'location_regency_name' => ['required', 'string', 'max:100'],
-            'location_district_code' => ['nullable', 'string', 'max:20'],
-            'location_district_name' => ['nullable', 'string', 'max:100'],
-            'location_village_code' => ['nullable', 'string', 'max:20'],
-            'location_village_name' => ['nullable', 'string', 'max:100'],
-            'location_address_detail' => ['required', 'string', 'max:500'],
-            'location_landmark' => ['nullable', 'string', 'max:255'],
+            // Lokasi TIDAK diterima dari frontend — diambil dari profil Customer
             'location_notes' => ['nullable', 'string', 'max:500'],
-            'location_latitude' => ['required', 'numeric', 'between:-90,90'],
-            'location_longitude' => ['required', 'numeric', 'between:-180,180'],
             'tos_agreed' => ['required', 'accepted'],
             'client_request_id' => ['nullable', 'string', 'max:64'],
         ], [
@@ -108,16 +135,30 @@ class OrderController extends Controller
             }
         }
 
-        // Batasi pembatalan harian
-        $maxCancel = AppSetting::getInt('max_cancellations_per_day_per_customer', 3);
-        $cancelToday = Order::where('customer_id', $customer->id)
-            ->where('status', 'cancelled')
-            ->whereDate('updated_at', today())
-            ->count();
-        if ($cancelToday >= $maxCancel) {
+        // Blokir jika lokasi profil Customer belum lengkap
+        $customer->refresh();
+        if (! $customer->hasCompleteLocation()) {
             return response()->json([
-                'message' => "Kamu sudah membatalkan {$cancelToday} pesanan hari ini. Coba lagi besok.",
+                'message' => 'Lokasi profil kamu belum lengkap. Lengkapi alamat dan titik lokasi di halaman Profil sebelum memesan.',
+                'error_code' => 'location_incomplete',
             ], 422);
+        }
+
+        // Pembatasan bisnis (nonaktif di mode development, aktifkan via app_settings)
+        $restrictionsEnabled = filter_var(AppSetting::get('business_restrictions_enabled', 'false'), FILTER_VALIDATE_BOOLEAN);
+
+        if ($restrictionsEnabled) {
+            // Batasi pembatalan harian
+            $maxCancel = AppSetting::getInt('max_cancellations_per_day_per_customer', 3);
+            $cancelToday = Order::where('customer_id', $customer->id)
+                ->where('status', 'cancelled')
+                ->whereDate('updated_at', today())
+                ->count();
+            if ($cancelToday >= $maxCancel) {
+                return response()->json([
+                    'message' => "Kamu sudah membatalkan {$cancelToday} pesanan hari ini. Coba lagi besok.",
+                ], 422);
+            }
         }
 
         // Ambil layanan (backend hitung ulang tarif)
@@ -221,19 +262,20 @@ class OrderController extends Controller
                     'payment_status' => $paymentStatus,
                     'schedule_type' => $validated['schedule_type'],
                     'scheduled_at' => $validated['scheduled_at'] ?? null,
-                    'location_province_code' => $validated['location_province_code'],
-                    'location_province_name' => $validated['location_province_name'],
-                    'location_regency_code' => $validated['location_regency_code'],
-                    'location_regency_name' => $validated['location_regency_name'],
-                    'location_district_code' => $validated['location_district_code'] ?? null,
-                    'location_district_name' => $validated['location_district_name'] ?? null,
-                    'location_village_code' => $validated['location_village_code'] ?? null,
-                    'location_village_name' => $validated['location_village_name'] ?? null,
-                    'location_address_detail' => $validated['location_address_detail'],
-                    'location_landmark' => $validated['location_landmark'] ?? null,
+                    // Snapshot lokasi dari profil Customer (tidak berubah bila profil diperbarui)
+                    'location_province_code' => $customer->location_province_code,
+                    'location_province_name' => $customer->location_province_name,
+                    'location_regency_code' => $customer->location_regency_code,
+                    'location_regency_name' => $customer->location_regency_name,
+                    'location_district_code' => $customer->location_district_code,
+                    'location_district_name' => $customer->location_district_name,
+                    'location_village_code' => $customer->location_village_code,
+                    'location_village_name' => $customer->location_village_name,
+                    'location_address_detail' => $customer->location_address_detail,
+                    'location_landmark' => $customer->location_landmark,
                     'location_notes' => $validated['location_notes'] ?? null,
-                    'location_latitude' => $validated['location_latitude'],
-                    'location_longitude' => $validated['location_longitude'],
+                    'location_latitude' => $customer->location_latitude,
+                    'location_longitude' => $customer->location_longitude,
                     'tos_version' => $tosVersion,
                     'tos_agreed_at' => now(),
                     'partner_response_deadline' => now()->addMinutes($responseTimeout),
@@ -255,6 +297,7 @@ class OrderController extends Controller
                         'customer_email' => $customer->email,
                         'success_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=success",
                         'failure_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=failed",
+                        'callback_url' => route('xendit.webhook.invoice'),
                         'expiry_minutes' => $paymentTimeout,
                     ]);
 
@@ -323,7 +366,7 @@ class OrderController extends Controller
 
         $statusMap = [
             'pending' => ['waiting_payment', 'waiting_confirmation'],
-            'traveling' => ['on_the_way'],
+            'traveling' => ['on_the_way', 'partner_arrived'],
             'processing' => ['in_progress'],
             'completed' => ['completed'],
             'history' => ['cancelled', 'rejected', 'expired', 'completed'],
@@ -365,7 +408,7 @@ class OrderController extends Controller
         $isPartner = $request->user()->id === $order->partner_id;
 
         // Sembunyikan alamat lengkap dari Mitra sebelum ia menerima dan setelah selesai
-        $showFullAddress = ! $isPartner || in_array($order->status, ['on_the_way', 'in_progress'], true);
+        $showFullAddress = ! $isPartner || in_array($order->status, ['on_the_way', 'partner_arrived', 'in_progress'], true);
 
         $eta = null;
         if ($isPartner && in_array($order->status, ['on_the_way', 'in_progress'], true)) {
@@ -429,6 +472,11 @@ class OrderController extends Controller
         $order = Order::with('activePayment')->where('code', $code)->firstOrFail();
         $this->authorize('view', $order);
 
+        // DP sudah dibayar — tidak perlu lagi
+        if ($order->payment_status === 'paid') {
+            return response()->json(['message' => 'DP pesanan ini sudah dibayar.'], 422);
+        }
+
         if ($order->status !== 'waiting_payment') {
             return response()->json(['message' => 'Pesanan tidak dalam status menunggu pembayaran.'], 422);
         }
@@ -479,6 +527,7 @@ class OrderController extends Controller
                 'customer_email' => $request->user()->email,
                 'success_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=success",
                 'failure_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=failed",
+                'callback_url' => route('xendit.webhook.invoice'),
                 'expiry_minutes' => $paymentTimeout,
             ]);
         } catch (XenditException $e) {
@@ -518,7 +567,7 @@ class OrderController extends Controller
         $counts = Order::where('customer_id', $customerId)
             ->selectRaw("
                 SUM(CASE WHEN status IN ('waiting_payment','waiting_confirmation') THEN 1 ELSE 0 END) as pending,
-                SUM(CASE WHEN status = 'on_the_way' THEN 1 ELSE 0 END) as traveling,
+                SUM(CASE WHEN status IN ('on_the_way','partner_arrived') THEN 1 ELSE 0 END) as traveling,
                 SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) as processing,
                 SUM(CASE WHEN status IN ('cancelled','rejected','expired','completed') THEN 1 ELSE 0 END) as history
             ")
@@ -542,6 +591,7 @@ class OrderController extends Controller
             'status' => $order->status,
             'payment_method' => $order->payment_method,
             'payment_status' => $order->payment_status,
+            'dp_paid' => $order->payment_method === 'xendit' && $order->payment_status === 'paid',
             'service_id' => $order->service_id,
             'service_title' => $order->service_title,
             'price_unit' => $order->price_unit,
@@ -588,7 +638,14 @@ class OrderController extends Controller
                 'customer_proof' => $order->customer_proof_deadline?->toISOString(),
             ],
             'eta' => $eta,
+            'eta_arrival_at' => $order->eta_arrival_at?->toISOString(),
+            'eta_minutes_stored' => $order->eta_minutes,
             'flagged_for_review' => $order->flagged_for_review,
+            // partner_arrived fields (untuk panel Customer)
+            'partner_arrived_at' => $order->partner_arrived_at?->toISOString(),
+            'waiting_timeout_at' => $order->waiting_timeout_at?->toISOString(),
+            'customer_at_location' => (bool) $order->customer_at_location,
+            'customer_absent_claimed' => $order->customer_absent_claimed_at !== null,
         ];
     }
 
@@ -630,6 +687,40 @@ class OrderController extends Controller
     }
 
     // -------------------------------------------------------------------------
+    // Customer mengonfirmasi keberadaannya di lokasi (saat partner_arrived)
+    // -------------------------------------------------------------------------
+
+    public function customerAtLocation(Request $request, string $code): JsonResponse
+    {
+        $order = Order::where('code', $code)->firstOrFail();
+        $this->authorize('view', $order);
+
+        if ($order->status !== 'partner_arrived') {
+            return response()->json(['message' => 'Tombol ini hanya tersedia saat Mitra sudah tiba di lokasi.'], 422);
+        }
+
+        if ($order->customer_at_location) {
+            return response()->json(['message' => 'Kamu sudah mengonfirmasi keberadaanmu.']);
+        }
+
+        $order->update(['customer_at_location' => true]);
+
+        // Notifikasi realtime ke Mitra
+        try {
+            UserNotification::sendTo(
+                userId: $order->partner_id,
+                type: 'customer_at_location',
+                title: 'Customer sudah di lokasi',
+                message: 'Customer mengonfirmasi sudah berada di lokasi. Mulai pekerjaan sekarang.',
+                data: ['order_code' => $order->code],
+            );
+        } catch (\Throwable) {
+        }
+
+        return response()->json(['message' => 'Konfirmasi diterima. Mitra sedang menuju kamu.']);
+    }
+
+    // -------------------------------------------------------------------------
     // Ubah metode pembayaran dari tunai ke DP (Xendit)
     // -------------------------------------------------------------------------
 
@@ -643,7 +734,12 @@ class OrderController extends Controller
             return response()->json(['message' => 'Aksi ini hanya bisa dilakukan oleh Customer pemilik pesanan.'], 403);
         }
 
-        // Sudah bermetode xendit
+        // Sudah bermetode xendit dan DP sudah terbayar — tidak dapat diubah
+        if ($order->payment_method === 'xendit' && $order->payment_status === 'paid') {
+            return response()->json(['message' => 'DP pesanan ini sudah dibayar. Metode tidak dapat diubah.'], 422);
+        }
+
+        // Sudah bermetode xendit (tapi belum bayar) — tidak perlu switch lagi
         if ($order->payment_method === 'xendit') {
             return response()->json(['message' => 'Pesanan ini sudah bermetode pembayaran DP.'], 422);
         }
@@ -721,6 +817,7 @@ class OrderController extends Controller
                     'customer_email' => $request->user()->email,
                     'success_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=success",
                     'failure_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=failed",
+                    'callback_url' => route('xendit.webhook.invoice'),
                     'expiry_minutes' => $paymentTimeout,
                 ]);
             } catch (XenditException $e) {

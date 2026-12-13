@@ -751,3 +751,173 @@ npm run build
 ---
 
 *Laporan perbaikan lanjutan Tahap 7 ditulis 10 Desember 2026.*
+
+---
+
+# TAHAP 7: Penyempurnaan Order - Tahap 1
+
+> Branch: `order`. Poin 1, 4, 5, dan 7 dari INSTRUCTURE.md.
+
+## T7.1 Ringkasan Per Poin
+
+| Poin | Deskripsi | Status |
+|---|---|---|
+| 1 | Nonaktifkan sementara pembatasan bisnis via saklar konfigurasi | Selesai |
+| 4 | Perjelas alur setelah DP dibayar (matriks aksi pembayaran) | Selesai |
+| 5 | Hanya order tunai yang boleh diubah ke DP; DP ke tunai ditolak | Selesai |
+| 7 | Waktu perjalanan dummy: ETA di checkout, detail order, dan saat menerima | Selesai |
+| 2 | Alamat dari profil Customer | Ditunda ke Tahap 2 |
+| 3 | Kompensasi Customer tidak ada di lokasi | Ditunda ke Tahap 3 |
+| 6 | Halaman saldo Mitra rinci | Ditunda ke Tahap 2 |
+
+## T7.2 Poin 1 - Saklar Pembatasan Bisnis
+
+### Akar masalah
+`OrderController::store()` menghitung pembatalan harian dan order aktif secara langsung tanpa saklar on/off. Selama development, Customer tidak bisa memesan setelah beberapa kali batal.
+
+### Perbaikan
+
+**Backend:**
+- Migrasi `2026_12_11_080401_add_business_restrictions_setting.php`: tambah `business_restrictions_enabled = 'false'` ke `app_settings`.
+- `OrderController::store()`: cek `max_cancellations_per_day_per_customer` dan `max_active_orders_per_customer` sekarang dibungkus `if ($restrictionsEnabled)`. Rate limiting teknis (5 order/10 menit) tidak diubah.
+
+**Frontend:** Tidak ada perubahan. Semua pesan pembatasan datang dari `err.response?.data?.message` backend — tidak ada hardcode di frontend.
+
+**Cara mengaktifkan kembali di produksi:**
+```bash
+php artisan tinker --execute 'App\Models\AppSetting::set("business_restrictions_enabled", "true");'
+```
+Atau update langsung di tabel `app_settings` key `business_restrictions_enabled` = `true`.
+
+### File yang diubah
+| File | Perubahan |
+|---|---|
+| `backend/database/migrations/2026_12_11_080401_add_business_restrictions_setting.php` | Baru: migrasi tambah saklar |
+| `backend/app/Http/Controllers/OrderController.php` | Bungkus cek pembatasan bisnis dengan `if ($restrictionsEnabled)` |
+
+## T7.3 Poin 4 dan 5 - Matriks Aksi Pembayaran
+
+### Akar masalah
+1. `CustomerOrderDetailPage` menampilkan "Lanjutkan Pembayaran DP" berdasarkan `order.status === 'waiting_payment'` saja, tanpa memeriksa `payment_status`. Setelah DP dibayar (status order berubah ke `waiting_confirmation` atau lebih), tombol ini masih bisa muncul bila order sempat polling saat webhook belum diproses.
+2. `continuePayment()` dan `switchToDp()` di backend tidak menolak bila `payment_status = paid`.
+3. `switchToDp()` tidak mencegah order xendit yang sudah dibayar diubah ke tunai (tidak relevan dari frontend, tapi perlu dijaga di backend).
+
+### Perbaikan Backend
+
+**`continuePayment()`:** Tambah guard awal — tolak dengan HTTP 422 bila `payment_status === 'paid'`.
+
+**`switchToDp()`:** Pisahkan guard menjadi dua: (a) tolak dengan pesan khusus bila xendit+paid, (b) tolak biasa bila xendit belum bayar.
+
+**`formatOrder()` dan `formatForPartner()`:** Tambah field `dp_paid: boolean` = `payment_method=xendit AND payment_status=paid`. Frontend menggunakan sinyal ini langsung tanpa harus mengombinasikan dua field.
+
+### Matriks Aksi yang Diterapkan
+
+| Kondisi | Aksi Customer | Keterangan |
+|---|---|---|
+| `payment_method=xendit`, `status=waiting_payment`, `payment.status=pending`, invoice aktif | Tombol "Lanjutkan Pembayaran DP" | Hanya bila invoice belum expired |
+| `dp_paid=true` (xendit+paid) | Lencana "DP sudah dibayar" + info sisa tunai | Tidak ada tombol bayar |
+| Baru kembali dari Xendit (`?payment=success`) sebelum webhook dikonfirmasi | Banner "Memverifikasi pembayaran..." | Sembunyikan tombol bayar; hentikan bila `payment_status=paid` terkonfirmasi dari polling |
+| `payment_method=cash`, status aktif sebelum final | Tombol "Ubah ke Bayar DP (40%)" | Hanya dari cash, hanya arah satu arah |
+| Order final | Tidak ada aksi pembayaran | - |
+
+### File yang diubah
+| File | Perubahan |
+|---|---|
+| `backend/app/Http/Controllers/OrderController.php` | Guard `payment_status=paid` di `continuePayment()` dan `switchToDp()`; tambah `dp_paid` ke `formatOrder()` |
+| `backend/app/Http/Controllers/PartnerOrderController.php` | Tambah `dp_paid` ke `formatForPartner()` |
+| `frontend/src/features/orders/pages/CustomerOrderDetailPage.jsx` | Tulis ulang panel aksi pembayaran dengan matriks lengkap; state `verifyingPayment`; hapus import duplikat `useNavigate` |
+| `frontend/src/features/orders/pages/PartnerOrderDetailPage.jsx` | Perbaiki `isCashInfo` menggunakan `dp_paid` untuk teks jumlah yang benar |
+
+## T7.4 Poin 7 - ETA Waktu Perjalanan Dummy
+
+### Desain
+
+**Rumus ETA:**
+```
+straightKm = Haversine(koordinat_customer, koordinat_mitra)
+estimatedKm = straightKm × eta_road_factor
+travelMinutes = ceil((estimatedKm / eta_avg_speed_kmh) × 60)
+totalMinutes = travelMinutes + eta_prep_minutes    # hanya di checkout
+etaArrivalAt = now() + travelMinutes               # disimpan saat accept
+```
+
+**Konstanta di `app_settings`:**
+
+| Key | Nilai awal | Keterangan |
+|---|---|---|
+| `eta_road_factor` | 1.3 | Pengali jarak lurus ke estimasi jarak jalan |
+| `eta_avg_speed_kmh` | 30 | Kecepatan asumsi Mitra (km/jam) |
+| `eta_prep_minutes` | 10 | Waktu persiapan Mitra sebelum berangkat (hanya di checkout) |
+
+### Implementasi
+
+**Migrasi:** `2026_12_11_081411_add_eta_arrival_at_to_orders_table.php` — tambah `eta_arrival_at` (timestamp nullable) dan `eta_minutes` (smallint nullable) ke tabel `orders`.
+
+**`Order` model:** Tambah `eta_arrival_at` dan `eta_minutes` ke `$fillable` dan `casts`.
+
+**`OrderController::quote()`:** Terima parameter opsional `customer_lat` dan `customer_lng`. Bila keduanya tersedia bersama koordinat profil Mitra, hitung ETA dan sertakan di response sebagai `{ eta: { minutes, travel_minutes, prep_minutes, label, distance_km, is_estimate } }`.
+
+**`PartnerOrderController::accept()`:** Saat Mitra menerima order, ambil koordinat dari `partner.profile.latitude/longitude`, hitung ETA tanpa prep time, simpan ke `order.eta_arrival_at` dan `order.eta_minutes`.
+
+**`formatOrder()` dan `formatForPartner()`:** Sertakan `eta_arrival_at` (ISO) dan `eta_minutes_stored` di response.
+
+**`OrderCheckoutPage`:** Kirim `customer_lat` dan `customer_lng` ke request quote. Tampilkan blok ETA dengan label dan jarak bila `quote.eta` ada.
+
+**`useCountdown` hook** (`frontend/src/hooks/useCountdown.js`): Hitung mundur ke target ISO, update tiap detik, return `{ totalSeconds, minutes, seconds, isExpired, label }`.
+
+**`CustomerOrderDetailPage`:** Panel ETA tampil saat `status=on_the_way` dengan hitung mundur (`useCountdown`) + progress bar. Bila expired: pesan "Mitra seharusnya sudah tiba."
+
+**`PartnerOrderDetailPage`:** Panel ETA yang sama, menggantikan baris teks lama.
+
+### File yang diubah/dibuat
+| File | Perubahan |
+|---|---|
+| `backend/database/migrations/2026_12_11_081411_add_eta_arrival_at_to_orders_table.php` | Baru: tambah kolom ETA ke orders |
+| `backend/app/Models/Order.php` | Tambah `eta_arrival_at`, `eta_minutes` ke fillable dan casts |
+| `backend/app/Http/Controllers/OrderController.php` | `quote()` terima koordinat customer, hitung ETA; `formatOrder()` sertakan kolom ETA |
+| `backend/app/Http/Controllers/PartnerOrderController.php` | `accept()` hitung dan simpan ETA; `formatForPartner()` sertakan kolom ETA |
+| `frontend/src/hooks/useCountdown.js` | Baru: hook hitung mundur universal |
+| `frontend/src/features/orders/pages/OrderCheckoutPage.jsx` | Kirim koordinat ke quote; tampilkan blok ETA |
+| `frontend/src/features/orders/pages/CustomerOrderDetailPage.jsx` | Panel ETA saat on_the_way dengan countdown + progress bar |
+| `frontend/src/features/orders/pages/PartnerOrderDetailPage.jsx` | Panel ETA saat on_the_way menggantikan teks lama |
+
+## T7.5 Hasil Verifikasi
+
+| Item | Hasil |
+|---|---|
+| `vendor/bin/pint --dirty` | Passed (no changes) |
+| `php artisan test --filter=Order` | 10/10 passed |
+| `php artisan db:seed --class=OrderSeeder` | 12 order dummy dibuat, 549ms |
+| `npm run build` | Build berhasil (warning ukuran chunk normal, bukan error) |
+| Bug ditemukan dan diperbaiki | Import `useState` duplikat di `PartnerOrderDetailPage` |
+
+## T7.6 Keterbatasan yang Diketahui
+
+- **ETA hanya akurat bila profil Mitra memiliki koordinat.** Profil Mitra dummy sudah memiliki koordinat dari `ProfileSeeder`, tapi Mitra baru yang belum mengisi koordinat tidak akan mendapatkan ETA. UI menampilkan blok ETA hanya bila data tersedia.
+- **Jeda webhook Xendit** saat "Memverifikasi pembayaran...": polling setiap 15 detik. Bila webhook sangat lambat, Customer mungkin menunggu hingga 15 detik. Status `verifyingPayment` dipertahankan sampai polling mengonfirmasi `payment_status=paid`.
+- **`switchToDp` arah satu arah**: order yang sudah bermetode xendit tidak bisa kembali ke tunai — ini desain yang disengaja sesuai instruksi.
+
+## T7.7 Status Poin dari INSTRUCTURE.md
+
+| Poin | Deskripsi | Status |
+|---|---|---|
+| 1 | Nonaktifkan pembatasan bisnis via saklar | **Selesai (Tahap 1)** |
+| 2 | Alamat order diambil dari profil Customer | **Ditunda ke Tahap 2** — perlu cek apakah kolom alamat sudah ada di tabel `users` dari tahap profil sebelum memutuskan migrasi |
+| 3 | Kompensasi Customer tidak ada di lokasi | **Ditunda ke Tahap 3** — hanya dikerjakan bila Tahap 1-2 sudah stabil; versi ringkas (tiba+radius+hitung mundur, tombol klaim, kompensasi DP, tunai tanpa kompensasi; tanpa foto/bantahan/sengketa) |
+| 4 | Perjelas alur setelah DP dibayar | **Selesai (Tahap 1)** |
+| 5 | Hanya order tunai yang boleh diubah ke DP | **Selesai (Tahap 1)** |
+| 6 | Halaman saldo Mitra rinci | **Ditunda ke Tahap 2** |
+| 7 | Waktu perjalanan dummy dan perkiraan tiba | **Selesai (Tahap 1)** |
+
+## T7.8 Rencana Tahap Berikutnya
+
+**Tahap 2 (selanjutnya):**
+- **Poin 6** — Halaman saldo Mitra: pisah halaman Dana Masuk / Dana Keluar, tombol detail per transaksi, filter periode, pagination terpisah dari infinite scroll yang ada.
+- **Poin 2** — Alamat dari profil Customer: cek kolom di tabel `users` terlebih dahulu (migrasi tambah profil sudah ada di branch `profile`). Bila kolom sudah ada, perubahan lebih kecil dari yang diperkirakan. Backend abaikan kolom alamat dari request checkout dan salin dari profil sebagai snapshot.
+
+**Tahap 3 (hanya jika Tahap 1-2 stabil):**
+- **Poin 3 (versi ringkas)** — Status `partner_arrived`, tombol "Saya Sudah Tiba" dengan cek radius, hitung mundur waktu tunggu, tombol "Customer tidak ada" setelah waktu habis, kompensasi persentase DP ke saldo Mitra, sisa DP dikembalikan ke Customer, order tunai tanpa kompensasi. Fitur yang dilewati: foto bukti klaim, jejak chat, bantahan Customer, sengketa, panel admin.
+
+---
+
+*Laporan Tahap 7 (Tahap 1 Penyempurnaan) ditulis 11 Desember 2026.*

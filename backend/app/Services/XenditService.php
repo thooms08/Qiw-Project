@@ -52,6 +52,7 @@ class XenditService
      *   customer_email: string,
      *   success_redirect_url: string,
      *   failure_redirect_url: string,
+     *   callback_url?: string|null,
      *   expiry_minutes: int,
      * }  $params
      * @return array{id: string, invoice_url: string, expiry_date: string}
@@ -118,6 +119,11 @@ class XenditService
             'success_redirect_url' => $params['success_redirect_url'],
             'failure_redirect_url' => $params['failure_redirect_url'],
         ];
+
+        $callbackUrl = trim((string) ($params['callback_url'] ?? ''));
+        if ($callbackUrl !== '') {
+            $payload['callback_url'] = $callbackUrl;
+        }
 
         try {
             $response = Http::withBasicAuth($this->secretKey, '')

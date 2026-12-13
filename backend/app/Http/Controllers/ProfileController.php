@@ -106,6 +106,41 @@ class ProfileController extends Controller
     }
 
     // -------------------------------------------------------------------------
+    // Perbarui lokasi Customer (endpoint khusus Customer)
+    // -------------------------------------------------------------------------
+
+    public function updateLocation(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->role->value !== 'customer') {
+            return response()->json(['message' => 'Endpoint ini hanya untuk Customer.'], 403);
+        }
+
+        $validated = $request->validate([
+            'location_province_code' => ['required', 'string', 'max:10'],
+            'location_province_name' => ['required', 'string', 'max:100'],
+            'location_regency_code' => ['required', 'string', 'max:10'],
+            'location_regency_name' => ['required', 'string', 'max:100'],
+            'location_district_code' => ['nullable', 'string', 'max:20'],
+            'location_district_name' => ['nullable', 'string', 'max:100'],
+            'location_village_code' => ['nullable', 'string', 'max:20'],
+            'location_village_name' => ['nullable', 'string', 'max:100'],
+            'location_address_detail' => ['required', 'string', 'max:500'],
+            'location_landmark' => ['nullable', 'string', 'max:255'],
+            'location_latitude' => ['required', 'numeric', 'between:-90,90'],
+            'location_longitude' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        $user->update($validated);
+
+        return response()->json([
+            'profile' => $this->buildPayload($user->fresh()),
+            'message' => 'Lokasi berhasil diperbarui.',
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
     // Perbarui alamat domisili Mitra
     // -------------------------------------------------------------------------
 
@@ -251,6 +286,25 @@ class ProfileController extends Controller
             'phone_whatsapp' => $user->formattedPhone(),
             'phone_whatsapp_raw' => $user->phone_whatsapp,
         ];
+
+        // Lokasi Customer (hanya untuk Customer)
+        if (! $isPartner) {
+            $payload['location'] = [
+                'province_code' => $user->location_province_code,
+                'province_name' => $user->location_province_name,
+                'regency_code' => $user->location_regency_code,
+                'regency_name' => $user->location_regency_name,
+                'district_code' => $user->location_district_code,
+                'district_name' => $user->location_district_name,
+                'village_code' => $user->location_village_code,
+                'village_name' => $user->location_village_name,
+                'address_detail' => $user->location_address_detail,
+                'landmark' => $user->location_landmark,
+                'latitude' => $user->location_latitude,
+                'longitude' => $user->location_longitude,
+                'is_complete' => $user->hasCompleteLocation(),
+            ];
+        }
 
         if ($isPartner && $profile) {
             $payload['partner'] = [

@@ -11,6 +11,8 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   config.headers.Accept = 'application/json';
   config.headers['X-Requested-With'] = 'XMLHttpRequest';
+  // Lewati halaman interstitial ngrok (hanya aktif di dev via ngrok, diabaikan di produksi)
+  config.headers['ngrok-skip-browser-warning'] = '1';
 
   const token = localStorage.getItem('auth_token');
   if (token) {

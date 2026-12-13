@@ -1,199 +1,138 @@
-# INSTRUCTURE.md — Perbaikan Lanjutan Checkout dan Pembayaran DP QIW
+# INSTRUCTURE.md — Menyelesaikan Poin 2, 3, dan 6 yang Tertunda (Order dan Saldo QIW)
 
-Dokumen ini adalah instruksi untuk AI Agent agar memperbaiki **masalah yang masih terjadi pada halaman order (checkout) dan pembuatan pembayaran DP** pada platform jasa harian on-demand **QIW**. Fitur order dan pembayaran Xendit **sudah ada**. Pekerjaan kali ini **hanya** mencakup dua perbaikan di bagian 2, ditambah **commit, push, dan merge ke `main`** di bagian 6.
+Dokumen ini adalah instruksi untuk AI Agent agar **menyelesaikan tiga poin penyempurnaan yang sebelumnya ditunda** pada platform jasa harian on-demand **QIW**: **saldo Mitra yang rinci (poin 6)**, **alamat order dari profil Customer (poin 2)**, dan **kompensasi bila Customer tidak ada di lokasi (poin 3, versi ringkas)**.
 
-> **Fokus hanya pada perbaikan ini. Jangan mengubah, merapikan, atau merombak fitur lain.**
+Poin 1, 4, 5, dan 7 **sudah selesai** (lihat laporan penyempurnaan sebelumnya). Jangan mengubahnya kecuali memang diperlukan oleh tiga poin ini.
 
----
-
-## 0. Aturan Wajib Sebelum Mulai Coding
-
-1. **Baca dulu seluruh file instruksi dan lampiran yang disertakan** di perintah ini, di antaranya `STYLE.md`, `STRUCTURE.md`, folder `.agents/`, `REPORT.md` dan `XENDIT.md` dari tahap sebelumnya, serta file instruksi lain yang ada.
-2. **Pelajari kode yang sudah ada secara langsung** (backend dan frontend) untuk alur checkout, pembuatan order, pembuatan invoice Xendit, dan penanganan webhook. Pahami cara kerjanya sekarang sebelum mengubah apa pun. Ikuti konvensi yang ada.
-3. **Seluruh tampilan wajib mengikuti `STYLE.md`.**
-4. Ikuti skill AI dan aturan di `.agents/`.
-5. **Aturan bisnis lama tetap berlaku**: DP 40% untuk metode Xendit, tunai tanpa DP, semua nominal bilangan bulat Rupiah, perhitungan dilakukan di backend, webhook Xendit aman dan idempoten, secret key tidak pernah bocor, dan tidak ada batas jumlah pesanan aktif.
-6. **Perbaikan sebelumnya pada area yang sama belum menyelesaikan masalah di pengujian pengguna.** Karena itu, **jangan menyimpulkan dari membaca kode saja**. Wajib **mereproduksi masalah**, menemukan **akar masalah yang sebenarnya**, memperbaikinya, lalu **membuktikan perbaikan berfungsi** pada aplikasi yang benar-benar berjalan (lihat bagian 1).
-7. Setelah selesai, **perbarui `REPORT.md`** (dan `XENDIT.md` bila relevan) sesuai bagian 7. **Tambahkan** bagian baru, jangan menghapus isi lama.
+> **Fokus hanya pada tiga poin ini dan jangan mengganggu fitur lain.**
 
 ---
 
-## 1. Cara Kerja yang Diminta
+## 0. Aturan Wajib
 
-1. **Reproduksi dulu.** Jalankan backend dan frontend, buka halaman order, dan ulangi gejala di bagian 2. Bila lingkungan tidak memungkinkan reproduksi penuh (misalnya tidak dapat menghubungi Xendit), tambahkan **pencatatan diagnostik yang aman** (bagian 3.2), dan jelaskan di laporan apa yang perlu dilakukan pengguna untuk mengirim log hasilnya.
-2. **Periksa apakah perbaikan lama benar-benar terpakai.** Bandingkan cabang saat ini dengan `main`, dan pastikan aplikasi yang diuji pengguna (cabang `main` lewat URL ngrok) memang memuat kode terbaru: **build frontend terbaru, cache konfigurasi Laravel, dan cache peramban** dapat membuat perbaikan tampak tidak bekerja. Catat temuannya.
-3. **Cari akar masalah** di backend dan frontend, telusuri alur datanya dari awal sampai akhir, dan **catat temuan** untuk laporan.
-4. **Perbaiki sumbernya** dengan perubahan sekecil mungkin, tanpa refaktor besar.
-5. **Uji** dan **uji ulang fitur di sekitarnya** (regresi) sebelum lanjut.
-
----
-
-## 2. Gejala yang Dilaporkan
-
-### 2.1 Error saat Memesan dengan Pembayaran Xendit
-- Pada halaman order, saat menekan tombol pesan dan bayar DP, muncul pesan: **"Layanan pembayaran tidak dapat dihubungi. Coba lagi dalam beberapa saat."**
-- Pengguna menyatakan kunci API sudah benar.
-- Pengguna juga menyertakan hasil dari dashboard Xendit berikut: status **200**, waktu respons sekitar **4 detik**, isi `{"message": "Unknown external_id."}`.
-
-**Penjelasan penting tentang hasil tersebut (jangan salah tafsir):**
-- Hasil itu **bukan** respons Xendit terhadap pembuatan invoice. Itu **respons endpoint webhook milik aplikasi sendiri** terhadap **notifikasi uji** dari dashboard Xendit (tombol uji webhook), yang membawa data contoh dengan `external_id` yang memang tidak ada di database.
-- Respons tersebut **wajar dan benar**: webhook menerima notifikasi yang valid tokennya, tetapi tidak menemukan order dengan id itu, lalu membalas dengan status sukses. **Jangan mengubah perilaku ini** dan **jangan menganggapnya penyebab error pembuatan pembayaran.** Webhook tetap harus membalas status sukses (2xx) untuk `external_id` yang tidak dikenal tanpa efek samping apa pun, agar uji webhook di dashboard lolos, dengan validasi token callback tetap berlaku.
-- Waktu respons sekitar 4 detik cukup lambat untuk webhook. **Pastikan endpoint webhook membalas cepat** (lakukan pekerjaan berat lewat antrean bila perlu), dan catat penyebab kelambatan bila ditemukan (misalnya lazy loading, query berlebih, atau pemanggilan layanan luar di dalam webhook).
-
-### 2.2 Tombol "Pesan dan Bayar DP" Menampilkan Rp 0 dan Tidak Tetap Terlihat
-Berdasarkan tangkapan layar pengguna:
-- **Rincian biaya (benar):** tarif **Rp 180.000 / hari**, durasi **1 hari**, total **Rp 180.000**, **DP sekarang (40%) Rp 72.000**, **sisa bayar tunai ke Mitra Rp 108.000**.
-- **Tombol (salah):** tertulis **"Pesan dan Bayar DP Rp 0"** padahal ringkasan menunjukkan DP Rp 72.000. Jadi **perhitungan di ringkasan benar, tetapi tombol membaca nilai yang berbeda atau belum terisi.**
-- **Tombol tidak tetap (fixed):** tombol tampak berada di aliran halaman biasa (di bawah checkbox syarat dan ketentuan, dengan ruang kosong di bawahnya), **tidak menempel di bagian bawah layar**.
-- Checkbox syarat dan ketentuan sudah tercentang, dan kotak pengingat "Jangan bertransaksi di luar aplikasi..." tampil di atasnya.
-
-**Kaitan yang perlu diperiksa:** bila nilai DP yang **dikirim saat membuat order** sama dengan yang dibaca tombol (Rp 0), maka **invoice Xendit mungkin dibuat dengan nominal 0 dan ditolak**, sehingga muncul pesan error 2.1 karena semua kegagalan dipetakan ke pesan yang sama. Periksa kemungkinan ini, tetapi **jangan menyimpulkan sebelum terbukti**.
+1. **Baca dulu seluruh file instruksi dan lampiran yang disertakan**, di antaranya `STYLE.md`, `STRUCTURE.md`, folder `.agents/`, serta **seluruh laporan sebelumnya** (termasuk laporan penyempurnaan yang berisi status poin 2, 3, dan 6 beserta rencananya).
+2. **Pelajari kode yang sudah ada secara langsung** sebelum mengubah apa pun: mesin status order, ETA, matriks aksi pembayaran, pengaturan aplikasi, buku besar saldo, pengembalian dana, profil Customer, dan notifikasi realtime. **Gunakan ulang, jangan membuat duplikat.**
+3. **Seluruh tampilan wajib mengikuti `STYLE.md`.** Ikuti skill AI dan aturan di `.agents/`.
+4. **Fitur harus berjalan tanpa error sedikit pun** (console browser, log Laravel, respons API, migrasi, seeder).
+5. **Aturan lama tetap berlaku**: nominal bilangan bulat Rupiah, perhitungan di backend, buku besar saldo tidak boleh diubah, webhook dan pengembalian dana idempoten, berkas privat, dan email atau telepon pengguna tidak tampil ke pihak lawan.
+6. **Kerjakan bertahap** (bagian 1). Lanjut ke tahap berikutnya hanya setelah tahap sebelumnya **lolos uji dan di-commit terpisah**. **Jangan push atau merge ke `main` kecuali diminta secara terpisah.**
+7. Semua waktu yang tampil memakai zona **Asia/Jakarta (WIB)**.
+8. Setelah selesai, **perbarui laporan penyempurnaan** (bagian 6).
 
 ---
 
-## 3. Perbaikan A — Error "Layanan pembayaran tidak dapat dihubungi"
+## 1. Urutan Pengerjaan
 
-### 3.1 Temukan Akar Masalah
-Pesan itu kemungkinan adalah **pesan umum yang menutupi beberapa penyebab berbeda**. Telusuri alur pembuatan order lalu pembuatan invoice, dan periksa kemungkinan berikut (ini daftar periksa, bukan kesimpulan):
-
-- **Nominal tidak valid:** DP bernilai 0 atau di bawah batas minimum Xendit (lihat 2.2) sehingga Xendit menolak dengan kesalahan validasi.
-- **Alamat pengalihan (redirect) tidak valid:** alamat sukses/gagal yang dikirim ke Xendit berasal dari konfigurasi yang kosong, berupa alamat lokal yang tidak diterima, atau tidak sesuai dengan alamat publik ngrok yang dipakai pengujian. Pastikan alamat dibentuk dari **konfigurasi yang benar dan dapat diubah** (bukan nilai yang ditanam di kode).
-- **Format data invoice:** external id yang tidak sesuai aturan, deskripsi atau data pelanggan kosong atau berformat tidak valid, atau tipe data nominal salah (harus bilangan bulat).
-- **Autentikasi atau izin:** kunci tidak terbaca dari konfigurasi (cache konfigurasi lama), kunci tidak memiliki izin yang dibutuhkan untuk membuat invoice, atau dashboard berada pada mode yang berbeda dengan kunci.
-- **Jaringan dan lingkungan:** kegagalan sambungan, DNS, **sertifikat SSL (CA bundle) pada lingkungan PHP lokal**, ekstensi cURL tidak aktif, proxy, atau **timeout klien HTTP yang terlalu pendek**.
-- **Konfigurasi dasar:** alamat dasar layanan Xendit salah atau memiliki karakter berlebih.
-- **Penanganan error yang menyamarkan sebab:** semua kegagalan (termasuk respons 4xx dari Xendit yang sebenarnya sampai) dipetakan ke pesan "tidak dapat dihubungi".
-
-Tentukan penyebab sebenarnya dengan bukti (respons status dan isi yang aman, atau pesan pengecualian), bukan dugaan.
-
-### 3.2 Pencatatan Diagnostik yang Aman
-- Catat di log kegagalan pembuatan invoice dengan **status HTTP, kode error, dan pesan dari Xendit**, **jenis pengecualian** (jaringan, timeout, SSL), id order, dan nominal.
-- **Jangan pernah mencatat secret key, header otorisasi, token callback, atau data pribadi.**
-- Log harus cukup agar pengguna bisa mengirim satu baris yang menjelaskan penyebab sebenarnya.
-
-### 3.3 Perbaiki Penanganan Error
-- **Bedakan jenis kegagalan** dan tampilkan pesan yang sesuai kepada pengguna tanpa membocorkan detail teknis:
-  - **Gagal sambung atau timeout** (benar-benar tidak terhubung): pesan "tidak dapat dihubungi" boleh dipakai.
-  - **Xendit menolak data (4xx)**: pesan bahwa pembayaran tidak dapat dibuat saat ini, tanpa menyalahkan koneksi pengguna, dan detail lengkap hanya di log.
-  - **Masalah konfigurasi atau izin (401, 403)**: pesan umum yang aman ke pengguna dan detail jelas di log serta laporan.
-- **Jangan menyisakan order setengah jadi.** Bila invoice gagal dibuat, order tidak boleh tertinggal berstatus menunggu pembayaran tanpa invoice. Pilih salah satu pendekatan yang konsisten dengan alur yang ada (batalkan pembuatan order dalam satu transaksi, atau simpan order dengan status yang jelas dan sediakan cara **mencoba lagi pembayaran** dari halaman pesanan). Pastikan percobaan ulang **tidak membuat order ganda**.
-- Pastikan batas waktu (timeout) panggilan ke Xendit **wajar** (tidak terlalu pendek), dengan penanganan kegagalan yang rapi.
-
-### 3.4 Perbaikan Penyebab
-- Perbaiki **penyebab sebenarnya** yang ditemukan di 3.1. Bila penyebabnya DP bernilai 0, perbaikan utamanya ada di bagian 4.
-- Tambahkan **pengaman di backend**: tolak pembuatan invoice bila nominal 0 atau di bawah batas minimum, dengan pesan yang jelas, dan **jangan pernah mengirim invoice bernilai 0 ke Xendit**.
-- **Nominal invoice harus sama persis** dengan DP yang tampil dan tersimpan pada order.
-- Bila penyebabnya **hanya dapat dibereskan oleh pengguna** (misalnya izin kunci, alamat publik ngrok, atau sertifikat SSL di komputer lokal), **jangan memaksakan solusi yang berbahaya** (misalnya mematikan verifikasi SSL secara permanen). Jelaskan langkah yang jelas dan aman untuk pengguna di `XENDIT.md` dan `REPORT.md`.
-
-### 3.5 Hasil yang Diharapkan
-Memesan dengan metode Xendit **berhasil membuat invoice** dan mengalihkan pengguna ke halaman pembayaran Xendit. Kegagalan apa pun menghasilkan pesan yang akurat dan log yang menjelaskan penyebabnya.
+| Tahap | Pekerjaan |
+|---|---|
+| 0 | Pembersihan: hapus permanen batas pesanan aktif, dan hapus pembuatan data pesanan dari seeder |
+| A | Poin 6: halaman saldo Mitra yang rinci |
+| B | Poin 2: alamat order dari profil Customer |
+| C | Poin 3: kompensasi Customer tidak ada di lokasi (**hanya bila tahap A dan B sudah stabil**) |
 
 ---
 
-## 4. Perbaikan B — Tombol Pesan dan Bayar DP
+## 1.1 Tahap 0 — Pembersihan (Kerjakan Lebih Dulu)
 
-### 4.1 Nominal DP pada Tombol Harus Benar
-- **Temukan mengapa tombol membaca Rp 0** padahal ringkasan menampilkan Rp 72.000. Periksa: variabel atau state yang dipakai tombol dibanding yang dipakai ringkasan, nama atribut pada respons backend, nilai awal sebelum data dimuat, perbedaan tipe data (teks dan angka), serta apakah tombol dirender dengan data lama saat metode, durasi, atau satuan berubah. **Jangan menambal dengan menghitung ulang di tempat berbeda**; tombol dan ringkasan harus **memakai satu sumber nilai yang sama**.
-- **Sumber kebenaran tunggal:** total, DP, dan sisa berasal dari **hasil hitung backend** (bukan dua perhitungan terpisah di frontend). Bila frontend memperlihatkan pratinjau, gunakan data dari backend atau rumus yang **identik** dengan backend, dan gunakan nilai yang sama untuk ringkasan, tombol, dan permintaan pembuatan order.
-- Label tombol menampilkan DP yang benar dan terformat Rupiah (misalnya "Pesan dan Bayar DP Rp 72.000"), **berubah langsung** saat durasi, satuan, atau metode diubah, dan **tidak pernah menampilkan 0** kecuali memang tidak ada DP (metode tunai memakai label tunai tanpa angka DP).
-- Sebelum data harga siap (misalnya sedang menghitung), tombol **nonaktif atau menampilkan indikator memuat**, bukan "Rp 0".
-- **Verifikasi nilai yang dikirim ke backend saat order dibuat**: backend menghitung ulang dari data tarif dan durasi di server, tidak mempercayai angka dari frontend. Pastikan DP yang tersimpan pada order sama dengan yang tampil.
-- Periksa **order lama** yang sudah tersimpan dengan DP 0 dan tangani agar tidak menimbulkan tagihan salah. Order yang sudah dibayar atau selesai tidak boleh berubah.
+**a. Hapus permanen batas jumlah pesanan aktif.** Batas "maksimal pesanan aktif per Customer" saat ini hanya dibungkus saklar pembatasan bisnis, sehingga akan aktif lagi bila saklar dihidupkan. **Hapus pengecekan ini dari backend dan frontend beserta nilai pengaturannya, dan hapus teks yang menyebutnya** (termasuk di syarat dan ketentuan). Customer boleh memesan berapa kali pun. Saklar pembatasan bisnis **tetap ada hanya untuk batas pembatalan harian**. Pencegahan klik ganda dan rate limiting keamanan tidak boleh berubah.
 
-### 4.2 Tombol Harus Tetap Terlihat (Fixed)
-- Buat **bilah aksi checkout yang benar-benar menempel di bagian bawah layar** sehingga tombol pesan/bayar **selalu terlihat tanpa menggulir**, di mobile dan desktop.
-- Isi bilah: **ringkasan nominal yang dibayar sekarang**, **checkbox syarat dan ketentuan** (dengan tautan), dan **tombol aksi utama**. Dengan checkbox ikut berada di bilah, Customer tidak perlu menggulir untuk mencentang maupun membayar.
-- **Temukan mengapa pendekatan sebelumnya tidak bekerja.** Penyebab umum yang perlu diperiksa: elemen berada di dalam wadah induk yang memiliki pengaturan gulir sendiri atau transformasi sehingga posisi tetap atau lengket (sticky) tidak berlaku terhadap layar; tata letak halaman memakai wadah gulir internal dan bukan gulir halaman; tinggi layar dihitung dengan cara yang tidak cocok untuk peramban ponsel; atau gaya tidak ikut dimuat (build lama). **Pasang bilah di tempat dalam struktur halaman yang membuatnya benar-benar menempel ke layar**, dan jelaskan perbaikannya di laporan.
-- **Mobile:** menempel di bawah, **menghormati area aman perangkat**, tidak tertutup keyboard secara tidak wajar, dan **tidak bertumpuk dengan navigasi bawah** (sembunyikan navigasi bawah pada halaman checkout atau letakkan bilah sehingga keduanya tidak saling menutupi).
-- **Desktop:** bilah bawah yang tetap atau kartu ringkasan yang menempel, sesuai `STYLE.md`.
-- Beri **ruang kosong di bawah isi halaman** agar konten terakhir tidak tertutup.
-- Bila tombol nonaktif, tampilkan **keterangan singkat alasannya**. Bila validasi gagal pada kolom di bagian atas, **gulir otomatis ke kolom bermasalah** dan tampilkan pesan.
-- **Perilaku lain tidak boleh berubah:** validasi, pencegahan klik ganda, dan alur pembayaran tetap sama.
-- Terapkan pola yang sama pada **dialog konfirmasi pembayaran DP dari riwayat pesanan** bila ada, tanpa mengubah logikanya.
-
-### 4.3 Hasil yang Diharapkan
-Untuk contoh pada gambar (tarif Rp 180.000 per hari, 1 hari), tombol bertuliskan **"Pesan dan Bayar DP Rp 72.000"**, selalu terlihat di bawah layar tanpa menggulir, dan nominal invoice Xendit yang dibuat juga **Rp 72.000**.
+**b. Hapus pembuatan data pesanan dari seeder.** Pengguna akan menjalankan `php artisan db:seed` ulang dan **menguji pesanan lewat alur aplikasi yang sebenarnya**. Karena itu:
+- **Hapus semua kode seeder yang membuat pesanan**, termasuk pemanggilannya dari seeder utama, dan **data lain yang bergantung pada pesanan** (pembayaran, pengembalian dana, bukti foto, riwayat status, entri buku besar saldo yang berasal dari pesanan, dan penarikan dummy yang terkait). Periksa semua seeder dan fabrikasi data agar tidak ada yang tertinggal atau menunjuk ke pesanan yang tidak ada.
+- **Pertahankan** seeder untuk akun (Customer, Mitra, Admin bila ada), profil dan alamat, katalog dan layanan, ulasan, percakapan chat, dan pengaturan aplikasi.
+- Pastikan `php artisan db:seed` (dan `migrate:fresh --seed`) **berjalan bersih tanpa error** dan menghasilkan database **tanpa satu pun pesanan**.
+- Pengujian otomatis boleh tetap membuat data sendiri lewat fabrikasi di dalam tes, tetapi **jangan lewat seeder**.
+- Catat di laporan apa saja yang dihapus dari seeder, dan sampaikan bahwa **pengujian fitur saldo dan kompensasi dilakukan manual dengan membuat pesanan lewat aplikasi**.
 
 ---
 
-## 5. Panduan Pengujian
+## 2. Tahap A — Poin 6: Halaman Saldo Mitra yang Rinci
 
-Uji pada aplikasi yang benar-benar berjalan (bila memungkinkan lewat alamat publik ngrok seperti yang dipakai pengguna), mode Test Xendit:
+Halaman saldo yang ada sudah menampilkan riwayat transaksi. Pecah dan perkaya menjadi halaman yang saling terhubung, **seluruhnya dibaca dari buku besar yang sudah ada**:
 
-**Pembuatan pembayaran**
-- Contoh gambar: tarif Rp 180.000 per hari, 1 hari. Total Rp 180.000, DP Rp 72.000, sisa Rp 108.000. Tombol menampilkan Rp 72.000, order tersimpan dengan DP 72.000, dan invoice Xendit berhasil dibuat senilai Rp 72.000 lalu pengguna dialihkan ke halaman pembayaran Xendit.
-- Satuan menit, jam, dan hari dengan berbagai durasi: tombol, ringkasan, order, dan invoice konsisten. DP + sisa = total.
-- Mengubah durasi, satuan, atau metode memperbarui label tombol seketika.
-- Nominal 0 atau di bawah minimum **tidak** membuat invoice dan menampilkan pesan yang jelas.
-- Kegagalan sambungan atau penolakan Xendit menghasilkan pesan yang sesuai jenisnya, log yang menjelaskan penyebab, dan **tidak menyisakan order setengah jadi**. Mencoba lagi tidak membuat order ganda.
-- Bayar DP lewat halaman Xendit Test: status berubah lewat webhook seperti sebelumnya.
-- **Webhook uji dari dashboard** (dengan `external_id` tidak dikenal) tetap membalas sukses tanpa efek samping, token salah tetap ditolak, dan waktu respons wajar.
+1. **Ringkasan saldo:** saldo saat ini, total masuk dan keluar pada periode terpilih, tombol tarik saldo bila fitur itu ada, serta tautan ke dua halaman di bawah.
+2. **Dana Masuk:** daftar semua dana yang masuk ke saldo (misalnya pemasukan bersih order DP yang selesai, pengembalian ke saldo bila penarikan gagal, dan kompensasi dari poin 3 nanti).
+3. **Dana Keluar:** daftar semua dana yang keluar (misalnya penarikan saldo dan komisi order tunai bila tercatat sebagai pengurang).
+4. **Detail transaksi:** tombol **"Lihat Detail"** pada setiap baris membuka halaman atau panel rincian.
 
-**Tombol fixed**
-- Di ponsel kecil, ponsel besar, tablet, dan desktop: tombol, ringkasan, dan checkbox selalu terlihat tanpa menggulir, tidak menutupi konten terakhir, tidak bertumpuk dengan navigasi bawah, dan tetap benar saat keyboard tampil.
-- Validasi gagal menggulir ke kolom bermasalah. Klik ganda tetap menghasilkan satu order.
-- Metode tunai: label tombol tunai, tidak ada angka DP, dan alur tetap benar.
+**Isi daftar:** tanggal dan waktu, jenis dengan label yang mudah dipahami, kode order terkait, nominal, dan status. **Isi detail:** jenis, status, waktu, nominal, tautan ke order, **rincian perhitungan** (total order, metode pembayaran, DP yang diterima, komisi dalam persen dan nominal, pemasukan bersih), keterangan penarikan (rekening disamarkan, status, alasan bila gagal), dan **saldo sebelum dan sesudah** bila tersedia. **Jangan menampilkan data pribadi Customer.**
 
-**Regresi**
-- Order tunai, pembatalan dan pengembalian dana, riwayat pesanan, chat, saldo, dan fitur lain **tetap berfungsi seperti sebelumnya**.
-- Tidak ada error di console browser, log Laravel, maupun respons API, dan secret tidak muncul di log.
+**Fitur pendukung:** filter periode (hari ini, 7 hari, bulan ini, rentang tanggal), pencarian kode order, pagination terpisah per halaman, navigasi antarhalaman (tab Ringkasan, Dana Masuk, Dana Keluar). Total yang tampil harus **sama dengan penjumlahan baris dan dengan buku besar**. Mitra hanya melihat transaksinya sendiri. Siapkan label untuk jenis entri baru agar jenis dari poin 3 otomatis tampil dengan jelas.
 
 ---
 
-## 6. Commit, Push, dan Merge ke `main`
+## 3. Tahap B — Poin 2: Alamat Order dari Profil Customer
 
-Pengguna menguji aplikasi di cabang **`main`** lewat URL ngrok, sehingga setelah perbaikan selesai dan **terbukti berfungsi**, lakukan langkah berikut. Pengguna sudah **mengizinkan** push dan merge ini.
+Aplikasi menerapkan **1 akun = 1 alamat** (mencegah spam). Halaman order tidak lagi menyediakan pengisian alamat.
 
-1. **Periksa keadaan awal:** cabang saat ini, status perubahan, dan perubahan yang belum di-commit. Jangan menyertakan perubahan yang tidak berkaitan.
-2. **Pastikan tidak ada rahasia yang ikut:** file `.env`, kunci, token, alamat ngrok pribadi, dan berkas log **tidak boleh masuk commit**. Alamat ngrok atau nilai lingkungan tidak ditulis permanen di kode (gunakan konfigurasi lingkungan).
-3. **Jalankan pemeriksaan yang tersedia** (build frontend, pengujian, dan lint bila ada) dan pastikan lolos sebelum commit.
-4. **Commit** dengan pesan yang jelas dan ringkas yang menjelaskan perbaikan (boleh dipecah menjadi beberapa commit yang logis).
-5. **Push ke cabang saat ini.**
-6. **Pindah ke `main`**, ambil pembaruan terbaru, lalu **merge cabang saat ini ke `main`** mengikuti kebiasaan project (misalnya merge commit atau fast-forward). Bila terjadi **konflik, selesaikan dengan hati-hati tanpa menghilangkan pekerjaan orang lain**, lalu pastikan build dan pengujian tetap lolos.
-7. **Push `main`.**
-8. **Larangan keselamatan:** **jangan memakai force push**, jangan menulis ulang riwayat, jangan menghapus cabang, dan jangan mengubah pengaturan repositori. Bila push ke `main` ditolak (misalnya cabang dilindungi, autentikasi tidak tersedia, atau konflik yang tidak dapat diselesaikan dengan aman), **berhenti, jangan mencari jalan pintas**, dan laporkan kondisinya beserta langkah yang perlu dilakukan pengguna.
-9. **Langkah setelah merge untuk pengguna** (tuliskan di `REPORT.md` dan di ringkasan akhir): perintah yang perlu dijalankan agar `main` memakai kode terbaru, misalnya membersihkan cache konfigurasi Laravel, membangun ulang frontend, dan memulai ulang server atau pekerja antrean bila perlu.
-10. Laporkan **nama cabang, hash commit, dan hasil push dan merge** di ringkasan akhir.
+- **Cek dulu** apakah kolom alamat dan koordinat Customer sudah ada pada data pengguna dari tahap profil. Bila ada, gunakan. Bila belum, buat migrasi kecil seperlunya.
+- **Hapus bagian tambah atau isi alamat** di halaman order (pemilih wilayah, alamat detail, dan pemilih titik khusus order). **Komponen global yang masih dipakai tempat lain (profil, register) tidak boleh dihapus.** Kolom "catatan untuk Mitra" tetap ada.
+- **Tampilkan pratinjau alamat** dari profil di halaman order (wilayah lengkap, alamat detail, patokan, dan pratinjau titik lokasi) dengan tautan **"Ubah alamat di Profil"**.
+- **Backend mengambil alamat dari profil Customer** dan **mengabaikan** kolom alamat apa pun dari frontend. Alamat disalin sebagai **snapshot** ke order, sehingga perubahan profil tidak mengubah order lama.
+- **Penghitungan ETA dan pratinjau di checkout juga memakai koordinat profil di server**, bukan koordinat yang dikirim frontend.
+- **Alamat atau titik lokasi profil tidak lengkap:** order diblokir dengan pesan jelas dan tombol menuju profil. Pastikan **profil Customer dapat menetapkan titik lokasi** (geolokasi peramban sebagai titik awal yang bisa digeser). Bila belum ada, tambahkan dengan perubahan sekecil mungkin.
+- **Disarankan:** cegah pengubahan alamat profil selama ada order aktif, dengan penjelasan yang jelas. Jelaskan keputusannya di laporan.
 
 ---
 
-## 7. Pembaruan `REPORT.md` dan `XENDIT.md`
+## 4. Tahap C — Poin 3: Kompensasi Customer Tidak Ada di Lokasi (Versi Ringkas)
 
-### 7.1 `REPORT.md` (Tambahkan Bagian Baru, Jangan Hapus Isi Lama)
-Tambahkan bagian **"Perbaikan Lanjutan Checkout dan Pembayaran DP"** berisi:
-1. Ringkasan dan status akhir setiap perbaikan.
-2. **Hasil reproduksi** masalah dan **temuan apakah perbaikan lama sempat tidak terpakai** (misalnya cabang belum di-merge atau cache).
-3. **Akar masalah** untuk (a) error pembuatan pembayaran, (b) tombol DP Rp 0, dan (c) tombol tidak fixed, di bagian mana (backend dan atau frontend), dan mengapa terjadi.
-4. **Penjelasan bahwa respons "Unknown external_id" adalah respons webhook terhadap notifikasi uji** dan bukan penyebab error, serta hasil pemeriksaan waktu respons webhook.
-5. **Daftar perubahan lengkap**, dipisahkan antara yang **baru** dan yang **diubah**, dengan nama file, penjelasan, dan alasan.
-6. Perubahan penanganan error dan pencatatan log diagnostik.
-7. **Hasil pengujian** setiap skenario bagian 5, termasuk bagian yang tidak dapat diuji beserta alasannya.
-8. **Bukti fitur lain tidak terganggu** (hasil uji regresi).
-9. **Hasil commit, push, dan merge** (cabang, hash, status) dan **langkah setelah merge** untuk pengguna.
-10. Keterbatasan dan masalah yang diketahui.
+### Latar Belakang
+Customer tidak bisa membatalkan setelah Mitra menerima order. Bila Mitra sudah tiba dan Customer tidak ada, Mitra rugi ongkos dan waktu. Fitur ini memberi kompensasi yang adil kepada Mitra.
 
-Jujur dan sesuai kondisi kode. **Jangan menyertakan rahasia atau data pribadi asli.**
+### Alur
+1. **Dalam perjalanan** → Mitra menekan **"Saya Sudah Tiba"** → status baru **Mitra tiba di lokasi (`partner_arrived`)**.
+   - Hanya berhasil bila Mitra **berada dalam radius lokasi order** (koordinat perangkat dan akurasinya dibandingkan dengan titik order; radius dapat dikonfigurasi, nilai awal sekitar 200 meter). Di luar radius atau lokasi tidak tersedia: tolak dengan penjelasan yang jelas.
+   - Catat waktu tiba, koordinat, dan jarak. **Mulai hitung mundur waktu tunggu** (dapat dikonfigurasi, nilai awal 15 menit). Untuk order terjadwal, hitungan dimulai pada waktu jadwal atau saat tiba, mana yang lebih akhir.
+   - **Customer diberi tahu realtime** bahwa Mitra sudah tiba.
+2. Dari status tiba di lokasi:
+   - Mitra bertemu Customer dan menekan **"Mulai Pekerjaan"** → **sedang diproses** (alur lama berlanjut). "Mulai Pekerjaan" kini hanya dari status tiba di lokasi. Sesuaikan data lama dan seeder agar order yang sedang dalam perjalanan tidak rusak.
+   - Customer menekan **"Saya sudah di lokasi"**: Mitra diberi tahu dan **klaim tidak dapat diajukan**.
+   - Setelah hitung mundur habis dan Customer tidak merespons: tombol **"Customer tidak ada di lokasi"** aktif bagi Mitra. Sebelum itu tombol terkunci dengan keterangan alasannya. **Saat klaim diajukan, cek ulang bahwa Mitra masih berada dalam radius lokasi.**
+3. **Klaim diajukan** → order **dibatalkan karena Customer tidak ada di lokasi** dan penyelesaian keuangan berjalan:
+   - **Order DP:** **kompensasi = persentase dari DP** (dapat dikonfigurasi, nilai awal 50% dari DP, tidak melebihi DP), **dikreditkan ke saldo Mitra lewat buku besar** dengan jenis entri tersendiri. **Sisa DP dikembalikan otomatis kepada Customer** (pengembalian dana parsial). Bila channel tidak mendukung pengembalian parsial, gunakan mekanisme cadangan proses manual yang sudah ada dan tandai jelas. Tentukan dan jelaskan perlakuan komisi atas kompensasi. Semua **idempoten**, tanpa kredit atau pengembalian ganda.
+   - **Order tunai:** dibatalkan **tanpa kompensasi**, dan alasan pembatalan dicatat sebagai Customer tidak ada di lokasi.
+4. **Pengaman agar dana tidak tertahan:** bila setelah hitung mundur habis tidak ada tindakan apa pun dalam batas waktu tambahan (dapat dikonfigurasi, misalnya 60 menit), order **dibatalkan otomatis tanpa kompensasi dan DP dikembalikan penuh**. Gunakan tugas terjadwal yang sudah ada.
 
-### 7.2 `XENDIT.md` (Perbarui Seperlunya, Jangan Hapus Isi Lama)
-- Tambahkan penjelasan bahwa **hasil uji webhook dari dashboard dengan pesan "Unknown external_id" itu normal**, dan cara membedakannya dari kegagalan sesungguhnya.
-- Tambahkan langkah pemecahan masalah untuk **gagal membuat invoice** (izin kunci, mode Test dan Live, alamat pengalihan, nominal minimum, sertifikat SSL pada PHP lokal, dan cache konfigurasi) bila relevan dengan temuan.
-- Bila penyebabnya membutuhkan tindakan pengguna di dashboard atau komputer lokal, jelaskan langkahnya secara berurutan.
-- **Jangan menuliskan nilai secret key atau token.**
+### Hal yang Sengaja Dilewati (Jangan Dibangun)
+Syarat foto bukti, jejak chat sebagai syarat klaim, mekanisme bantahan Customer, sengketa, perpanjangan waktu, dan penghitung pelanggaran. Fitur ini ditunda sampai panel Admin tersedia. Catat keterbatasan ini di laporan: **tanpa lapisan tersebut, kejujuran klaim hanya dijaga oleh radius lokasi dan waktu tunggu, dan lokasi dapat dipalsukan.**
+
+### Tampilan
+- **Customer:** spanduk menonjol saat Mitra tiba dengan **hitung mundur**, penjelasan konsekuensi (**nominal kompensasi bila order DP**, tanpa kompensasi bila tunai), tombol **"Saya sudah di lokasi"**, dan tombol chat. Setelah klaim: hasil yang jelas (dibatalkan, rincian kompensasi dan sisa DP yang dikembalikan).
+- **Mitra:** hitung mundur, tombol "Mulai Pekerjaan", tombol klaim yang terkunci dengan keterangan kapan aktif, **nominal kompensasi yang akan diterima**, dan **peringatan** bahwa klaim yang tidak benar dapat dikenai sanksi. Setelah klaim: hasil dan rincian kompensasi yang masuk saldo.
+- Status baru tampil di tab **"Dalam perjalanan"** pada riwayat kedua sisi dengan label jelas ("Mitra sudah tiba"). Perbarui semua tempat yang bergantung pada daftar status (tab, lencana, filter, tugas terjadwal, dan notifikasi).
+- Tampilkan **informasi kompensasi** di halaman order dan **perbarui syarat dan ketentuan** (tambah ketentuan waktu tunggu dan kompensasi, naikkan versi, catat bahwa isinya rancangan yang perlu ditinjau ahli hukum).
+- Notifikasi realtime untuk: Mitra tiba, Customer sudah di lokasi, dan klaim diproses. Payload tidak memuat data sensitif.
+
+### Konfigurasi
+Simpan di pengaturan aplikasi yang sudah ada: radius, waktu tunggu, persentase kompensasi, dan batas waktu tambahan. Sediakan **nilai kecil untuk pengujian cepat** dan jelaskan cara mengubahnya di laporan.
 
 ---
 
-## 8. Checklist Penerimaan (Harus Lolos Semua)
+## 5. Data Dummy dan Pengujian
 
-- [ ] Semua file instruksi dan kode yang ada sudah dibaca, masalah sudah **direproduksi**, dan akar masalahnya ditemukan dengan bukti, bukan dugaan.
-- [ ] Sudah diperiksa apakah perbaikan lama belum terpakai di `main` (cabang, build, cache), dan hasilnya dicatat.
-- [ ] Pembuatan invoice Xendit **berhasil** untuk contoh Rp 180.000 per hari (DP Rp 72.000), dan pengguna dialihkan ke halaman pembayaran.
-- [ ] Pesan error **sesuai jenis kegagalan**, log diagnostik aman (tanpa secret), dan tidak ada order setengah jadi atau order ganda saat mencoba ulang.
-- [ ] Invoice bernilai 0 atau di bawah minimum **tidak pernah dikirim** ke Xendit.
-- [ ] Tombol menampilkan **DP yang benar dan sama** dengan ringkasan, data order, dan nominal invoice, serta berubah seketika dan tidak pernah menampilkan "Rp 0" yang keliru.
-- [ ] Tombol (dengan ringkasan dan checkbox syarat) **benar-benar fixed** di bawah layar di mobile dan desktop, tanpa menutupi konten atau bertumpuk dengan navigasi.
-- [ ] Webhook membalas sukses untuk `external_id` tidak dikenal tanpa efek samping, tetap menolak token salah, dan membalas cepat.
-- [ ] **Fitur lain tidak terganggu** (hasil uji regresi tercatat).
-- [ ] Tidak ada error di console browser, log Laravel, maupun respons API.
-- [ ] Perubahan sudah di-commit tanpa rahasia, **di-push ke cabang saat ini, di-merge ke `main`, dan `main` di-push**, tanpa force push, dengan hash commit dan hasilnya dilaporkan.
-- [ ] Langkah setelah merge untuk pengguna (cache, build, restart) tertulis jelas.
-- [ ] **`REPORT.md` dan `XENDIT.md` sudah diperbarui** sesuai bagian 7, tanpa menghapus isi lama dan tanpa rahasia.
+**Seeder (tanpa merusak data yang ada, data rekaan):**
+- Mitra dengan beragam jenis entri buku besar (pemasukan order, komisi, penarikan berhasil dan gagal) agar halaman saldo terisi dan konsisten.
+- Customer dengan alamat dan titik lokasi lengkap di profil, dan satu dengan alamat tidak lengkap.
+- Order pada kondisi: dalam perjalanan, **Mitra tiba dengan hitung mundur berjalan**, **hitung mundur habis dan siap klaim**, **klaim DP selesai dengan kompensasi**, dan **klaim tunai tanpa kompensasi**.
+
+**Pengujian minimal:**
+- **Saldo:** tiga halaman dan detail menampilkan data yang benar, filter dan pencarian bekerja, total sama dengan buku besar, dan Mitra tidak melihat transaksi Mitra lain.
+- **Alamat:** halaman order tanpa formulir alamat, pratinjau dari profil, alamat tidak lengkap memblokir order, alamat dari frontend diabaikan, ETA memakai koordinat profil, dan order lama tidak berubah saat profil diperbarui.
+- **Kompensasi:** tiba ditolak di luar radius dan berhasil di dalam radius. Klaim terkunci sebelum waktu habis, terblokir bila Customer menyatakan sudah di lokasi, dan ditolak bila Mitra sudah menjauh. Klaim order DP memberi kompensasi ke saldo dan mengembalikan sisa DP (tanpa dobel), klaim order tunai dibatalkan tanpa kompensasi, dan tanpa tindakan order dibatalkan otomatis dengan DP kembali penuh.
+- **Regresi:** alur normal terima, tiba, mulai, selesai dengan bukti foto, pembayaran DP, pembatalan, penolakan, penarikan, chat, dan webhook **tetap berfungsi**. Tidak ada error di console browser maupun log Laravel.
+
+---
+
+## 6. Laporan dan Checklist
+
+**Perbarui laporan penyempurnaan** (ubah status poin 2, 3, dan 6 serta tambahkan penjelasan, tanpa menghapus isi lama). Isinya singkat dan jujur: status tiap tahap dan hash commit, daftar file baru dan yang diubah beserta alasannya, keputusan desain (misalnya perlakuan komisi atas kompensasi dan keputusan ubah alamat saat order aktif), nilai konfigurasi dan cara mengubahnya, hasil pengujian dan regresi, serta keterbatasan. **Jangan menyertakan rahasia atau data pribadi asli.**
+
+**Checklist:**
+- [ ] Semua instruksi, laporan sebelumnya, dan kode yang ada sudah dibaca dan dipakai ulang.
+- [ ] **Poin 6:** saldo Mitra memiliki Ringkasan, Dana Masuk, Dana Keluar, dan detail transaksi yang rinci, konsisten dengan buku besar, dengan filter, pencarian, dan pagination.
+- [ ] **Poin 2:** alamat order dari profil sebagai snapshot, formulir alamat di order dihapus, pratinjau dan tautan ke profil ada, alamat tidak lengkap memblokir order, dan ETA memakai koordinat profil di server.
+- [ ] **Poin 3:** status "Mitra tiba di lokasi", cek radius, hitung mundur, klaim setelah waktu habis, kompensasi DP ke saldo Mitra, pengembalian sisa DP, kasus tunai tanpa kompensasi, dan pembatalan otomatis tanpa tindakan berjalan serta idempoten.
+- [ ] Syarat dan ketentuan diperbarui dengan versi baru, dan informasi kompensasi tampil di halaman order.
+- [ ] Fitur lain tidak terganggu, seeder berjalan tanpa error, dan tidak ada error di console browser maupun log Laravel.
+- [ ] Setiap tahap di-commit terpisah, tanpa push atau merge ke `main`.
+- [ ] Laporan penyempurnaan sudah diperbarui.

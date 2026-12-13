@@ -2,15 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\AutoCancelNoShowOrderJob;
 use App\Jobs\ProcessRefundJob;
 use App\Jobs\SettleOrderJob;
 use App\Models\AppSetting;
 use App\Models\Conversation;
 use App\Models\Order;
+use App\Models\PartnerLedger;
 use App\Models\Refund;
+use App\Models\UserNotification;
 use App\Services\OrderStateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /** Aksi Mitra: terima, tolak, mulai, konfirmasi selesai. */
@@ -74,9 +78,26 @@ class PartnerOrderController extends Controller
 
         $order = $stateService->transition($order, 'on_the_way', $request->user()->id);
 
+        // Hitung dan simpan ETA berdasarkan koordinat domisili Mitra
+        $partner = $request->user()->load('profile');
+        $partnerLat = $partner->profile?->latitude;
+        $partnerLng = $partner->profile?->longitude;
+
+        if ($partnerLat && $partnerLng && $order->location_latitude && $order->location_longitude) {
+            $etaData = $this->computeEta((float) $partnerLat, (float) $partnerLng, $order);
+            if ($etaData) {
+                $order->update([
+                    'eta_arrival_at' => now()->addMinutes($etaData['minutes']),
+                    'eta_minutes' => $etaData['minutes'],
+                ]);
+            }
+        }
+
+        $fresh = $order->fresh();
+
         return response()->json([
             'message' => 'Pesanan diterima. Menuju lokasi Customer.',
-            'order' => $this->formatForPartner($order->fresh(), true, null),
+            'order' => $this->formatForPartner($fresh, true, null),
         ]);
     }
 
@@ -114,7 +135,9 @@ class PartnerOrderController extends Controller
         $order = Order::where('code', $code)->where('partner_id', $request->user()->id)->firstOrFail();
         $this->authorize('partnerAction', $order);
 
-        $flagged = false;
+        if ($order->status !== 'partner_arrived') {
+            return response()->json(['message' => 'Pekerjaan hanya dapat dimulai setelah Mitra tiba di lokasi.'], 422);
+        }
         $threshold = AppSetting::getInt('work_start_location_threshold_meters', 500);
 
         if (isset($validated['latitude'], $validated['longitude'], $order->location_latitude, $order->location_longitude)) {
@@ -181,7 +204,253 @@ class PartnerOrderController extends Controller
         ]);
     }
 
-    // Batalkan karena kendala (saat on_the_way)
+    // -------------------------------------------------------------------------
+    // Mitra tiba di lokasi
+    // -------------------------------------------------------------------------
+
+    /**
+     * Mitra menekan "Saya Sudah Tiba".
+     * Cek radius lokasi, transisi ke partner_arrived, mulai hitung mundur.
+     */
+    public function arrive(Request $request, string $code, OrderStateService $stateService): JsonResponse
+    {
+        $validated = $request->validate([
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        $order = Order::where('code', $code)->where('partner_id', $request->user()->id)->firstOrFail();
+        $this->authorize('partnerAction', $order);
+
+        if ($order->status !== 'on_the_way') {
+            return response()->json(['message' => 'Tombol ini hanya tersedia saat Mitra dalam perjalanan.'], 422);
+        }
+
+        $partnerLat = (float) $validated['latitude'];
+        $partnerLng = (float) $validated['longitude'];
+        $orderLat = (float) ($order->location_latitude ?? 0);
+        $orderLng = (float) ($order->location_longitude ?? 0);
+
+        $distanceMeters = (int) $this->haversineMeters($partnerLat, $partnerLng, $orderLat, $orderLng);
+        $radiusMeters = AppSetting::getInt('partner_arrival_radius_meters', 200);
+
+        if ($distanceMeters > $radiusMeters) {
+            return response()->json([
+                'message' => "Kamu masih berjarak sekitar {$distanceMeters} meter dari lokasi order. Dekati lokasi (radius {$radiusMeters} meter) lalu coba lagi.",
+                'distance_meters' => $distanceMeters,
+                'required_radius' => $radiusMeters,
+            ], 422);
+        }
+
+        $waitMinutes = AppSetting::getInt('customer_wait_minutes', 15);
+        $autoMinutes = AppSetting::getInt('no_show_auto_cancel_minutes', 60);
+        $arrivedAt = now();
+        $waitingTimeoutAt = $arrivedAt->copy()->addMinutes($waitMinutes);
+
+        $order->update([
+            'partner_arrived_at' => $arrivedAt,
+            'arrived_latitude' => $partnerLat,
+            'arrived_longitude' => $partnerLng,
+            'arrived_distance_meters' => $distanceMeters,
+            'waiting_timeout_at' => $waitingTimeoutAt,
+        ]);
+
+        $order = $stateService->transition($order, 'partner_arrived', $request->user()->id);
+
+        // Notifikasi realtime ke Customer
+        try {
+            UserNotification::sendTo(
+                userId: $order->customer_id,
+                type: 'partner_arrived',
+                title: 'Mitra sudah tiba di lokasimu!',
+                message: 'Mitra sudah tiba. Segera temui Mitra atau tekan "Saya sudah di lokasi". Mitra akan menunggu '.$waitMinutes.' menit.',
+                data: ['order_code' => $order->code, 'wait_minutes' => $waitMinutes],
+            );
+        } catch (\Throwable) {
+        }
+
+        // Auto-cancel setelah waiting_timeout + no_show_auto_cancel_minutes bila tidak ada tindakan
+        dispatch(new AutoCancelNoShowOrderJob($order->id))
+            ->delay($waitingTimeoutAt->copy()->addMinutes($autoMinutes));
+
+        return response()->json([
+            'message' => 'Berhasil. Mitra sudah tercatat tiba di lokasi. Menunggu Customer.',
+            'partner_arrived_at' => $arrivedAt->toISOString(),
+            'waiting_timeout_at' => $waitingTimeoutAt->toISOString(),
+            'wait_minutes' => $waitMinutes,
+            'distance_meters' => $distanceMeters,
+        ]);
+    }
+
+    /**
+     * Mitra mengajukan klaim "Customer tidak ada di lokasi".
+     * Hanya bisa setelah hitung mundur habis dan Mitra masih dalam radius.
+     */
+    public function claimAbsent(Request $request, string $code, OrderStateService $stateService): JsonResponse
+    {
+        $validated = $request->validate([
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        $order = Order::where('code', $code)->where('partner_id', $request->user()->id)->firstOrFail();
+        $this->authorize('partnerAction', $order);
+
+        if ($order->status !== 'partner_arrived') {
+            return response()->json(['message' => 'Klaim hanya dapat diajukan setelah Mitra tiba di lokasi.'], 422);
+        }
+
+        if ($order->customer_at_location) {
+            return response()->json(['message' => 'Customer sudah mengonfirmasi keberadaannya di lokasi. Klaim tidak dapat diajukan.'], 422);
+        }
+
+        if ($order->customer_absent_claimed_at !== null) {
+            return response()->json(['message' => 'Klaim sudah pernah diajukan untuk order ini.'], 422);
+        }
+
+        // Hitung mundur harus sudah habis
+        if ($order->waiting_timeout_at && $order->waiting_timeout_at->isFuture()) {
+            $remainingSeconds = (int) now()->diffInSeconds($order->waiting_timeout_at, false);
+            $remainingMinutes = (int) ceil($remainingSeconds / 60);
+
+            return response()->json([
+                'message' => "Waktu tunggu belum habis. Tunggu sekitar {$remainingMinutes} menit lagi sebelum mengajukan klaim.",
+                'waiting_timeout_at' => $order->waiting_timeout_at->toISOString(),
+            ], 422);
+        }
+
+        // Cek ulang: Mitra masih dalam radius
+        $partnerLat = (float) $validated['latitude'];
+        $partnerLng = (float) $validated['longitude'];
+        $orderLat = (float) ($order->location_latitude ?? 0);
+        $orderLng = (float) ($order->location_longitude ?? 0);
+
+        $distanceMeters = (int) $this->haversineMeters($partnerLat, $partnerLng, $orderLat, $orderLng);
+        $radiusMeters = AppSetting::getInt('partner_arrival_radius_meters', 200);
+
+        if ($distanceMeters > $radiusMeters) {
+            return response()->json([
+                'message' => "Kamu sudah berjarak {$distanceMeters} meter dari lokasi order. Klaim hanya dapat diajukan dari dalam radius {$radiusMeters} meter.",
+                'distance_meters' => $distanceMeters,
+            ], 422);
+        }
+
+        $result = DB::transaction(function () use ($order, $stateService, $request) {
+            $locked = Order::lockForUpdate()->find($order->id);
+
+            if (! $locked || $locked->status !== 'partner_arrived') {
+                return ['error' => 'Status order berubah. Muat ulang halaman.', 'code' => 422];
+            }
+
+            if ($locked->customer_absent_claimed_at !== null) {
+                return ['error' => 'Klaim sudah pernah diajukan.', 'code' => 422];
+            }
+
+            $locked->update(['customer_absent_claimed_at' => now()]);
+
+            $stateService->transition(
+                $locked,
+                'cancelled',
+                $request->user()->id,
+                'customer_absent',
+                'Customer tidak ada di lokasi.',
+            );
+
+            $compensationAmount = 0;
+            $refundAmount = 0;
+
+            if ($locked->payment_method === 'xendit' && $locked->dp_amount > 0) {
+                // Kompensasi = persentase DP (tidak melebihi DP)
+                $compensationPct = AppSetting::getInt('compensation_percent_of_dp', 50);
+                $compensationAmount = (int) min(
+                    round($locked->dp_amount * $compensationPct / 100),
+                    $locked->dp_amount
+                );
+                $refundAmount = $locked->dp_amount - $compensationAmount;
+
+                // Kredit kompensasi ke saldo Mitra
+                try {
+                    PartnerLedger::addEntry(
+                        partnerId: $locked->partner_id,
+                        orderId: $locked->id,
+                        type: 'partner_compensation',
+                        amount: $compensationAmount,
+                        description: "Kompensasi Customer tidak ada — order {$locked->code} ({$compensationPct}% dari DP)",
+                        idempotencyKey: "compensation_{$locked->code}",
+                    );
+                } catch (\Throwable) {
+                }
+
+                // Refund sisa DP ke Customer (parsial atau penuh jika kompensasi = 0)
+                if ($refundAmount > 0) {
+                    $payment = $locked->payments()->where('status', 'paid')->latest()->first();
+                    if ($payment) {
+                        $refund = Refund::firstOrCreate(
+                            ['order_id' => $locked->id],
+                            [
+                                'payment_id' => $payment->id,
+                                'idempotency_key' => 'refund_absent_'.$locked->code,
+                                'amount' => $refundAmount,
+                                'reason' => 'CUSTOMER_ABSENT',
+                                'status' => 'pending',
+                            ]
+                        );
+                        if ($refund->wasRecentlyCreated || $refund->status === 'pending') {
+                            dispatch(new ProcessRefundJob($locked->id));
+                        }
+                    }
+                }
+            }
+            // Order tunai: batalkan tanpa kompensasi, tidak ada uang yang perlu dikembalikan
+
+            // Notifikasi Customer
+            try {
+                $customerMsg = $locked->payment_method === 'xendit' && $locked->dp_amount > 0
+                    ? 'Pesanan '.($locked->code).' dibatalkan karena Customer tidak ada di lokasi. Sebagian DP dikembalikan ke kamu.'
+                    : 'Pesanan '.($locked->code).' dibatalkan karena kamu tidak ada di lokasi saat Mitra tiba.';
+
+                UserNotification::sendTo(
+                    userId: $locked->customer_id,
+                    type: 'order_cancelled_customer_absent',
+                    title: 'Pesanan dibatalkan',
+                    message: $customerMsg,
+                    data: [
+                        'order_code' => $locked->code,
+                        'compensation_amount' => $compensationAmount,
+                        'refund_amount' => $refundAmount,
+                    ],
+                );
+            } catch (\Throwable) {
+            }
+
+            return [
+                'compensation_amount' => $compensationAmount,
+                'refund_amount' => $refundAmount,
+            ];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error']], $result['code']);
+        }
+
+        $msg = 'Klaim diajukan. Pesanan dibatalkan.';
+        if ($order->payment_method === 'xendit' && $result['compensation_amount'] > 0) {
+            $msg .= ' Kompensasi Rp '.number_format($result['compensation_amount'], 0, ',', '.').' dikreditkan ke saldo kamu.';
+        }
+        if ($result['refund_amount'] > 0) {
+            $msg .= ' Sisa DP Rp '.number_format($result['refund_amount'], 0, ',', '.').' dikembalikan ke Customer.';
+        }
+
+        return response()->json([
+            'message' => $msg,
+            'compensation_amount' => $result['compensation_amount'],
+            'refund_amount' => $result['refund_amount'],
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Batalkan karena kendala (saat on_the_way atau partner_arrived)
+    // -------------------------------------------------------------------------
     public function cancelByPartner(Request $request, string $code, OrderStateService $stateService): JsonResponse
     {
         $validated = $request->validate([
@@ -191,8 +460,8 @@ class PartnerOrderController extends Controller
         $order = Order::where('code', $code)->where('partner_id', $request->user()->id)->firstOrFail();
         $this->authorize('partnerAction', $order);
 
-        if ($order->status !== 'on_the_way') {
-            return response()->json(['message' => 'Pembatalan hanya bisa dilakukan saat dalam perjalanan.'], 422);
+        if (! in_array($order->status, ['on_the_way', 'partner_arrived'], true)) {
+            return response()->json(['message' => 'Pembatalan hanya bisa dilakukan saat dalam perjalanan atau setelah tiba di lokasi.'], 422);
         }
 
         $order = $stateService->transition(
@@ -219,6 +488,7 @@ class PartnerOrderController extends Controller
             'status' => $order->status,
             'payment_method' => $order->payment_method,
             'payment_status' => $order->payment_status,
+            'dp_paid' => $order->payment_method === 'xendit' && $order->payment_status === 'paid',
             'service_title' => $order->service_title,
             'price_unit' => $order->price_unit,
             'duration' => $order->duration,
@@ -256,7 +526,14 @@ class PartnerOrderController extends Controller
                 'customer_proof' => $order->customer_proof_deadline?->toISOString(),
             ],
             'eta' => $eta,
+            'eta_arrival_at' => $order->eta_arrival_at?->toISOString(),
+            'eta_minutes_stored' => $order->eta_minutes,
             'flagged_for_review' => $order->flagged_for_review,
+            // partner_arrived fields
+            'partner_arrived_at' => $order->partner_arrived_at?->toISOString(),
+            'waiting_timeout_at' => $order->waiting_timeout_at?->toISOString(),
+            'customer_at_location' => (bool) $order->customer_at_location,
+            'customer_absent_claimed' => $order->customer_absent_claimed_at !== null,
         ];
     }
 
@@ -265,7 +542,7 @@ class PartnerOrderController extends Controller
         $counts = Order::where('partner_id', $partnerId)
             ->selectRaw("
                 SUM(CASE WHEN status = 'waiting_confirmation' THEN 1 ELSE 0 END) as new_orders,
-                SUM(CASE WHEN status = 'on_the_way' THEN 1 ELSE 0 END) as traveling,
+                SUM(CASE WHEN status IN ('on_the_way','partner_arrived') THEN 1 ELSE 0 END) as traveling,
                 SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) as processing,
                 SUM(CASE WHEN status IN ('cancelled','rejected','expired','completed') THEN 1 ELSE 0 END) as history
             ")

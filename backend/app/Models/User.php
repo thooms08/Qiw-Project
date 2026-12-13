@@ -14,7 +14,17 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'display_name', 'email', 'password', 'role', 'username', 'phone_whatsapp', 'photo_path', 'username_changed_count'])]
+#[Fillable([
+    'name', 'display_name', 'email', 'password', 'role', 'username',
+    'phone_whatsapp', 'photo_path', 'username_changed_count',
+    'is_suspended', 'suspension_reason', 'suspended_at',
+    'location_province_code', 'location_province_name',
+    'location_regency_code', 'location_regency_name',
+    'location_district_code', 'location_district_name',
+    'location_village_code', 'location_village_name',
+    'location_address_detail', 'location_landmark',
+    'location_latitude', 'location_longitude',
+])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -28,7 +38,21 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => Role::class,
             'username_changed_count' => 'integer',
+            'is_suspended' => 'boolean',
+            'suspended_at' => 'datetime',
+            'location_latitude' => 'float',
+            'location_longitude' => 'float',
         ];
+    }
+
+    /** Lokasi profil Customer sudah lengkap (cukup untuk membuat order). */
+    public function hasCompleteLocation(): bool
+    {
+        return ! empty($this->location_province_code)
+            && ! empty($this->location_regency_code)
+            && ! empty($this->location_address_detail)
+            && $this->location_latitude !== null
+            && $this->location_longitude !== null;
     }
 
     // -------------------------------------------------------------------------
