@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { Home, MessageCircle, Package, User, Wallet } from 'lucide-react';
+import { Home, MessageCircle, Package, Star, User, Wallet } from 'lucide-react';
 import BottomNav from '../components/layout/BottomNav';
 import { useChatUnread } from '../hooks/useChatUnread';
 import { useOrderUnread } from '../hooks/useOrderUnread';
@@ -17,6 +17,7 @@ export default function PartnerLayout() {
     { to: '/partner/chat', label: 'Chat', icon: <MessageCircle size={22} strokeWidth={1.75} />, badge: unread },
     { to: '/partner/pesanan', label: 'Pesanan', icon: <Package size={22} strokeWidth={1.75} />, badge: orderUnread },
     { to: '/partner/saldo', label: 'Saldo', icon: <Wallet size={22} strokeWidth={1.75} /> },
+    { to: '/partner/ulasan', label: 'Ulasan', icon: <Star size={22} strokeWidth={1.75} /> },
     { to: '/partner/profil', label: 'Profil', icon: <User size={22} strokeWidth={1.75} /> },
   ];
 
@@ -25,6 +26,7 @@ export default function PartnerLayout() {
     { to: '/partner/chat', label: 'Chat', badge: unread },
     { to: '/partner/pesanan', label: 'Pesanan', badge: orderUnread },
     { to: '/partner/saldo', label: 'Saldo' },
+    { to: '/partner/ulasan', label: 'Ulasan' },
     { to: '/partner/profil', label: 'Profil' },
   ];
 

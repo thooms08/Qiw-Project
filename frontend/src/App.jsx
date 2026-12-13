@@ -27,6 +27,8 @@ import PartnerOrdersPage from './features/orders/pages/PartnerOrdersPage';
 import PartnerOrderDetailPage from './features/orders/pages/PartnerOrderDetailPage';
 import PartnerSaldoPage from './features/orders/pages/PartnerSaldoPage';
 import TermsPage from './features/orders/pages/TermsPage';
+import CustomerReviewsPage from './features/orders/pages/CustomerReviewsPage';
+import PartnerReviewsPage from './features/orders/pages/PartnerReviewsPage';
 
 function RootRedirect() {
   const { user, isLoading } = useAuth();
@@ -86,6 +88,7 @@ export default function App() {
             </Route>
             <Route path="pesanan" element={<CustomerOrdersPage />} />
             <Route path="pesanan/:code" element={<CustomerOrderDetailPage />} />
+            <Route path="ulasan" element={<CustomerReviewsPage />} />
             <Route path="profil" element={<CustomerProfilePage />} />
           </Route>
 
@@ -105,6 +108,7 @@ export default function App() {
             <Route path="pesanan" element={<PartnerOrdersPage />} />
             <Route path="pesanan/:code" element={<PartnerOrderDetailPage />} />
             <Route path="saldo" element={<PartnerSaldoPage />} />
+            <Route path="ulasan" element={<PartnerReviewsPage />} />
             <Route path="profil" element={<PartnerProfilePage />} />
           </Route>
 

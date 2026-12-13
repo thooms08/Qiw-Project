@@ -129,18 +129,6 @@ export async function openChatWithCustomerRequest(code) {
   return data;
 }
 
-/** Ambil ulasan order (bila sudah ada). */
-export async function getOrderReviewRequest(code) {
-  const { data } = await api.get(`/orders/${code}/review`);
-  return data;
-}
-
-/** Tulis ulasan untuk order yang sudah selesai. */
-export async function submitOrderReviewRequest(code, payload) {
-  const { data } = await api.post(`/orders/${code}/review`, payload);
-  return data;
-}
-
 /** Ubah metode pembayaran dari tunai ke DP (Customer). */
 export async function switchToDpRequest(code) {
   const { data } = await api.post(`/orders/${code}/switch-to-dp`);
@@ -193,5 +181,73 @@ export async function getLedgerEntryRequest(id) {
 // ---- Syarat & Ketentuan ----
 export async function getTermsRequest() {
   const { data } = await api.get('/terms');
+  return data;
+}
+
+// ---- Ulasan ----
+
+/** Ambil ulasan untuk order tertentu. */
+export async function getOrderReviewRequest(code) {
+  const { data } = await api.get(`/orders/${code}/review`);
+  return data; // { review, can_review }
+}
+
+/** Customer menulis ulasan. */
+export async function submitReviewRequest(code, payload) {
+  const { data } = await api.post(`/orders/${code}/review`, payload);
+  return data;
+}
+
+/** Customer mengedit ulasannya. */
+export async function updateReviewRequest(id, payload) {
+  const { data } = await api.patch(`/reviews/${id}`, payload);
+  return data;
+}
+
+/** Customer menghapus ulasannya (soft delete). */
+export async function deleteReviewRequest(id) {
+  const { data } = await api.delete(`/reviews/${id}`);
+  return data;
+}
+
+/** Daftar pesanan selesai yang belum diulas (tab Customer). */
+export async function getPendingReviewsRequest(page = 1) {
+  const { data } = await api.get('/customer/reviews/pending', { params: { page } });
+  return data;
+}
+
+/** Riwayat ulasan Customer. */
+export async function getMyReviewsRequest(params = {}) {
+  const { data } = await api.get('/customer/reviews', { params });
+  return data;
+}
+
+/** Ringkasan rating Mitra. */
+export async function getPartnerReviewSummaryRequest() {
+  const { data } = await api.get('/partner/reviews/summary');
+  return data;
+}
+
+/** Daftar ulasan Mitra dengan filter. */
+export async function getPartnerReviewsRequest(params = {}) {
+  const { data } = await api.get('/partner/reviews', { params });
+  return data;
+}
+
+/** Mitra membalas ulasan. */
+export async function replyReviewRequest(reviewId, reply) {
+  const { data } = await api.post(`/partner/reviews/${reviewId}/reply`, { reply });
+  return data;
+}
+
+/** Mitra mengedit balasannya. */
+export async function updateReplyRequest(replyId, reply) {
+  const { data } = await api.patch(`/partner/review-replies/${replyId}`, { reply });
+  return data;
+}
+
+/** Mitra menghapus balasannya. */
+export async function deleteReplyRequest(replyId) {
+  const { data } = await api.delete(`/partner/review-replies/${replyId}`);
   return data;
 }

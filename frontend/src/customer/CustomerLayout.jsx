@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { BookOpen, Home, MessageCircle, Package, Search, User } from 'lucide-react';
+import { BookOpen, Home, MessageCircle, Package, Search, Star, User } from 'lucide-react';
 import BottomNav from '../components/layout/BottomNav';
 import { useChatUnread } from '../hooks/useChatUnread';
 import { useOrderUnread } from '../hooks/useOrderUnread';
@@ -18,6 +18,7 @@ export default function CustomerLayout() {
     { to: '/cari', label: 'Cari', icon: <Search size={22} strokeWidth={1.75} /> },
     { to: '/chat', label: 'Chat', icon: <MessageCircle size={22} strokeWidth={1.75} />, badge: unread },
     { to: '/pesanan', label: 'Pesanan', icon: <Package size={22} strokeWidth={1.75} />, badge: orderUnread },
+    { to: '/ulasan', label: 'Ulasan', icon: <Star size={22} strokeWidth={1.75} /> },
     { to: '/profil', label: 'Profil', icon: <User size={22} strokeWidth={1.75} /> },
   ];
 
@@ -27,6 +28,7 @@ export default function CustomerLayout() {
     { to: '/cari', label: 'Cari' },
     { to: '/chat', label: 'Chat', badge: unread },
     { to: '/pesanan', label: 'Pesanan', badge: orderUnread },
+    { to: '/ulasan', label: 'Ulasan' },
     { to: '/profil', label: 'Profil' },
   ];
 

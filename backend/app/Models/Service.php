@@ -123,12 +123,14 @@ class Service extends Model
 
     /**
      * Sinkronkan agregat rating & jumlah ulasan dari tabel reviews.
+     * Hanya menghitung ulasan aktif (tidak termasuk yang soft-deleted).
      */
     public function refreshRatingAggregates(): void
     {
+        $active = $this->reviews()->whereNull('deleted_at');
         $this->update([
-            'rating_avg' => round((float) $this->reviews()->avg('rating'), 2),
-            'reviews_count' => $this->reviews()->count(),
+            'rating_avg' => round((float) $active->avg('rating'), 2),
+            'reviews_count' => $active->count(),
         ]);
     }
 }

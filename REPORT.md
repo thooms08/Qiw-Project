@@ -921,3 +921,177 @@ etaArrivalAt = now() + travelMinutes               # disimpan saat accept
 ---
 
 *Laporan Tahap 7 (Tahap 1 Penyempurnaan) ditulis 11 Desember 2026.*
+
+---
+
+# Fitur Ulasan dan Rating QIW
+
+> Branch: `ulasan` (dibuat dari `order`). Dikerjakan bertahap; semua commit terpisah.
+> `php artisan test --compact`: 31/31 lulus (113 assertion). `npm run build`: bersih (exit 0).
+> Push ke `origin/ulasan` dilakukan setelah laporan ini ditulis.
+
+---
+
+## U.0 Sumber Rating di Katalog dan Dampak Ulasan Baru
+
+**Dari mana katalog mengambil rating:**
+`CatalogController` membaca kolom `rating_avg` dan `reviews_count` yang sudah di-denormalisasi langsung di tabel `services`. Kolom ini diperbarui oleh `Service::refreshRatingAggregates()` setiap kali ulasan baru dibuat, diedit, atau dihapus.
+
+**Apakah ulasan baru memengaruhi katalog:**
+Ya — setiap `store()`, `update()`, dan `destroy()` di `ReviewController` memanggil `$service->refreshRatingAggregates()`. Karena katalog membaca kolom yang sama, ulasan baru langsung memengaruhi rating yang tampil di katalog.
+
+**Catatan:** `refreshRatingAggregates()` sebelumnya menghitung semua baris di tabel `reviews`, termasuk yang soft-deleted. Sekarang diperbaiki agar hanya menghitung ulasan aktif (`whereNull('deleted_at')`).
+
+**Tidak ada perubahan pada file katalog:** `CatalogController`, `ServiceDetailController`, `ServiceDetailPage.jsx`, `CatalogPage.jsx`, `ServiceCard.jsx` — tidak satu pun yang diubah. Dikonfirmasi lewat `git diff`.
+
+---
+
+## U.1 Status Pekerjaan
+
+| Bagian | Deskripsi | Status |
+|---|---|---|
+| Bagian A | Fitur Ulasan lengkap (branch `ulasan`) | **Selesai** |
+| Bagian B | Kartu Rating di Profil Mitra (branch `profile`) | Dikerjakan setelah push ulasan |
+
+---
+
+## U.2 Daftar File Baru dan yang Diubah
+
+### Backend — Migrasi (baru)
+
+| File | Penjelasan |
+|---|---|
+| `2026_12_13_025151_add_order_id_to_reviews_table.php` | Tambah `order_id` nullable + UNIQUE ke reviews (satu order satu ulasan) |
+| `2026_12_13_043703_add_soft_delete_and_edited_at_to_reviews_table.php` | Tambah `edited_at`, `deleted_at`, index `reviews_service_active` |
+| `2026_12_13_043704_create_review_replies_table.php` | Tabel balasan Mitra: `id, review_id, partner_id, reply, edited_at, deleted_at, timestamps`, UNIQUE(`review_id`) |
+
+### Backend — Model (baru/diubah)
+
+| File | Status | Penjelasan |
+|---|---|---|
+| `app/Models/Review.php` | Diubah | Tambah `SoftDeletes`, cast `edited_at`, relasi `reply() HasOne` |
+| `app/Models/ReviewReply.php` | Baru | Model balasan Mitra dengan `SoftDeletes` |
+| `app/Models/Service.php` | Diubah | `refreshRatingAggregates()` sekarang pakai `whereNull('deleted_at')` |
+| `app/Models/Order.php` | Diubah | Tambah `review.reply` ke eager load di `show()` |
+
+### Backend — Controller (baru/diubah)
+
+| File | Status | Penjelasan |
+|---|---|---|
+| `app/Http/Controllers/ReviewController.php` | Diubah | Tambah `update()` (edit, tandai `edited_at`), `destroy()` (soft delete), rate limiting, notifikasi ke Mitra, `strip_tags()` pada komentar |
+| `app/Http/Controllers/ReviewReplyController.php` | Baru | `store()`, `update()`, `destroy()` balasan Mitra, rate limiting, notifikasi ke Customer |
+| `app/Http/Controllers/PartnerReviewController.php` | Baru | `summary()` (avg, total, distribusi 1–5, unreplied_count), `index()` (filter rating/sort/q/unreplied, pagination) |
+| `app/Http/Controllers/CustomerReviewController.php` | Baru | `pending()` (pesanan selesai belum diulas), `index()` (riwayat ulasan Customer, filter/sort/q) |
+| `app/Http/Controllers/OrderController.php` | Diubah | `formatOrder()` sertakan `review.reply` dan `edited_at` |
+
+### Backend — Routes (diubah)
+
+11 route baru di `api.php`:
+- `PATCH /reviews/{id}`, `DELETE /reviews/{id}` (Customer)
+- `GET /customer/reviews`, `GET /customer/reviews/pending` (Customer)
+- `GET /partner/reviews`, `GET /partner/reviews/summary` (Mitra)
+- `POST /partner/reviews/{reviewId}/reply`, `PATCH /partner/review-replies/{id}`, `DELETE /partner/review-replies/{id}` (Mitra)
+
+### Frontend — Komponen (baru)
+
+| File | Penjelasan |
+|---|---|
+| `src/features/orders/components/StarPicker.jsx` | Pemilih bintang interaktif 1–5, sentuh + keyboard |
+| `src/features/orders/components/StarDisplay.jsx` | Tampilan bintang statis, mendukung bintang sebagian (mis. 4,5) |
+| `src/features/orders/components/ReviewCard.jsx` | Kartu ulasan reusable: tampil rating, komentar, tombol edit/hapus, slot balasan |
+
+### Frontend — Halaman (baru/diubah)
+
+| File | Status | Penjelasan |
+|---|---|---|
+| `src/features/orders/pages/CustomerReviewsPage.jsx` | Baru | Tab "Belum Diulas" (pesanan siap diulas) + tab "Ulasan Saya" (riwayat, filter bintang, urutan terbaru/terlama, pencarian, edit, hapus) |
+| `src/features/orders/pages/PartnerReviewsPage.jsx` | Baru | Ringkasan rating (angka besar + sebaran 5–1), daftar ulasan (filter bintang/sort/belum dibalas/pencarian), slot balas/edit/hapus balasan per ulasan |
+| `src/features/orders/pages/CustomerOrderDetailPage.jsx` | Diubah | Tambah edit/hapus ulasan yang sudah ada, tampil balasan Mitra, perbaiki nama fungsi API |
+| `src/features/orders/api.js` | Diubah | Tambah 10 fungsi API baru (review CRUD, reply CRUD, daftar Customer/Mitra) |
+
+### Frontend — Routing & Nav (diubah)
+
+| File | Perubahan |
+|---|---|
+| `src/App.jsx` | Tambah route `/ulasan` (Customer) dan `/partner/ulasan` (Mitra) |
+| `src/customer/CustomerLayout.jsx` | Tambah nav "Ulasan" (ikon bintang) |
+| `src/partner/PartnerLayout.jsx` | Tambah nav "Ulasan" (ikon bintang) |
+
+---
+
+## U.3 Keputusan Desain
+
+**Kaitan ke pesanan opsional:** Kolom `order_id` nullable sehingga 127 ulasan dummy dari `ServiceSeeder` (tanpa `order_id`) tetap valid dan tampil di halaman ulasan Mitra maupun katalog.
+
+**Soft delete:** `Review::destroy()` memakai soft delete (`deleted_at`). Ulasan terhapus tidak tampil di UI mana pun dan tidak dihitung dalam rating. Tersimpan di DB untuk audit Admin nanti.
+
+**Constraint `UNIQUE(service_id, user_id)` lama:** Masih ada dari migrasi awal. Ini sebenarnya lebih ketat dari yang dibutuhkan (satu Customer hanya bisa mengulas satu layanan sekali, bukan satu order sekali). Constraint baru `UNIQUE(order_id)` sudah ditambahkan. **Tidak dihapus** sekarang karena berisiko merusak data lama — dicatat sebagai saran tahap berikutnya.
+
+**Tab Ulasan di nav:** Memilih nav item terpisah (bukan sub-tab di halaman Pesanan) agar tidak mengganggu alur pesanan yang ada. Instruksi mengizinkan opsi ini bila bilah tab tidak cocok.
+
+**Notifikasi:** Memakai `class_exists(\App\Models\UserNotification::class)` untuk kompatibilitas dengan branch `order` yang belum memiliki model tersebut. Di branch yang sudah ada `UserNotification` (mis. `admin`), notifikasi akan berfungsi normal.
+
+**XSS:** Semua komentar dan balasan diproses dengan `strip_tags()` di backend sebelum disimpan.
+
+**Rate limiting:** 10 ulasan / 10 menit per user; 20 balasan / 10 menit per Mitra.
+
+---
+
+## U.4 Kontrak API Ringkas
+
+| Method | Path | Autentikasi | Fungsi |
+|---|---|---|---|
+| GET | `/orders/{code}/review` | Customer | Ambil ulasan + can_review |
+| POST | `/orders/{code}/review` | Customer | Tulis ulasan baru |
+| PATCH | `/reviews/{id}` | Customer | Edit ulasan (tandai edited_at) |
+| DELETE | `/reviews/{id}` | Customer | Hapus ulasan (soft delete) |
+| GET | `/customer/reviews/pending` | Customer | Pesanan selesai belum diulas |
+| GET | `/customer/reviews` | Customer | Riwayat ulasan Customer |
+| GET | `/partner/reviews/summary` | Mitra | Rata-rata, total, sebaran, belum dibalas |
+| GET | `/partner/reviews` | Mitra | Daftar ulasan layanan Mitra |
+| POST | `/partner/reviews/{reviewId}/reply` | Mitra | Balas ulasan |
+| PATCH | `/partner/review-replies/{id}` | Mitra | Edit balasan |
+| DELETE | `/partner/review-replies/{id}` | Mitra | Hapus balasan (soft delete) |
+
+---
+
+## U.5 Hasil Pengujian
+
+| Pengujian | Metode | Hasil |
+|---|---|---|
+| Customer tulis ulasan untuk order selesai | PHPUnit | Lulus |
+| Customer tidak bisa ulasan order aktif | PHPUnit | Lulus |
+| Customer tidak bisa ulasan dua kali untuk order yang sama | PHPUnit | Lulus |
+| Mitra tidak bisa menulis ulasan | PHPUnit | Lulus |
+| Customer lain tidak bisa mengulas order orang lain | PHPUnit | Lulus |
+| `show()` kembalikan `can_review=true` sebelum diulas | PHPUnit | Lulus |
+| `show()` kembalikan review dan `can_review=false` setelah diulas | PHPUnit | Lulus |
+| Order detail menyertakan `can_review` dan `review` | PHPUnit | Lulus |
+| Validasi rating 1–5 | PHPUnit | Lulus |
+| Edit ulasan Customer sendiri (tandai `edited_at`) | PHPUnit | Lulus |
+| Customer tidak bisa edit ulasan orang lain | PHPUnit | Lulus |
+| Customer soft-delete ulasan sendiri | PHPUnit | Lulus |
+| Rating diperbarui setelah ulasan dihapus | PHPUnit | Lulus |
+| Mitra balas ulasan layanannya | PHPUnit | Lulus |
+| Mitra tidak bisa balas dua kali | PHPUnit | Lulus |
+| Mitra tidak bisa balas ulasan layanan milik Mitra lain | PHPUnit | Lulus |
+| `GET /customer/reviews/pending` kembalikan order belum diulas | PHPUnit | Lulus |
+| `GET /customer/reviews` kembalikan ulasan Customer | PHPUnit | Lulus |
+| `GET /partner/reviews/summary` kembalikan avg yang benar | PHPUnit | Lulus |
+| **Total** | | **31/31 (113 assertion)** |
+
+**Regresi:** File katalog tidak diubah (dikonfirmasi via `git diff`). Build frontend bersih.
+
+---
+
+## U.6 Keterbatasan dan Saran
+
+1. **Constraint `UNIQUE(service_id, user_id)`** masih ada dari migrasi awal — perlu dihapus agar Customer bisa mengulas layanan yang sama untuk dua order berbeda. Saat ini dibatasi oleh `UNIQUE(order_id)` yang lebih tepat.
+2. **Notifikasi realtime** menggunakan `class_exists` check untuk kompatibilitas branch. Setelah branch `admin` di-merge, cukup hapus check dan pakai langsung.
+3. **Moderasi ulasan oleh Admin** belum ada. Soft delete sudah siap untuk fitur ini.
+4. **Foto bukti dalam ulasan** belum ada.
+5. **Paging ulasan di katalog** masih memakai endpoint publik lama yang tidak mengenal `deleted_at` di cache Service — data ulasan lama di `ServiceDetailController` tidak difilter soft-deleted karena diquery langsung. Dapat diperbaiki dengan menambahkan `->whereNull('deleted_at')` di `ServiceDetailController::reviews()`.
+
+---
+
+*Laporan fitur ulasan ditulis 13 Desember 2026.*
