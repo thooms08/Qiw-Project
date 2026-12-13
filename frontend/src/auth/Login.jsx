@@ -26,7 +26,7 @@ const TYPING_WORDS = [
   'Tukang Bangunan',
   'Servis AC & Elektronik',
   'Tukang Urut & Pijat',
-  'Jasa Rumah Tangga',
+  'Jasa Rumah Tangga',  
   'Supir Harian',
 ];
 
@@ -34,17 +34,14 @@ const FEATURE_POINTS = [
   {
     icon: MapPin,
     title: 'Mitra terdekat secara real-time',
-    desc: 'Temukan pekerja harian dan keahlian khusus di sekitar lokasimu.',
   },
   {
     icon: Banknote,
     title: 'Estimasi tarif per jam atau harian',
-    desc: 'Ketahui rincian perkiraan biaya sejak awal sebelum pesan.',
   },
   {
     icon: Wallet,
     title: 'Pembayaran tunai & non-tunai',
-    desc: 'Bebas pilih bayar tunai langsung, transfer bank, atau e-wallet.',
   },
 ];
 
@@ -166,7 +163,7 @@ export default function Login() {
   return (
     <div className="min-h-dvh bg-surface lg:grid lg:grid-cols-12">
       {/* Panel Brand Desktop (kiri) + Header Mobile */}
-      <aside className="relative overflow-hidden bg-brand px-5 pb-14 pt-7 text-white lg:col-span-6 lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-10 xl:px-16">
+      <aside className="relative overflow-hidden bg-brand px-5 pb-14 pt-7 text-white lg:col-span-6 lg:flex lg:flex-col lg:px-12 lg:py-12 xl:px-16">
         {/* Motif geometris latar belakang yang bersih tanpa glow/gradient */}
         <svg
           className="pointer-events-none absolute -right-14 -top-14 h-72 w-72 select-none text-white opacity-[0.08] lg:h-[28rem] lg:w-[28rem]"
@@ -187,13 +184,8 @@ export default function Login() {
               <QiwLogo className="h-10 w-10 shadow-sm" showBorder={false} />
               <div>
                 <span className="block text-lg font-extrabold leading-none tracking-tight">QIW</span>
-                <span className="text-xs font-medium text-white/80">qiw.biz.id</span>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white">
-              <ShieldCheck size={14} strokeWidth={2} className="text-accent" aria-hidden="true" />
-              Mitra terverifikasi
-            </span>
           </div>
 
           {/* Headline dengan efek typing dinamis */}
@@ -207,14 +199,11 @@ export default function Login() {
                 <TypewriterText words={TYPING_WORDS} />
               </span>
             </h1>
-            <p className="mt-3 hidden max-w-md text-sm leading-relaxed text-white/85 lg:block">
-              Hubungkan kebutuhan harian dan keahlian khusus dengan mitra terdekat secara cepat, aman, dan transparan.
-            </p>
           </div>
         </div>
 
         {/* Poin keunggulan ringkas & rapi tanpa kartu putih menumpuk (desktop) */}
-        <ul className="relative mt-8 hidden max-w-md flex-col divide-y divide-white/15 border-y border-white/15 lg:flex">
+        <ul className="relative mt-10 hidden max-w-md flex-col divide-y divide-white/15 border-y border-white/15 lg:flex">
           {FEATURE_POINTS.map((item, idx) => (
             <motion.li
               key={item.title}
@@ -229,26 +218,12 @@ export default function Login() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold text-white">{item.title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-white/80">{item.desc}</p>
               </div>
             </motion.li>
           ))}
         </ul>
-
-        {/* Strip bawah desktop */}
-        <div className="relative mt-8 hidden items-center gap-5 border-t border-white/15 pt-5 text-xs font-medium text-white/85 lg:flex">
-          <span className="inline-flex items-center gap-1.5">
-            <UserCheck size={15} strokeWidth={1.75} className="text-accent" aria-hidden="true" />
-            Verifikasi KTP & keahlian
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <MessageCircle size={15} strokeWidth={1.75} className="text-accent" aria-hidden="true" />
-            Chat aman di dalam aplikasi
-          </span>
-        </div>
       </aside>
 
-      {/* Panel Form Login (kanan di desktop, naik menimpa header di mobile) */}
       <main className="relative flex flex-1 flex-col justify-center lg:col-span-6 lg:px-10 lg:py-12">
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 14 }}
