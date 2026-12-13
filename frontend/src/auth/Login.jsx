@@ -48,7 +48,13 @@ export default function Login() {
         password: form.password,
       });
       login(data.user, data.token);
-      navigate(data.user.role === 'partner' ? '/partner' : '/', { replace: true });
+      const target =
+        data.user.role === 'admin'
+          ? '/admin'
+          : data.user.role === 'partner'
+            ? '/partner'
+            : '/';
+      navigate(target, { replace: true });
     } catch (err) {
       const status = err.response?.status;
       const serverErrors = err.response?.data?.errors;

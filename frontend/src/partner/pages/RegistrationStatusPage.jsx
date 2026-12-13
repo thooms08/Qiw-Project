@@ -4,6 +4,7 @@ import { CheckCircle, Clock, FileEdit, XCircle } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthContext';
 import { getRegistrationRequest } from '../../features/register/api';
 import Button from '../../components/ui/Button';
+import NotificationBell from '../../components/ui/NotificationBell';
 
 const STATUS_CONFIG = {
   draft: {
@@ -69,8 +70,11 @@ export default function RegistrationStatusPage() {
       {/* Header */}
       <header className="border-b border-line px-4 py-4">
         <div className="mx-auto flex max-w-lg items-center justify-between">
-          <span className="flex h-9 w-9 items-center justify-center rounded-btn bg-brand text-base font-extrabold text-white">Q</span>
-          <span className="text-sm font-semibold text-ink-500">Mitra QIW</span>
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-btn bg-brand text-base font-extrabold text-white">Q</span>
+            <span className="text-sm font-semibold text-ink-500">Mitra QIW</span>
+          </div>
+          <NotificationBell />
         </div>
       </header>
 

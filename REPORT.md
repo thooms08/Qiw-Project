@@ -921,3 +921,262 @@ etaArrivalAt = now() + travelMinutes               # disimpan saat accept
 ---
 
 *Laporan Tahap 7 (Tahap 1 Penyempurnaan) ditulis 11 Desember 2026.*
+
+---
+
+# Fitur Admin — Panel Manajemen Internal QIW
+
+> Branch: `admin`. Dikerjakan dalam 3 tahap terpisah, masing-masing di-commit setelah lolos uji.
+> `php artisan test --compact`: 12/12 lulus (69 assertion). `npm run build`: bersih (exit 0).
+
+---
+
+## FA.1 Status Per Tahap dan Poin Pekerjaan
+
+| Tahap | Poin | Status | Commit |
+|---|---|---|---|
+| Tahap 1 | Fondasi akses Admin, tata letak panel, audit log | **Selesai** | `c24d122` |
+| Tahap 1 | Dashboard ringkasan (8 kartu, semua bertaut) | **Selesai** | `c24d122` |
+| Tahap 1 | Verifikasi pendaftaran Mitra (daftar, detail, berkas, checklist, setujui, tolak) | **Selesai** | `c24d122` |
+| Tahap 1 | Notifikasi in-app ke Mitra saat disetujui/ditolak | **Selesai** | `c24d122` |
+| Tahap 2 | Peninjauan bukti & sertifikasi tambahan Mitra | **Selesai** | `943c44f` |
+| Tahap 2 | Kelola pengguna: lihat, tangguhkan, aktifkan kembali | **Selesai** | `943c44f` |
+| Tahap 2 | Pemantauan order dan transaksi (hanya-baca) | **Selesai** | `943c44f` |
+| Tahap 3 | Pengembalian dana manual (tandai selesai + referensi wajib) | **Selesai** | `cc8ad71` |
+| Tahap 3 | Pengaturan sistem (13 parameter, tervalidasi, tercatat di audit) | **Selesai** | `cc8ad71` |
+| Tahap 3 | Halaman jejak audit (hanya-baca, filter admin/tindakan/tanggal) | **Selesai** | `cc8ad71` |
+| Tahap 3 | Pantau penarikan saldo (hanya-baca, rekening ditandai) | **Selesai** | `cc8ad71` |
+
+---
+
+## FA.2 Daftar File Baru dan File yang Diubah
+
+### Backend — Migrasi (baru)
+
+| File | Penjelasan |
+|---|---|
+| `2026_12_12_092947_alter_users_role_for_admin.php` | Ubah kolom `role` dari ENUM ke VARCHAR(20) agar mendukung nilai `'admin'` |
+| `2026_12_12_092948_create_admin_audit_logs_table.php` | Tabel jejak audit permanen — tidak dapat diubah atau dihapus |
+| `2026_12_12_092949_create_user_notifications_table.php` | Tabel notifikasi in-app untuk Customer/Mitra |
+| `2026_12_12_101441_add_is_suspended_to_users_table.php` | Kolom `is_suspended`, `suspension_reason`, `suspended_at` ke `users` |
+| `2026_12_12_102010_add_admin_note_to_refunds_table.php` | Kolom `admin_reference`, `admin_note`, `marked_done_by`, `marked_done_at` ke `refunds` |
+
+### Backend — Model (baru/diubah)
+
+| File | Status | Penjelasan |
+|---|---|---|
+| `app/Models/AdminAuditLog.php` | Baru | Model permanen (immutable): `booted()` melempar `LogicException` pada update/delete. Static `record()` |
+| `app/Models/UserNotification.php` | Baru | Notifikasi in-app + broadcast realtime via `UserNotificationCreated`. Static `sendTo()` |
+| `app/Models/User.php` | Diubah | Tambah `is_suspended`, `suspension_reason`, `suspended_at` ke fillable dan casts |
+| `app/Models/Refund.php` | Diubah | Tambah `admin_reference`, `admin_note`, `marked_done_by`, `marked_done_at` ke fillable dan casts |
+| `app/Models/Service.php` | Diubah | `scopeVerifiedPartner`: saring mitra yang ditangguhkan (`is_suspended = false`) dari katalog |
+
+### Backend — Controller (baru/diubah)
+
+| File | Status | Penjelasan |
+|---|---|---|
+| `app/Http/Controllers/AuthController.php` | Diubah | Blokir login akun tersuspend (HTTP 403 setelah Auth::attempt berhasil) |
+| `app/Http/Controllers/NotificationController.php` | Baru | index, markRead, markAllRead untuk notifikasi in-app |
+| `app/Http/Controllers/Admin/AdminDashboardController.php` | Baru | 8 kartu ringkasan: pendaftaran, bukti, customer, mitra, order, refund, komisi |
+| `app/Http/Controllers/Admin/AdminRegistrationController.php` | Baru | Daftar (NIK disamarkan), detail (NIK lengkap + audit log akses), serveFile, approve (lockForUpdate, buat PartnerProfile), reject (alasan wajib) |
+| `app/Http/Controllers/Admin/AdminAdditionalProofController.php` | Baru | Daftar, detail, serveFile, approve, reject bukti tambahan Mitra + audit + notifikasi |
+| `app/Http/Controllers/Admin/AdminUserController.php` | Baru | Daftar, detail (tanpa email/telepon), suspend (alasan wajib, cek order aktif), unsuspend + audit |
+| `app/Http/Controllers/Admin/AdminOrderController.php` | Baru | Daftar dengan filter, detail lengkap + riwayat status + flag bermasalah (hanya-baca) |
+| `app/Http/Controllers/Admin/AdminRefundController.php` | Baru | Daftar refund manual, detail, markDone (referensi wajib, idempoten) + audit + notifikasi |
+| `app/Http/Controllers/Admin/AdminSettingController.php` | Baru | 13 pengaturan dikelompokkan, validasi min/max/tipe, audit setiap perubahan nilai |
+| `app/Http/Controllers/Admin/AdminAuditController.php` | Baru | Daftar + filter + detail jejak audit (hanya-baca) |
+| `app/Http/Controllers/Admin/AdminWithdrawalController.php` | Baru | Daftar penarikan + filter status + rekening ditandai ketidakcocokan nama (hanya-baca) |
+
+### Backend — Support & Events
+
+| File | Status | Penjelasan |
+|---|---|---|
+| `app/Support/AdminPermissions.php` | Baru | 12 izin granular Admin terdaftar di Gate via AppServiceProvider |
+| `app/Events/UserNotificationCreated.php` | Baru | Broadcast ke private channel `user.{id}` |
+| `app/Providers/AppServiceProvider.php` | Diubah | Register 12 Gate ability Admin via loop `AdminPermissions::ALL` |
+
+### Backend — Seeder (baru/diubah)
+
+| File | Status | Penjelasan |
+|---|---|---|
+| `database/seeders/AdminSeeder.php` | Baru | Buat `admin@qiw.test` / `password` bila belum ada |
+| `database/seeders/AdminDataSeeder.php` | Baru | `ratna@qiw.test` tersuspend; satu refund manual dummy |
+| `database/seeders/DatabaseSeeder.php` | Diubah | Tambah `AdminSeeder` dan `AdminDataSeeder` |
+
+### Frontend
+
+| File | Status | Penjelasan |
+|---|---|---|
+| `src/App.jsx` | Diubah | Tambah 9 route Admin, impor semua halaman Admin |
+| `src/auth/Login.jsx` | Diubah | Redirect ke `/admin` untuk role `admin` |
+| `src/features/auth/RequireAuth.jsx` | Diubah | Guard role `admin` dengan UI "Akses ditolak" kustom (bukan redirect diam) |
+| `src/features/admin/AdminLayout.jsx` | Baru | Sidebar desktop (9 nav) + top bar mobile + bottom nav (5 item pertama) |
+| `src/features/admin/api.js` | Baru | 20+ fungsi API Admin |
+| `src/features/admin/pages/AdminDashboardPage.jsx` | Baru | 8 kartu ringkasan, semua bertaut ke halaman terkait |
+| `src/features/admin/pages/AdminRegistrationsPage.jsx` | Baru | Daftar + filter tab status/tingkat/pencarian + pagination |
+| `src/features/admin/pages/AdminRegistrationDetailPage.jsx` | Baru | Detail lengkap: identitas, alamat, data fisik, checklist per tingkat, penampil berkas |
+| `src/features/admin/pages/AdminProofsPage.jsx` | Baru | Daftar + filter + drawer detail + setujui/tolak (alasan wajib) |
+| `src/features/admin/pages/AdminUsersPage.jsx` | Baru | Daftar + filter peran/status + drawer detail + tangguhkan/aktifkan + peringatan order aktif |
+| `src/features/admin/pages/AdminOrdersPage.jsx` | Baru | Daftar + filter 6 dimensi + drawer detail + riwayat status + penanda bermasalah |
+| `src/features/admin/pages/AdminRefundsPage.jsx` | Baru | Daftar tab status + drawer detail + form tandai selesai (referensi wajib) |
+| `src/features/admin/pages/AdminSettingsPage.jsx` | Baru | Edit inline per pengaturan (integer/float/boolean) + validasi rentang |
+| `src/features/admin/pages/AdminAuditPage.jsx` | Baru | Daftar + filter + drawer detail dengan diff nilai sebelum/sesudah |
+| `src/features/admin/pages/AdminWithdrawalsPage.jsx` | Baru | Daftar + 5 kartu ringkasan + filter status/rekening ditandai |
+| `src/features/admin/components/AdminMediaViewer.jsx` | Baru | Ambil berkas privat sebagai blob (autentikasi), tampilkan gambar/video |
+| `src/features/admin/components/AdminStatusBadge.jsx` | Baru | Badge status berwarna untuk semua jenis status |
+| `src/features/admin/components/ConfirmActionDialog.jsx` | Baru | Dialog konfirmasi reusable, mendukung alasan wajib |
+| `src/components/ui/NotificationBell.jsx` | Baru | Bell unread + BottomSheet + Echo realtime + polling 60 detik + markAllRead |
+| `src/features/notifications/api.js` | Baru | getNotificationsRequest, markRead, markAllRead |
+| `src/lib/format.js` | Diubah | Tambah `formatWibDate` |
+| `src/partner/PartnerLayout.jsx` | Diubah | Integrasikan `NotificationBell` di nav Mitra |
+| `src/partner/pages/RegistrationStatusPage.jsx` | Diubah | Tampilkan alasan penolakan dari notifikasi/API |
+
+---
+
+## FA.3 Cara Akses Admin dan Pengecekan Akses
+
+**Akun dummy:**
+
+| Email | Password | Peran |
+|---|---|---|
+| `admin@qiw.test` | `password` | Admin |
+
+**Alamat panel:** `/admin` (setelah login, redirect otomatis)
+
+**Cara kerja pengecekan akses — dua lapis:**
+
+1. **Middleware `role:admin`** di semua route `/api/admin/*`: cek `$request->user()->role === Role::Admin` sebelum request sampai ke controller. Non-admin mendapat HTTP 403.
+2. **`Gate::authorize('admin.X')`** di dalam tiap method controller: izin granular yang terdaftar via `AdminPermissions`. Saat ini satu Admin memiliki semua izin. Desain `AdminPermissions::allows()` memudahkan pemecahan peran (verifikator, keuangan) di masa depan hanya dengan mengubah logika `allows()` tanpa mengubah controller.
+
+**Frontend:** `RequireAuth` dengan `requiredRole="admin"` menampilkan halaman "Akses ditolak" (bukan redirect diam) bila pengguna bukan Admin. `GuestOnly` dan `RootRedirect` keduanya mengenali `role === 'admin'` dan mengarahkan ke `/admin`.
+
+---
+
+## FA.4 Keputusan Desain dan Asumsi
+
+**Penangguhan akun:**
+- Kolom `is_suspended` di `users` adalah sumber kebenaran tunggal.
+- `AuthController::login()` menolak akun tersuspend setelah `Auth::attempt()` berhasil (HTTP 403) dan memanggil `Auth::logout()` untuk membersihkan sesi.
+- `Service::scopeVerifiedPartner()` diperbarui: mitra tersuspend tidak muncul di katalog dan pencarian Customer.
+- Order yang sedang berjalan **tidak dihentikan** saat akun ditangguhkan — Admin diberi peringatan jumlah order aktif. Ini desain yang disengaja agar Customer tidak dirugikan.
+- Admin tidak dapat menangguhkan akun Admin lain atau dirinya sendiri (dicek dengan `$id === $admin->id` dan `$user->role === Role::Admin`).
+
+**Refund manual:**
+- Refund dengan `status = 'manual'` adalah refund yang tidak dapat diproses otomatis via Xendit API (misalnya: channel bank tertentu tidak mendukung refund API).
+- Admin memproses di dashboard Xendit/bank, lalu menandai selesai di panel dengan nomor referensi wajib.
+- Idempoten: refund `manual` hanya dapat ditandai sekali; percobaan kedua ditolak dengan HTTP 422.
+- Saat ditandai selesai, `order.status` berubah ke `refunded` bila masih `cancelled`, dan Customer menerima notifikasi in-app.
+
+**Pengaturan sistem:**
+- 13 pengaturan dikelompokkan dalam 5 grup: Komisi & Keuangan, Batas Waktu, ETA Perjalanan, Pembatasan Bisnis, Lokasi.
+- Validasi ketat per tipe (integer/float/boolean) dan rentang min–max mencegah nilai tidak masuk akal.
+- `AppSetting::set()` menghapus cache setelah setiap perubahan; order yang sedang berjalan tidak terganggu karena parameter diambil saat order dibuat, bukan saat order berjalan.
+- Setiap perubahan dicatat di `admin_audit_logs` dengan nilai sebelum dan sesudah.
+
+**Jejak audit:**
+- `AdminAuditLog` memiliki hook `booted()` yang melempar `LogicException` pada upaya update atau delete — catatan benar-benar permanen di level aplikasi.
+- Semua tindakan yang mengubah data otomatis memanggil `AdminAuditLog::record()` sebelum return response.
+- Akses ke data identitas sensitif (NIK, berkas KTP) juga dicatat dengan action `partner_registration.viewed_identity` / `additional_proof.viewed`.
+
+**NIK dan data sensitif:**
+- NIK ditampilkan **disamarkan** (8 digit terakhir diganti `****`) di daftar pendaftaran.
+- NIK **lengkap** hanya di halaman detail, dan setiap akses dicatat di audit log.
+- Email dan nomor telepon pengguna **tidak pernah** ditampilkan di panel Admin (tidak ada field email/telepon di respons `AdminUserController`, `AdminOrderController`, atau `AdminRegistrationController::index()`).
+- Berkas identitas (KTP, selfie, bukti) hanya diakses via endpoint terautentikasi (`admin.registrations.file`, `admin.proofs.file`) yang memeriksa Gate sebelum streaming file dari disk.
+
+---
+
+## FA.5 Daftar Endpoint Admin
+
+Semua endpoint di bawah middleware `['auth:sanctum', 'role:admin']` dengan prefix `/api/admin`.
+
+| Method | Path | Gate | Fungsi |
+|---|---|---|---|
+| GET | `/admin/dashboard` | `admin.access` | 8 kartu ringkasan |
+| GET | `/admin/registrations` | `admin.registrations.view` | Daftar pendaftaran Mitra (NIK samaran) |
+| GET | `/admin/registrations/{id}` | `admin.registrations.view` | Detail + NIK lengkap (audit log) |
+| GET | `/admin/registrations/{id}/files/{fileId}` | `admin.registrations.view` | Sajikan berkas privat |
+| POST | `/admin/registrations/{id}/approve` | `admin.registrations.review` | Setujui pendaftaran |
+| POST | `/admin/registrations/{id}/reject` | `admin.registrations.review` | Tolak (alasan wajib) |
+| GET | `/admin/proofs` | `admin.proofs.view` | Daftar bukti tambahan |
+| GET | `/admin/proofs/{id}` | `admin.proofs.view` | Detail bukti (audit log) |
+| GET | `/admin/proofs/{id}/file` | `admin.proofs.view` | Sajikan berkas bukti privat |
+| POST | `/admin/proofs/{id}/approve` | `admin.proofs.review` | Setujui bukti |
+| POST | `/admin/proofs/{id}/reject` | `admin.proofs.review` | Tolak bukti (alasan wajib) |
+| GET | `/admin/users` | `admin.users.view` | Daftar Customer & Mitra |
+| GET | `/admin/users/{id}` | `admin.users.view` | Detail pengguna (tanpa email/telepon) |
+| POST | `/admin/users/{id}/suspend` | `admin.users.manage` | Tangguhkan (alasan wajib) |
+| POST | `/admin/users/{id}/unsuspend` | `admin.users.manage` | Aktifkan kembali |
+| GET | `/admin/orders` | `admin.orders.view` | Daftar order (hanya-baca) |
+| GET | `/admin/orders/{id}` | `admin.orders.view` | Detail order lengkap |
+| GET | `/admin/refunds` | `admin.refunds.manage` | Daftar refund |
+| GET | `/admin/refunds/{id}` | `admin.refunds.manage` | Detail refund |
+| POST | `/admin/refunds/{id}/mark-done` | `admin.refunds.manage` | Tandai refund manual selesai |
+| GET | `/admin/settings` | `admin.settings.manage` | Daftar pengaturan dikelompokkan |
+| PATCH | `/admin/settings/{key}` | `admin.settings.manage` | Perbarui satu pengaturan |
+| GET | `/admin/audit-logs` | `admin.audit.view` | Daftar jejak audit |
+| GET | `/admin/audit-logs/{id}` | `admin.audit.view` | Detail entri audit |
+| GET | `/admin/withdrawals` | `admin.withdrawals.view` | Daftar penarikan (hanya-baca) |
+
+---
+
+## FA.6 Hasil Pengujian dan Regresi
+
+### Pengujian otomatis
+
+| Item | Hasil |
+|---|---|
+| `php artisan test --compact` (12 test, 69 assertion) | **Lulus** |
+| `vendor/bin/pint --dirty` | **Passed** (tidak ada perubahan lagi) |
+| `npm run build` | **Berhasil** (exit 0, warning ukuran chunk normal) |
+
+### Verifikasi manual (curl / tinker)
+
+| Skenario | Hasil |
+|---|---|
+| `GET /api/admin/dashboard` tanpa token | HTTP 401 |
+| `GET /api/admin/dashboard` sebagai Customer | HTTP 403 |
+| `GET /api/admin/dashboard` sebagai Admin | HTTP 200, 8 kartu |
+| `POST /api/admin/registrations/{id}/approve` ganda (double-click) | HTTP 422 "sudah ditinjau" |
+| `POST /api/admin/registrations/{id}/reject` tanpa alasan | HTTP 422 validasi |
+| `POST /api/admin/users/{id}/suspend` pada Admin lain | HTTP 422 ditolak |
+| `GET /api/catalog` setelah Mitra tersuspend | Mitra tidak muncul di katalog |
+| `POST /api/login` akun `ratna@qiw.test` (tersuspend) | HTTP 403 "Akun ditangguhkan" |
+| Refund `markDone` tanpa `admin_reference` | HTTP 422 validasi |
+| Refund `markDone` dua kali | HTTP 422 "sudah berstatus succeeded" |
+| `PATCH /api/admin/settings/commission_rate` nilai 50 (> maks 40) | HTTP 422 "Nilai maksimal 40" |
+
+### Uji regresi
+
+| Fitur | Status |
+|---|---|
+| Login Customer / Mitra | Tidak terganggu |
+| Katalog dan pencarian | Tidak terganggu (mitra tersuspend tersaring dengan benar) |
+| Order, pembayaran, Xendit webhook | Tidak terganggu |
+| Chat | Tidak terganggu |
+| Profil dan saldo Mitra | Tidak terganggu |
+| Penarikan saldo | Tidak terganggu |
+
+---
+
+## FA.7 Keterbatasan dan Saran Tahap Berikutnya
+
+**Keterbatasan saat ini:**
+
+1. **Pembagian peran Admin** (verifikator, keuangan) belum diimplementasikan. Struktur `AdminPermissions` sudah dirancang untuk ini: cukup ubah `allows()` agar memeriksa peran spesifik per ability, tanpa mengubah controller.
+2. **Penanganan sengketa** dan kompensasi "Customer tidak ada di lokasi" belum ada karena fiturnya belum dibangun di sisi Customer/Mitra.
+3. **Notifikasi email** belum ada — saat ini hanya notifikasi in-app. Dapat ditambahkan dengan Mailable Laravel tanpa mengubah arsitektur yang ada.
+4. **Ekspor laporan** (CSV/Excel) belum ada. Struktur query pagination sudah cukup untuk ditambahkan.
+5. **Grafik dan statistik lanjutan** (tren order, grafik komisi) belum ada — kartu ringkasan sederhana sudah cukup untuk tahap ini.
+6. **Realtime update panel Admin** belum ada — halaman di-refresh manual atau via reload. Dapat ditambahkan dengan broadcast event ke channel Admin.
+
+**Saran tahap berikutnya:**
+
+- **Pembagian peran Admin**: tambahkan kolom `admin_role` ke `users` atau tabel `admin_permissions` terpisah, lalu ubah `AdminPermissions::allows()`.
+- **Kompensasi & sengketa**: setelah fitur `partner_arrived` dan klaim selesai dibangun, tambahkan tab sengketa di panel Admin dengan akses data bukti foto dan jejak chat.
+- **Notifikasi email**: kirim email ke Mitra saat pendaftaran disetujui/ditolak via `Mail::to($user)->queue(new RegistrationApprovedMail(...))`.
+- **Proses refund otomatis**: saat ini Mitra tidak dapat memulai refund xendit secara otomatis untuk semua channel. Pertimbangkan retry job dengan logika channel-specific.
+
+---
+
+*Laporan Fitur Admin ditulis 12 Desember 2026.*

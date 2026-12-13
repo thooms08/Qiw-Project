@@ -1,9 +1,10 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { ShieldAlert } from 'lucide-react';
 import { useAuth } from './AuthContext';
 
 /**
  * Guard route — redirect ke /login jika belum login.
- * requiredRole: 'customer' | 'partner' | undefined (bebas role)
+ * requiredRole: 'customer' | 'partner' | 'admin' | undefined (bebas role)
  */
 export default function RequireAuth({ children, requiredRole }) {
   const { user, isLoading } = useAuth();
@@ -18,7 +19,32 @@ export default function RequireAuth({ children, requiredRole }) {
   }
 
   if (requiredRole && user.role !== requiredRole) {
-    const fallback = user.role === 'partner' ? '/partner' : '/';
+    if (requiredRole === 'admin') {
+      const homePath = user.role === 'partner' ? '/partner' : '/';
+      return (
+        <div className="flex min-h-dvh flex-col items-center justify-center bg-surface px-4 text-center">
+          <div className="w-full max-w-sm rounded-2xl bg-canvas p-7 shadow-sm">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-light text-danger">
+              <ShieldAlert size={24} strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <h1 className="mt-4 text-xl font-extrabold tracking-tight text-ink-900">
+              Akses ditolak
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-ink-500">
+              Halaman ini hanya dapat diakses oleh Admin internal QIW.
+            </p>
+            <Link
+              to={homePath}
+              className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-btn bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
+            >
+              Kembali ke Beranda
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
+    const fallback = user.role === 'admin' ? '/admin' : user.role === 'partner' ? '/partner' : '/';
     return <Navigate to={fallback} replace />;
   }
 

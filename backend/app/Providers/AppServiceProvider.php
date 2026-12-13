@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\User;
+use App\Support\AdminPermissions;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -20,7 +23,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
         Carbon::setLocale('id');
+
+        foreach (AdminPermissions::ALL as $ability) {
+            Gate::define($ability, fn (User $user): bool => AdminPermissions::allows($user, $ability));
+        }
     }
 }

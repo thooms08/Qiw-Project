@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { Home, MessageCircle, Package, User, Wallet } from 'lucide-react';
 import BottomNav from '../components/layout/BottomNav';
+import NotificationBell from '../components/ui/NotificationBell';
 import { useChatUnread } from '../hooks/useChatUnread';
 import { useOrderUnread } from '../hooks/useOrderUnread';
 
@@ -38,7 +39,7 @@ export default function PartnerLayout() {
             </span>
             <span className="text-lg font-extrabold tracking-tight text-ink-900">QIW Mitra</span>
           </NavLink>
-          <nav aria-label="Navigasi mitra" className="flex items-center gap-1">
+          <nav aria-label="Navigasi mitra" className="flex flex-1 items-center gap-1">
             {desktopItems.map((item) => (
               <NavLink
                 key={item.to}
@@ -62,8 +63,20 @@ export default function PartnerLayout() {
               </NavLink>
             ))}
           </nav>
+          <NotificationBell />
         </div>
       </header>
+
+      {/* Mobile notification trigger */}
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-canvas/80 px-4 py-2.5 backdrop-blur-md lg:hidden">
+        <NavLink to="/partner" className="flex items-center gap-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-btn bg-brand text-sm font-extrabold text-white">
+            Q
+          </span>
+          <span className="text-base font-extrabold tracking-tight text-ink-900">QIW Mitra</span>
+        </NavLink>
+        <NotificationBell />
+      </div>
 
       <main className="flex-1">
         <Outlet />

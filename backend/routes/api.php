@@ -1,12 +1,22 @@
 <?php
 
 use App\Http\Controllers\AdditionalProofController;
+use App\Http\Controllers\Admin\AdminAdditionalProofController;
+use App\Http\Controllers\Admin\AdminAuditController;
+use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminOrderController;
+use App\Http\Controllers\Admin\AdminRefundController;
+use App\Http\Controllers\Admin\AdminRegistrationController;
+use App\Http\Controllers\Admin\AdminSettingController;
+use App\Http\Controllers\Admin\AdminUserController;
+use App\Http\Controllers\Admin\AdminWithdrawalController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BankAccountController;
 use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\NikController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderProofController;
 use App\Http\Controllers\Partner\AuthPartnerController;
@@ -298,4 +308,73 @@ Route::prefix('xendit')->group(function () {
     Route::post('/webhook/invoice', [XenditWebhookController::class, 'invoice'])->name('xendit.webhook.invoice');
     Route::post('/webhook/refund', [XenditWebhookController::class, 'refund'])->name('xendit.webhook.refund');
     Route::post('/webhook/disbursement', [WithdrawalController::class, 'webhook'])->name('xendit.webhook.disbursement');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Notifikasi dalam aplikasi
+|--------------------------------------------------------------------------
+*/
+Route::middleware('auth:sanctum')->prefix('notifications')->group(function () {
+    Route::get('/', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.readAll');
+    Route::post('/{id}/read', [NotificationController::class, 'markRead'])
+        ->whereNumber('id')
+        ->name('notifications.read');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Panel Admin (khusus role admin + Gate izin)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(function () {
+    Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
+
+    Route::get('/registrations', [AdminRegistrationController::class, 'index'])->name('admin.registrations.index');
+    Route::get('/registrations/{id}', [AdminRegistrationController::class, 'show'])
+        ->whereNumber('id')
+        ->name('admin.registrations.show');
+    Route::get('/registrations/{id}/files/{fileId}', [AdminRegistrationController::class, 'serveFile'])
+        ->whereNumber(['id', 'fileId'])
+        ->name('admin.registrations.file');
+    Route::post('/registrations/{id}/approve', [AdminRegistrationController::class, 'approve'])
+        ->whereNumber('id')
+        ->name('admin.registrations.approve');
+    Route::post('/registrations/{id}/reject', [AdminRegistrationController::class, 'reject'])
+        ->whereNumber('id')
+        ->name('admin.registrations.reject');
+
+    // Bukti tambahan Mitra
+    Route::get('/proofs', [AdminAdditionalProofController::class, 'index'])->name('admin.proofs.index');
+    Route::get('/proofs/{id}', [AdminAdditionalProofController::class, 'show'])->whereNumber('id')->name('admin.proofs.show');
+    Route::get('/proofs/{id}/file', [AdminAdditionalProofController::class, 'serveFile'])->whereNumber('id')->name('admin.proofs.file');
+    Route::post('/proofs/{id}/approve', [AdminAdditionalProofController::class, 'approve'])->whereNumber('id')->name('admin.proofs.approve');
+    Route::post('/proofs/{id}/reject', [AdminAdditionalProofController::class, 'reject'])->whereNumber('id')->name('admin.proofs.reject');
+
+    // Kelola pengguna
+    Route::get('/users', [AdminUserController::class, 'index'])->name('admin.users.index');
+    Route::get('/users/{id}', [AdminUserController::class, 'show'])->whereNumber('id')->name('admin.users.show');
+    Route::post('/users/{id}/suspend', [AdminUserController::class, 'suspend'])->whereNumber('id')->name('admin.users.suspend');
+    Route::post('/users/{id}/unsuspend', [AdminUserController::class, 'unsuspend'])->whereNumber('id')->name('admin.users.unsuspend');
+
+    // Pemantauan order (hanya-baca)
+    Route::get('/orders', [AdminOrderController::class, 'index'])->name('admin.orders.index');
+    Route::get('/orders/{id}', [AdminOrderController::class, 'show'])->whereNumber('id')->name('admin.orders.show');
+
+    // Refund manual
+    Route::get('/refunds', [AdminRefundController::class, 'index'])->name('admin.refunds.index');
+    Route::get('/refunds/{id}', [AdminRefundController::class, 'show'])->whereNumber('id')->name('admin.refunds.show');
+    Route::post('/refunds/{id}/mark-done', [AdminRefundController::class, 'markDone'])->whereNumber('id')->name('admin.refunds.markDone');
+
+    // Pengaturan sistem
+    Route::get('/settings', [AdminSettingController::class, 'index'])->name('admin.settings.index');
+    Route::patch('/settings/{key}', [AdminSettingController::class, 'update'])->name('admin.settings.update');
+
+    // Jejak audit (hanya-baca)
+    Route::get('/audit-logs', [AdminAuditController::class, 'index'])->name('admin.audit.index');
+    Route::get('/audit-logs/{id}', [AdminAuditController::class, 'show'])->whereNumber('id')->name('admin.audit.show');
+
+    // Pantau penarikan saldo (hanya-baca)
+    Route::get('/withdrawals', [AdminWithdrawalController::class, 'index'])->name('admin.withdrawals.index');
 });
