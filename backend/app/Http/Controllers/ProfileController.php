@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PartnerProfile;
 use App\Models\ProfileChangeLog;
+use App\Models\Service;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -293,9 +294,32 @@ class ProfileController extends Controller
                 'city' => $profile->city ?? $profile->domicile_regency_name,
                 'experience_years' => $profile->experience_years,
                 'completed_jobs' => $profile->completed_jobs,
+                // Ringkasan rating — dihitung dari kolom denormalisasi di tabel services
+                'rating_avg' => $this->partnerRatingAvg($user->id),
+                'reviews_count' => $this->partnerReviewsCount($user->id),
             ];
         }
 
         return $payload;
+    }
+
+    /**
+     * Rata-rata rating seluruh layanan Mitra (dari kolom denormalisasi di services).
+     * Mengembalikan null bila tidak ada layanan atau semua reviews_count = 0.
+     */
+    private function partnerRatingAvg(int $partnerId): ?float
+    {
+        $result = Service::where('user_id', $partnerId)
+            ->where('reviews_count', '>', 0)
+            ->selectRaw('SUM(rating_avg * reviews_count) / SUM(reviews_count) as weighted_avg')
+            ->value('weighted_avg');
+
+        return $result !== null ? round((float) $result, 1) : null;
+    }
+
+    private function partnerReviewsCount(int $partnerId): int
+    {
+        return (int) Service::where('user_id', $partnerId)
+            ->sum('reviews_count');
     }
 }

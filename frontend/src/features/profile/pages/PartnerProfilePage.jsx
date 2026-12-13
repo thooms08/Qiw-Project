@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { BadgeCheck, CheckCircle, Clock, Lock, Shield, User, XCircle } from 'lucide-react';
+import { BadgeCheck, CheckCircle, Clock, Lock, Shield, Star, User, XCircle } from 'lucide-react';
 import { useProfile } from '../hooks/useProfile';
 import ProfileSection from '../components/ProfileSection';
 import PhotoUpload from '../components/PhotoUpload';
@@ -32,6 +32,58 @@ function Toast({ message, onClose }) {
       <CheckCircle size={15} strokeWidth={2} aria-hidden="true" />
       {message}
     </motion.div>
+  );
+}
+
+/**
+ * Kartu rating bergaya Google Maps: angka + bintang (mendukung sebagian) + jumlah.
+ * Bila belum ada ulasan: tampilkan bintang kosong + teks "Belum ada ulasan".
+ */
+function RatingBadge({ avg, count }) {
+  // Tampilkan 5 bintang dengan fill proporsional
+  const renderStars = (value) =>
+    [1, 2, 3, 4, 5].map((s) => {
+      const diff    = (value ?? 0) - (s - 1);
+      const isFull  = diff >= 1;
+      const isHalf  = !isFull && diff >= 0.4;
+      return (
+        <span key={s} className="relative inline-flex" aria-hidden="true">
+          <Star size={15} strokeWidth={1.75} className="text-line" />
+          {(isFull || isHalf) && (
+            <span
+              className="absolute inset-0 overflow-hidden"
+              style={{ width: isFull ? '100%' : '55%' }}
+            >
+              <Star size={15} strokeWidth={1.75} className="fill-accent text-accent" />
+            </span>
+          )}
+        </span>
+      );
+    });
+
+  if (!count) {
+    return (
+      <div className="flex items-center gap-1.5 mt-1" aria-label="Belum ada ulasan">
+        <div className="flex items-center gap-0.5">{renderStars(0)}</div>
+        <span className="text-xs text-ink-400">Belum ada ulasan</span>
+      </div>
+    );
+  }
+
+  const formatted = Number(avg ?? 0).toLocaleString('id-ID', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+
+  return (
+    <div
+      className="flex flex-wrap items-center gap-1.5 mt-1"
+      aria-label={`Rating ${formatted} dari 5, berdasarkan ${count} ulasan`}
+    >
+      <span className="text-base font-extrabold tabular-nums text-ink-900">{formatted}</span>
+      <div className="flex items-center gap-0.5">{renderStars(avg)}</div>
+      <span className="text-xs text-ink-500">({count} ulasan)</span>
+    </div>
   );
 }
 
@@ -181,6 +233,10 @@ export default function PartnerProfilePage() {
             {profile?.partner?.service_type && (
               <p className="mt-0.5 text-sm text-ink-500">{profile.partner.service_type}</p>
             )}
+            <RatingBadge
+              avg={profile?.partner?.rating_avg}
+              count={profile?.partner?.reviews_count ?? 0}
+            />
             <div className="mt-2">
               <VerificationBadge status={profile?.partner?.verification_status ?? 'draft'} />
             </div>
