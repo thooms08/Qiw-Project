@@ -325,6 +325,8 @@ class AdminRegistrationController extends Controller
                     'domicile_postal_code' => $registration->domicile_postal_code,
                     'address' => $address,
                     'city' => $city,
+                    'latitude' => $registration->latitude,
+                    'longitude' => $registration->longitude,
                     'physical_answers' => $registration->physical_answers,
                     'service_type' => $registration->serviceType?->name,
                     'service_category' => $registration->serviceType?->category?->name,
@@ -412,12 +414,7 @@ class AdminRegistrationController extends Controller
 
             $oldStatus = $registration->status;
 
-            $registration->update([
-                'status' => 'rejected',
-                'reviewed_by' => $admin->id,
-                'reviewed_at' => now(),
-                'rejection_reason' => $reason,
-            ]);
+            $registration->recordRejection($admin->id, $reason);
 
             PartnerProfile::where('user_id', $registration->user_id)->update([
                 'verification_status' => 'rejected',

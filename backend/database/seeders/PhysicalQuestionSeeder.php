@@ -14,11 +14,9 @@ class PhysicalQuestionSeeder extends Seeder
 {
     public function run(): void
     {
-        // Pertanyaan umum semua jenis
+        // Pertanyaan umum semua jenis (tinggi/berat/golongan darah dihapus
+        // sesuai instruksi; kondisi kesehatan tetap wajib)
         $common = [
-            ['key' => 'height', 'label' => 'Tinggi badan', 'type' => 'number', 'unit' => 'cm'],
-            ['key' => 'weight', 'label' => 'Berat badan', 'type' => 'number', 'unit' => 'kg'],
-            ['key' => 'blood_type', 'label' => 'Golongan darah', 'type' => 'select', 'options' => ['A', 'B', 'AB', 'O', 'Tidak tahu']],
             ['key' => 'health_issues', 'label' => 'Ada kondisi kesehatan yang perlu diketahui? (asma, jantung, darah tinggi, dll)', 'type' => 'boolean'],
             ['key' => 'health_notes', 'label' => 'Jelaskan kondisi kesehatan tersebut', 'type' => 'text', 'required' => false],
         ];
@@ -47,7 +45,6 @@ class PhysicalQuestionSeeder extends Seeder
             'perawatan-pelayanan' => [
                 ['key' => 'skills', 'label' => 'Keahlian spesifik', 'type' => 'multiselect', 'options' => ['Makeup pengantin', 'Makeup wisuda/party', 'Hair do', 'Dekorasi', 'Nail art', 'Pijat kecantikan']],
                 ['key' => 'experience_years', 'label' => 'Pengalaman kerja', 'type' => 'number', 'unit' => 'tahun'],
-                ['key' => 'skin_allergy', 'label' => 'Alergi produk kosmetik atau kondisi kulit tertentu', 'type' => 'boolean'],
                 ['key' => 'has_equipment', 'label' => 'Membawa peralatan sendiri', 'type' => 'boolean'],
             ],
             'supir-kendaraan' => [

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Partner;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppSetting;
 use App\Models\Category;
 use App\Models\PartnerRegistration;
 use App\Models\PhysicalQuestion;
@@ -28,11 +29,25 @@ class RegistrationController extends Controller
 
     private const MIN_VIDEO_SECONDS = 15;
 
-    // Jumlah berkas per tingkat (sesuai instruksi)
+    private const MAX_VIDEO_SECONDS = 30;
+
+    // Batas berkas per jenis. Foto bukti minimal 3 untuk SEMUA tingkat
+    // (angka tunggal — jangan menulis ulang di tempat lain).
+    private const MIN_PROOF_PHOTOS = 3;
+
     private const REQUIREMENTS = [
-        'low' => ['proof_photo' => 3, 'proof_video' => 1, 'certificate' => 0],
-        'medium' => ['proof_photo' => 4, 'proof_video' => 1, 'certificate' => 1],
-        'high' => ['proof_photo' => 5, 'proof_video' => 2, 'certificate' => 2],
+        'low' => ['proof_photo' => self::MIN_PROOF_PHOTOS, 'proof_video' => 1, 'certificate' => 0],
+        'medium' => ['proof_photo' => self::MIN_PROOF_PHOTOS, 'proof_video' => 1, 'certificate' => 1],
+        'high' => ['proof_photo' => self::MIN_PROOF_PHOTOS, 'proof_video' => 2, 'certificate' => 2],
+    ];
+
+    // Kunci data fisik yang dihapus dari form (tidak lagi divalidasi/ditampilkan).
+    // Data lama yang tersimpan tidak dihapus; hanya diabaikan.
+    private const REMOVED_PHYSICAL_KEYS = [
+        'height',
+        'weight',
+        'blood_type',
+        'skin_allergy',
     ];
 
     // -------------------------------------------------------------------------
@@ -158,6 +173,8 @@ class RegistrationController extends Controller
             'domicile_village_name' => ['nullable', 'string', 'max:100'],
             'domicile_address_detail' => ['required_if:domicile_same_as_ktp,false', 'nullable', 'string', 'max:255'],
             'domicile_postal_code' => ['nullable', 'string', 'max:10'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
 
         $registration = $this->getOrCreateRegistration($request->user()->id);
@@ -181,8 +198,14 @@ class RegistrationController extends Controller
         ]);
 
         $registration = $this->getOrCreateRegistration($request->user()->id);
+
+        // Buang kunci pertanyaan yang sudah dihapus dari form
+        $answers = collect($validated['physical_answers'])
+            ->reject(fn ($v, $k) => in_array($k, self::REMOVED_PHYSICAL_KEYS, true))
+            ->all();
+
         $registration->update([
-            'physical_answers' => $validated['physical_answers'],
+            'physical_answers' => $answers,
             'current_step' => max($registration->current_step, 6),
         ]);
 
@@ -250,13 +273,18 @@ class RegistrationController extends Controller
             ], 422);
         }
 
-        // Durasi video via ffprobe
+        // Durasi video via ffprobe (min 15, maks 30 detik)
         $durationSeconds = null;
         if ($kind === 'proof_video') {
             $durationSeconds = $this->getVideoDuration($file->getRealPath());
             if ($durationSeconds !== null && $durationSeconds < self::MIN_VIDEO_SECONDS) {
                 return response()->json([
                     'message' => 'Durasi video minimal '.self::MIN_VIDEO_SECONDS.' detik.',
+                ], 422);
+            }
+            if ($durationSeconds !== null && $durationSeconds > self::MAX_VIDEO_SECONDS) {
+                return response()->json([
+                    'message' => 'Durasi video maksimal '.self::MAX_VIDEO_SECONDS.' detik. Persingkat video kamu.',
                 ], 422);
             }
         }
@@ -361,7 +389,8 @@ class RegistrationController extends Controller
         $registration = $this->getOrCreateRegistration($request->user()->id);
         $registration->load(['serviceType.category', 'files']);
 
-        if (! $registration->isDraft()) {
+        // Draft = pengajuan pertama; rejected = pengajuan ulang.
+        if (! $registration->isDraft() && ! $registration->isRejected()) {
             return response()->json([
                 'message' => 'Pendaftaran sudah dikirim.',
             ], 422);
@@ -377,11 +406,16 @@ class RegistrationController extends Controller
         }
 
         DB::transaction(function () use ($registration) {
-            $registration->update([
-                'status' => 'pending',
-                'submitted_at' => now(),
-                'current_step' => 7,
-            ]);
+            if ($registration->isRejected()) {
+                // Pengajuan ulang: catat jumlah pengajuan, kembali ke pending.
+                $registration->markResubmitted();
+            } else {
+                $registration->update([
+                    'status' => 'pending',
+                    'submitted_at' => now(),
+                    'current_step' => 7,
+                ]);
+            }
         });
 
         return response()->json([
@@ -401,6 +435,7 @@ class RegistrationController extends Controller
         }
 
         $questions = PhysicalQuestion::where('service_type_id', $serviceTypeId)
+            ->whereNotIn('key', self::REMOVED_PHYSICAL_KEYS)
             ->orderBy('sort_order')
             ->get();
 
@@ -544,7 +579,11 @@ class RegistrationController extends Controller
                 'address_detail' => $registration->domicile_address_detail,
                 'postal_code' => $registration->domicile_postal_code,
             ],
-            'physical_answers' => $registration->physical_answers,
+            'latitude' => $registration->latitude,
+            'longitude' => $registration->longitude,
+            'physical_answers' => collect($registration->physical_answers ?? [])
+                ->reject(fn ($v, $k) => in_array($k, self::REMOVED_PHYSICAL_KEYS, true))
+                ->all(),
             'service_type' => $registration->serviceType ? [
                 'id' => $registration->serviceType->id,
                 'name' => $registration->serviceType->name,
@@ -566,6 +605,18 @@ class RegistrationController extends Controller
             'submitted_at' => $registration->submitted_at?->toISOString(),
             'reviewed_at' => $registration->reviewed_at?->toISOString(),
             'rejection_reason' => $registration->rejection_reason,
+            'rejection_history' => $registration->rejection_history ?? [],
+            'submission_count' => $registration->submission_count ?? 1,
+            // Perkiraan waktu verifikasi admin (pengaturan, bukan teks tertanam)
+            'verification' => [
+                'min_days' => AppSetting::getInt('verification_min_days', 1),
+                'max_days' => AppSetting::getInt('verification_max_days', 3),
+            ],
+            // Batas unggah video bukti untuk validasi real-time frontend
+            'video_duration' => [
+                'min_seconds' => self::MIN_VIDEO_SECONDS,
+                'max_seconds' => self::MAX_VIDEO_SECONDS,
+            ],
         ];
     }
 

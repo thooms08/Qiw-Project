@@ -28,8 +28,10 @@ use Illuminate\Support\Facades\Crypt;
     'domicile_district_code', 'domicile_district_name',
     'domicile_village_code', 'domicile_village_name',
     'domicile_address_detail', 'domicile_postal_code',
+    'latitude', 'longitude',
     'physical_answers', 'current_step',
     'submitted_at', 'reviewed_by', 'reviewed_at', 'rejection_reason',
+    'submission_count', 'rejection_history',
 ])]
 class PartnerRegistration extends Model
 {
@@ -39,7 +41,11 @@ class PartnerRegistration extends Model
             'birth_date' => 'date',
             'domicile_same_as_ktp' => 'boolean',
             'physical_answers' => 'array',
+            'latitude' => 'float',
+            'longitude' => 'float',
             'current_step' => 'integer',
+            'submission_count' => 'integer',
+            'rejection_history' => 'array',
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
         ];
@@ -76,6 +82,48 @@ class PartnerRegistration extends Model
     public function isApproved(): bool
     {
         return $this->status === 'approved';
+    }
+
+    public function isRejected(): bool
+    {
+        return $this->status === 'rejected';
+    }
+
+    /**
+     * Catat penolakan: simpan alasan lama ke riwayat dan perbarui alasan aktif.
+     */
+    public function recordRejection(int $reviewedBy, string $reason): void
+    {
+        $history = $this->rejection_history ?? [];
+        if ($this->rejection_reason) {
+            $history[] = [
+                'reason' => $this->rejection_reason,
+                'rejected_at' => $this->reviewed_at?->toISOString(),
+            ];
+        }
+
+        $this->update([
+            'status' => 'rejected',
+            'reviewed_by' => $reviewedBy,
+            'reviewed_at' => now(),
+            'rejection_reason' => $reason,
+            'rejection_history' => $history,
+        ]);
+    }
+
+    /**
+     * Tandai pengajuan ulang: status kembali pending, jumlah pengajuan bertambah.
+     */
+    public function markResubmitted(): void
+    {
+        $this->update([
+            'status' => 'pending',
+            'submitted_at' => now(),
+            'reviewed_by' => null,
+            'reviewed_at' => null,
+            'rejection_reason' => null,
+            'submission_count' => $this->submission_count + 1,
+        ]);
     }
 
     /**

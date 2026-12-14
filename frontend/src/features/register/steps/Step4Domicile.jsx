@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
+import { Crosshair, MapPin } from 'lucide-react';
 import Input from '../../../components/ui/Input';
 import Alert from '../../../components/ui/Alert';
 import RegionSelect from '../components/RegionSelect';
 
 /**
- * Langkah 4: Alamat domisili.
+ * Langkah 4: Alamat domisili + titik koordinat Mitra.
  * Checkbox "sama dengan alamat KTP" mengunci kolom dan menyalin data KTP.
  */
 export default function Step4Domicile({ registration, onNext, onBack }) {
@@ -44,12 +45,43 @@ export default function Step4Domicile({ registration, onNext, onBack }) {
   });
   const [addressDetail, setAddressDetail] = useState(registration?.domicile?.address_detail ?? '');
   const [postalCode, setPostalCode] = useState(registration?.domicile?.postal_code ?? '');
+  const [coords, setCoords] = useState(() => {
+    if (registration?.latitude != null && registration?.longitude != null) {
+      return { lat: Number(registration.latitude), lng: Number(registration.longitude) };
+    }
+    return null;
+  });
+  const [geoLoading, setGeoLoading] = useState(false);
+  const [geoError, setGeoError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [generalError, setGeneralError] = useState('');
   const [saving, setSaving] = useState(false);
 
   const activeAddress = same ? (registration?.ktp?.address_detail ?? '') : addressDetail;
   const activePostal = same ? (registration?.ktp?.postal_code ?? '') : postalCode;
+
+  // Wilayah aktif untuk pratinjau (KTP saat same, pilihan manual bila beda)
+  const activeRegion = same ? ktpRegion : region;
+
+  const handleGeolocate = () => {
+    if (!navigator.geolocation) {
+      setGeoError('Perangkat tidak mendukung geolokasi. Lewati langkah ini — koordinat bisa diisi nanti di profil.');
+      return;
+    }
+    setGeoLoading(true);
+    setGeoError('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setGeoLoading(false);
+      },
+      () => {
+        setGeoError('Izin lokasi ditolak atau tidak tersedia. Aktifkan lokasi perangkat lalu coba lagi.');
+        setGeoLoading(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  };
 
   const validate = () => {
     if (same) return {};
@@ -79,6 +111,8 @@ export default function Step4Domicile({ registration, onNext, onBack }) {
         domicile_village_name: same ? ktpRegion.village?.name : region.village?.name,
         domicile_address_detail: activeAddress,
         domicile_postal_code: activePostal,
+        latitude: coords?.lat ?? null,
+        longitude: coords?.lng ?? null,
       });
     } catch (err) {
       setGeneralError(err.response?.data?.message ?? 'Gagal menyimpan. Coba lagi.');
@@ -154,6 +188,45 @@ export default function Step4Domicile({ registration, onNext, onBack }) {
           />
         </motion.div>
       )}
+
+      {/* Titik koordinat Mitra */}
+      <div className="flex flex-col gap-2 rounded-2xl bg-surface p-4">
+        <p className="text-sm font-bold text-ink-900">Titik koordinat kamu</p>
+        <p className="text-xs text-ink-500">
+          Dipakai untuk perkiraan jarak dan waktu tempuh menuju lokasi Customer.
+        </p>
+        <button
+          type="button"
+          onClick={handleGeolocate}
+          disabled={geoLoading}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-btn border border-line bg-canvas text-sm font-semibold text-ink-700 transition-colors hover:bg-link-light hover:text-link-dark disabled:opacity-50 active:scale-[0.98]"
+        >
+          <Crosshair size={16} strokeWidth={1.75} aria-hidden="true" />
+          {geoLoading ? 'Mendapatkan lokasi...' : coords ? 'Perbarui titik koordinat' : 'Sesuaikan titik koordinat'}
+        </button>
+        {coords && (
+          <p className="flex items-center gap-1.5 rounded-btn bg-green-50 px-3 py-2 text-xs font-medium text-success">
+            <MapPin size={13} strokeWidth={2} aria-hidden="true" />
+            Koordinat tersimpan: {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)}
+          </p>
+        )}
+        {geoError && <p className="text-xs text-danger">{geoError}</p>}
+      </div>
+
+      {/* Pratinjau alamat domisili lengkap */}
+      <div className="rounded-2xl bg-surface p-4">
+        <p className="text-xs font-bold uppercase tracking-wide text-ink-500">Pratinjau alamat domisili</p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-900">
+          {[
+            activeAddress,
+            activeRegion?.village?.name,
+            activeRegion?.district?.name,
+            activeRegion?.regency?.name,
+            activeRegion?.province?.name,
+            activePostal,
+          ].filter(Boolean).join(', ') || 'Belum lengkap.'}
+        </p>
+      </div>
 
       <div className="flex gap-3">
         <button type="button" onClick={onBack}

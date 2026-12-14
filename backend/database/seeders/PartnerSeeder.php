@@ -70,6 +70,9 @@ class PartnerSeeder extends Seeder
         ['name' => 'Rizky Pratama', 'email' => 'rizky@qiw.test', 'phone' => '6281227000110', 'gender' => 'L', 'birth_date' => '1993-06-17', 'type' => 'teknologi-pemrograman', 'img' => 11, 'city' => 'Kabupaten Sleman', 'regency_code' => '34.04', 'lat' => -7.7463, 'lng' => 110.4265, 'exp' => 5, 'jobs' => 118, 'status' => 'verified'],
         ['name' => 'Budi Hartono', 'email' => 'hartono@qiw.test', 'phone' => '6281227000111', 'gender' => 'L', 'birth_date' => '1986-02-28', 'type' => 'manajemen-akuntansi', 'img' => 59, 'city' => 'Kabupaten Bantul', 'regency_code' => '34.02', 'lat' => -7.8250, 'lng' => 110.3400, 'exp' => 11, 'jobs' => 137, 'status' => 'verified'],
         ['name' => 'Andi Saputra', 'email' => 'andi@qiw.test', 'phone' => '6281227000112', 'gender' => 'L', 'birth_date' => '1997-10-11', 'type' => 'teknologi-pemrograman', 'img' => 14, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.7648, 'lng' => 110.4065, 'exp' => 2, 'jobs' => 19, 'status' => 'pending'],
+
+        // Dummy ditolak: untuk menguji alur 'Perbaiki dan Ajukan Kembali'
+        ['name' => 'Eko Prabowo', 'email' => 'eko@qiw.test', 'phone' => '6281227000113', 'gender' => 'L', 'birth_date' => '1990-03-08', 'type' => 'kuli-bangunan', 'img' => 13, 'city' => 'Kabupaten Bantul', 'regency_code' => '34.02', 'lat' => -7.8390, 'lng' => 110.3310, 'exp' => 6, 'jobs' => 12, 'status' => 'rejected'],
     ];
 
     public function run(): void
@@ -128,8 +131,11 @@ class PartnerSeeder extends Seeder
                     'longitude' => $data['lng'],
                     'experience_years' => $data['exp'],
                     'completed_jobs' => $data['jobs'],
-                    'verification_status' => 'verified',
-                    'verified_at' => now()->subDays(random_int(10, 200)),
+                    'verification_status' => $status === 'verified' ? 'verified' : $status,
+                    'verified_at' => $status === 'verified' ? now()->subDays(random_int(10, 200)) : null,
+                    'rejection_reason' => $status === 'rejected'
+                        ? 'Foto KTP tidak terbaku jelas. Unggah ulang foto yang tajam dan lengkap.'
+                        : null,
                 ]
             );
 
@@ -138,7 +144,7 @@ class PartnerSeeder extends Seeder
                 ['user_id' => $user->id],
                 [
                     'service_type_id' => $serviceType?->id,
-                    'status' => $status === 'verified' ? 'approved' : 'pending',
+                    'status' => $status === 'verified' ? 'approved' : $status,
                     'nik_encrypted' => PartnerRegistration::encryptNik($nik),
                     'nik_hash' => PartnerRegistration::nikHash($nik),
                     'full_name' => $data['name'],
@@ -158,10 +164,19 @@ class PartnerSeeder extends Seeder
                     'domicile_regency_name' => $data['city'],
                     'domicile_address_detail' => $addressDetail,
                     'domicile_postal_code' => '55242',
+                    'latitude' => $data['lat'],
+                    'longitude' => $data['lng'],
                     'physical_answers' => $physicalAnswers,
                     'current_step' => 7,
                     'submitted_at' => now()->subDays(15),
-                    'reviewed_at' => $status === 'verified' ? now()->subDays(10) : null,
+                    'reviewed_at' => $status === 'verified' ? now()->subDays(10) : ($status === 'rejected' ? now()->subDays(3) : null),
+                    'rejection_reason' => $status === 'rejected'
+                        ? 'Foto KTP tidak terbaku jelas. Unggah ulang foto yang tajam dan lengkap.'
+                        : null,
+                    'submission_count' => $status === 'rejected' ? 2 : 1,
+                    'rejection_history' => $status === 'rejected' ? [
+                        ['reason' => 'Berkas video bukti kurang dari batas minimal.', 'rejected_at' => now()->subDays(5)->toISOString()],
+                    ] : null,
                 ]
             );
 
@@ -169,13 +184,8 @@ class PartnerSeeder extends Seeder
             PartnerMedia::where('user_id', $user->id)->delete();
             PartnerCertificate::where('user_id', $user->id)->delete();
 
-            // Kategori umum butuh minimal 3 foto + 1 video.
-            // Menengah: 4 foto + 1 video. Tinggi: 5 foto + 2 video.
-            $photoCount = match (true) {
-                $index < 4 => 3,
-                $index < 8 => 4,
-                default => 5,
-            };
+            // Foto bukti minimal 3 untuk semua tingkat (dari kategori).
+            $photoCount = 3;
             $videoCount = $index < 8 ? 1 : 2;
 
             for ($p = 0; $p < $photoCount; $p++) {

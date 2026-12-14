@@ -74,7 +74,7 @@ export default function Step3Identity({ registration, onNext, onBack }) {
         return;
       }
 
-      // Isi otomatis dari NIK
+      // Isi otomatis dari NIK (penguraian lokal di server)
       const filled = {};
       if (result.birth_date) {
         filled.birth_date = result.birth_date;
@@ -85,23 +85,29 @@ export default function Step3Identity({ registration, onNext, onBack }) {
       setAutoFilled(filled);
       setForm((p) => ({ ...p, ...filled }));
 
-      // Cocokkan wilayah berdasarkan kode (bukan nama)
-      if (result.region_code) {
-        const parts = result.region_code.split('.');
-        const provinceCode = parts[0];
-        const regencyCode = parts.length >= 2 ? result.region_code : null;
-
+      // Wilayah: provinsi + kabupaten/kota + kecamatan (bila cocok)
+      if (result.province_code) {
         setRegion((prev) => ({
           ...prev,
-          province: { code: provinceCode, name: result.province_name ?? '' },
-          regency: regencyCode ? { code: regencyCode, name: result.regency_name ?? '' } : null,
-          district: null,
+          province: { code: result.province_code, name: result.province_name ?? '' },
+          regency: result.regency_code
+            ? { code: result.regency_code, name: result.regency_name ?? '' }
+            : null,
+          district: result.district_code
+            ? { code: result.district_code, name: result.district_name ?? '' }
+            : null,
           village: null,
         }));
       }
 
       setNikStatus('ok');
-      setNikMsg('Format NIK valid. Tanggal lahir dan jenis kelamin terisi otomatis dari NIK.');
+      if (result.region_matched === false) {
+        setNikMsg('Format NIK valid. Tanggal lahir dan jenis kelamin terisi otomatis. Wilayah dari NIK tidak terdeteksi — pilih provinsi, kabupaten/kota, dan kecamatan secara manual.');
+      } else if (result.district_name) {
+        setNikMsg('Format NIK valid. Tanggal lahir, jenis kelamin, provinsi, kabupaten/kota, dan kecamatan terisi otomatis dari NIK.');
+      } else {
+        setNikMsg('Format NIK valid. Tanggal lahir dan jenis kelamin terisi otomatis dari NIK.');
+      }
     } catch (err) {
       if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
         setNikStatus('unavailable');
@@ -309,6 +315,20 @@ export default function Step3Identity({ registration, onNext, onBack }) {
             onChange={change('ktp_postal_code')}
             placeholder="12345"
           />
+          {/* Pratinjau alamat KTP lengkap */}
+          <div className="rounded-btn bg-canvas p-3">
+            <p className="text-xs font-bold uppercase tracking-wide text-ink-500">Pratinjau alamat KTP</p>
+            <p className="mt-1 text-sm leading-relaxed text-ink-900">
+              {[
+                form.ktp_address_detail,
+                region.village?.name,
+                region.district?.name,
+                region.regency?.name,
+                region.province?.name,
+                form.ktp_postal_code,
+              ].filter(Boolean).join(', ') || 'Belum lengkap.'}
+            </p>
+          </div>
         </div>
       </div>
 

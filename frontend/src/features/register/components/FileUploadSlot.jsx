@@ -21,7 +21,7 @@ function formatBytes(bytes) {
  * onUpload(file): dipanggil setelah berkas berhasil diunggah
  * onDelete(fileId)
  */
-export default function FileUploadSlot({ kind, label, hint, initialFile = null, onUpload, onDelete }) {
+export default function FileUploadSlot({ kind, label, hint, initialFile = null, onUpload, onDelete, durationMin = 15, durationMax = 30 }) {
   const [file, setFile] = useState(initialFile);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -52,12 +52,46 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
     return null;
   };
 
-  const handlePick = (e) => {
+  /** Baca durasi video di perangkat (validasi real-time sebelum unggah). */
+  const readVideoDuration = (candidate) => new Promise((resolve) => {
+    try {
+      const url = URL.createObjectURL(candidate);
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      video.onloadedmetadata = () => {
+        URL.revokeObjectURL(url);
+        resolve(video.duration || null);
+      };
+      video.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(null);
+      };
+      video.src = url;
+    } catch {
+      resolve(null);
+    }
+  });
+
+  const handlePick = async (e) => {
     const candidate = e.target.files?.[0];
     if (!candidate) return;
     e.target.value = '';
     const err = validate(candidate);
     if (err) { setError(err); return; }
+    if (isVideo) {
+      const duration = await readVideoDuration(candidate);
+      if (duration !== null) {
+        if (duration < durationMin) {
+          setError(`Durasi video minimal ${durationMin} detik. Video ini ${Math.round(duration)} detik.`);
+          return;
+        }
+        if (duration > durationMax) {
+          setError(`Durasi video maksimal ${durationMax} detik. Video ini ${Math.round(duration)} detik. Persingkat video kamu.`);
+          return;
+        }
+      }
+      // Durasi tidak terbaca: biarkan backend memvalidasi via ffprobe.
+    }
     upload(candidate);
   };
 

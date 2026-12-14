@@ -56,7 +56,7 @@ export default function RegisterPartner() {
           navigate("/partner/status", { replace: true });
           return;
         }
-        // Jika mitra sudah punya akun tetapi belum memilih jenis pekerjaan, mulai dari langkah 1
+        // rejected: lanjutkan wizard untuk "Perbaiki dan Ajukan Kembali"
         if (!reg.service_type?.id) {
           setStep(1);
         } else {

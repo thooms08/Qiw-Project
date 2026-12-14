@@ -1,15 +1,21 @@
 import { useState } from 'react';
-import { CheckCircle, Circle } from 'lucide-react';
+import { CheckCircle, Circle, Plus } from 'lucide-react';
 import FileUploadSlot from '../components/FileUploadSlot';
 import Alert from '../../../components/ui/Alert';
+
+// Batas durasi video bukti (detik) — konsisten dengan backend.
+const DEFAULT_VIDEO_DURATION = { min_seconds: 15, max_seconds: 30 };
 
 const KIND_META = {
   ktp: { label: 'Foto KTP', hint: 'Pastikan terbaca jelas, tidak terpotong.' },
   selfie: { label: 'Foto wajah (selfie)', hint: 'Foto ini akan menjadi foto profil Mitra kamu setelah disetujui.' },
-  proof_photo: { label: 'Foto bukti pekerjaan', hint: 'Foto kegiatan atau hasil kerja.' },
-  proof_video: { label: 'Video bukti pekerjaan', hint: 'Minimal 15 detik, tampilkan aktivitas kerja.' },
+  proof_photo: { label: 'Foto bukti pekerjaan', hint: 'Foto kegiatan atau hasil kerja. Minimal 3 foto, boleh lebih.' },
+  proof_video: { label: 'Video bukti pekerjaan', hint: 'Durasi 15 sampai 30 detik, tampilkan aktivitas kerja.' },
   certificate: { label: 'Bukti sertifikasi', hint: 'SIM, sertifikat, portofolio, atau surat pengakuan.' },
 };
+
+/** Jenis yang boleh ditambah melebihi minimum. */
+const EXTENSIBLE_KINDS = ['proof_photo', 'certificate'];
 
 /**
  * Langkah 6: Validasi berkas.
@@ -18,8 +24,11 @@ const KIND_META = {
  */
 export default function Step6Files({ registration, onNext, onBack }) {
   const requirements = registration?.requirements ?? { ktp: 1, selfie: 1, proof_photo: 3, proof_video: 1, certificate: 0 };
+  const videoDuration = registration?.video_duration ?? DEFAULT_VIDEO_DURATION;
   const [fileCounts, setFileCounts] = useState(registration?.file_counts ?? { ktp: 0, selfie: 0, proof_photo: 0, proof_video: 0, certificate: 0 });
   const [files, setFiles] = useState(registration?.files ?? []);
+  // Slot tambahan melebihi minimum (bisa ditambah pengguna, bisa dibatalkan)
+  const [extraSlots, setExtraSlots] = useState({ proof_photo: 0, certificate: 0 });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -106,7 +115,9 @@ export default function Step6Files({ registration, onNext, onBack }) {
         const count = fileCounts[kind] ?? 0;
         const met = count >= min;
         const existing = files.filter((f) => f.kind === kind);
-        const slots = Array.from({ length: Math.max(min, existing.length + (existing.length < min ? 1 : 0)) }, (_, i) => ({
+        const extra = EXTENSIBLE_KINDS.includes(kind) ? (extraSlots[kind] ?? 0) : 0;
+        const slotCount = Math.max(min, existing.length) + extra;
+        const slots = Array.from({ length: slotCount }, (_, i) => ({
           index: i,
           file: existing[i] ?? null,
         }));
@@ -136,10 +147,22 @@ export default function Step6Files({ registration, onNext, onBack }) {
                 label={`${KIND_META[kind]?.label} ${slots.length > 1 ? index + 1 : ''}`}
                 hint={KIND_META[kind]?.hint}
                 initialFile={file}
+                durationMin={videoDuration.min_seconds}
+                durationMax={videoDuration.max_seconds}
                 onUpload={(uploaded) => handleUpload(kind, uploaded)}
                 onDelete={(fileId) => handleDelete(kind, fileId)}
               />
             ))}
+            {EXTENSIBLE_KINDS.includes(kind) && (
+              <button
+                type="button"
+                onClick={() => setExtraSlots((p) => ({ ...p, [kind]: (p[kind] ?? 0) + 1 }))}
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-btn border border-dashed border-line text-sm font-semibold text-ink-500 transition-colors hover:border-link hover:bg-link-light hover:text-link-dark active:scale-[0.98]"
+              >
+                <Plus size={15} strokeWidth={2} aria-hidden="true" />
+                Tambah {KIND_META[kind]?.label.toLowerCase()} lain
+              </button>
+            )}
           </div>
         );
       })}

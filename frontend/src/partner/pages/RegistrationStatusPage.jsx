@@ -7,6 +7,7 @@ import {
   CheckCircle,
   Clock,
   FileEdit,
+  History,
   LogOut,
   XCircle,
 } from 'lucide-react';
@@ -169,6 +170,38 @@ export default function RegistrationStatusPage() {
             <div className="mt-4 rounded-2xl border border-danger/20 bg-brand-light p-3.5">
               <p className="text-xs font-bold uppercase tracking-wide text-danger">Catatan admin</p>
               <p className="mt-1 text-sm text-ink-900">{registration.rejection_reason}</p>
+            </div>
+          )}
+
+          {/* Riwayat penolakan sebelumnya */}
+          {status === 'rejected' && registration?.rejection_history?.length > 0 && (
+            <div className="mt-3 rounded-2xl bg-surface p-3.5">
+              <p className="text-xs font-bold uppercase tracking-wide text-ink-500">
+                Riwayat penolakan sebelumnya ({registration.rejection_history.length}x)
+              </p>
+              <ul className="mt-2 space-y-1.5">
+                {registration.rejection_history.map((item, i) => (
+                  <li key={i} className="text-xs text-ink-600">
+                    <span className="font-semibold">{i + 1}.</span> {item.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Perkiraan waktu verifikasi (hanya untuk pending) */}
+          {status === 'pending' && registration?.verification && (
+            <div className="mt-4 flex items-start gap-3 rounded-2xl bg-accent-light p-4">
+              <Clock size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-accent-dark" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-bold text-accent-dark">Perkiraan waktu verifikasi</p>
+                <p className="text-sm text-ink-700">
+                  {registration.verification.min_days === registration.verification.max_days
+                    ? `${registration.verification.min_days} hari kerja`
+                    : `${registration.verification.min_days} sampai ${registration.verification.max_days} hari kerja`}
+                  {' '}setelah pendaftaran dikirim.
+                </p>
+              </div>
             </div>
           )}
 
