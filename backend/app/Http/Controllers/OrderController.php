@@ -621,6 +621,10 @@ class OrderController extends Controller
                 'photo_url' => $partner?->photoUrl(),
                 'is_verified' => in_array($profile?->verification_status ?? '', ['verified', 'approved'], true),
             ],
+            // Alasan penolakan/pembatalan oleh Mitra — tampil sopan ke Customer
+            'partner_rejection_reason' => $order->status === 'rejected' && $order->cancelled_by === $order->partner_id
+                ? ($order->cancel_reason_text ?? $this->rejectReasonLabel($order->cancel_reason_code))
+                : null,
             'payment' => $order->activePayment ? [
                 'invoice_url' => $order->activePayment->invoice_url,
                 'expires_at' => $order->activePayment->expires_at?->toISOString(),
@@ -701,6 +705,89 @@ class OrderController extends Controller
             'is_estimate' => true,
             'maps_url' => "https://www.google.com/maps/dir/?api=1&destination={$order->location_latitude},{$order->location_longitude}",
         ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Verifikasi status pembayaran langsung ke Xendit (dipanggil saat Customer
+    // kembali dari halaman pembayaran). Idempoten — aman dipanggil berulang.
+    // -------------------------------------------------------------------------
+
+    public function verifyPayment(Request $request, string $code, XenditService $xendit, OrderStateService $stateService): JsonResponse
+    {
+        $order = Order::with(['activePayment'])->where('code', $code)->firstOrFail();
+        $this->authorize('view', $order);
+
+        // Sudah terbayar — tidak perlu re-check
+        if ($order->payment_status === 'paid') {
+            return response()->json([
+                'paid' => true,
+                'status' => $order->status,
+            ]);
+        }
+
+        if ($order->status !== 'waiting_payment' || ! $order->activePayment) {
+            return response()->json([
+                'paid' => false,
+                'status' => $order->status,
+            ]);
+        }
+
+        $payment = $order->activePayment;
+
+        // Invoice sudah expired
+        if ($payment->status === 'expired' || ($payment->expires_at && $payment->expires_at->isPast())) {
+            return response()->json(['paid' => false, 'status' => $order->status, 'invoice_expired' => true]);
+        }
+
+        if (! $xendit->isConfigured() || ! $payment->xendit_invoice_id) {
+            return response()->json(['paid' => false, 'status' => $order->status]);
+        }
+
+        try {
+            $invoiceData = $xendit->getInvoice($payment->xendit_invoice_id, 8);
+        } catch (\Throwable $e) {
+            Log::warning('verifyPayment: getInvoice failed', ['error' => $e->getMessage(), 'order' => $code]);
+
+            return response()->json(['paid' => false, 'status' => $order->status, 'check_failed' => true]);
+        }
+
+        $invoiceStatus = strtolower($invoiceData['status'] ?? '');
+
+        if (in_array($invoiceStatus, ['paid', 'settled'], true)) {
+            // Idempoten: update payment dan order hanya bila belum diproses
+            DB::transaction(function () use ($order, $payment, $invoiceData, $stateService) {
+                $locked = Order::where('id', $order->id)->lockForUpdate()->first();
+                $lockedPay = Payment::where('id', $payment->id)->lockForUpdate()->first();
+
+                if ($locked->payment_status === 'paid') {
+                    return; // sudah diproses webhook
+                }
+
+                $lockedPay->update([
+                    'status' => 'paid',
+                    'payment_channel' => $invoiceData['payment_channel'] ?? null,
+                    'paid_at' => now(),
+                ]);
+                $locked->update(['payment_status' => 'paid']);
+
+                if ($locked->status === 'waiting_payment') {
+                    try {
+                        $stateService->transition($locked, 'waiting_confirmation', null, 'payment_received');
+                    } catch (\Throwable) {
+                    }
+                }
+            });
+
+            $order->refresh();
+
+            return response()->json(['paid' => true, 'status' => $order->status]);
+        }
+
+        if ($invoiceStatus === 'expired') {
+            $payment->update(['status' => 'expired']);
+        }
+
+        return response()->json(['paid' => false, 'status' => $order->status]);
     }
 
     // -------------------------------------------------------------------------
@@ -900,6 +987,22 @@ class OrderController extends Controller
             'is_total_valid' => $total > 0,
             'is_dp_valid' => $paymentMethod !== 'xendit' || ($dpAmount > 0 && $dpAmount >= $minDp),
         ];
+    }
+
+    /** Label ramah untuk kode alasan penolakan Mitra. */
+    private function rejectReasonLabel(?string $code): ?string
+    {
+        if (! $code) {
+            return null;
+        }
+
+        return match ($code) {
+            'unavailable' => 'Mitra sedang tidak tersedia untuk menerima pesanan saat ini.',
+            'too_far' => 'Lokasi pesanan terlalu jauh bagi Mitra.',
+            'out_of_expertise' => 'Pesanan berada di luar keahlian Mitra.',
+            'schedule_conflict' => 'Mitra memiliki jadwal yang bertabrakan.',
+            default => 'Mitra tidak dapat menerima pesanan ini.',
+        };
     }
 
     private function resolveRedirectBaseUrl(Request $request): string

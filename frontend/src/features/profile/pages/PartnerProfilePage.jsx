@@ -194,11 +194,11 @@ export default function PartnerProfilePage() {
           </div>
         </div>
 
-        {/* Rating dan ulasan */}
-        {profile?.partner?.reviews_count > 0 && (
-          <div className="rounded-2xl bg-canvas p-5 shadow-sm">
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-ink-900">Rating dan ulasan</h2>
+        {/* Ringkasan rating saja — daftar ulasan lengkap ada di tab Ulasan */}
+        <div className="rounded-2xl bg-canvas p-5 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-ink-900">Rating</h2>
+            {profile?.partner?.reviews_count > 0 ? (
               <div className="flex items-center gap-1.5">
                 <span className="text-2xl font-extrabold tabular-nums text-ink-900">
                   {(profile.partner.rating_avg ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 1 })}
@@ -208,40 +208,11 @@ export default function PartnerProfilePage() {
                   ({profile.partner.reviews_count} ulasan)
                 </span>
               </div>
-            </div>
-            {profile.partner.recent_reviews?.length > 0 && (
-              <ul className="flex flex-col divide-y divide-line border-t border-line">
-                {profile.partner.recent_reviews.map((review) => (
-                  <li key={review.id} className="py-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-ink-900">{review.author}</p>
-                        {review.service_title && (
-                          <p className="text-xs text-ink-500 truncate">{review.service_title}</p>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-0.5">
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <Star
-                            key={s}
-                            size={13}
-                            strokeWidth={1.75}
-                            className={s <= review.rating ? 'fill-accent text-accent' : 'text-line'}
-                            aria-hidden="true"
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    {review.comment && (
-                      <p className="mt-1 text-sm leading-relaxed text-ink-700">{review.comment}</p>
-                    )}
-                    <p className="mt-1 text-xs text-ink-400">{review.date}</p>
-                  </li>
-                ))}
-              </ul>
+            ) : (
+              <span className="text-sm text-ink-500">Belum ada ulasan</span>
             )}
           </div>
-        )}
+        </div>
 
         {/* Informasi pribadi */}
         <ProfileSection title="Informasi pribadi" onSave={async () => { const m = await saveInfo(); if (m) showToast(m); return m; }} saving={savingInfo}>

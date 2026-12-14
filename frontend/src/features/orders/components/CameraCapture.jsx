@@ -78,9 +78,29 @@ export default function CameraCapture({ onCapture, onCancel, hint }) {
     startCamera();
   };
 
-  const handleFallbackFile = (e) => {
+  const handleFallbackFile = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    // Konversi ke WebP agar konsisten dengan hasil kamera langsung
+    try {
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.min(bitmap.width, 1600);
+      const scale = canvas.width / bitmap.width;
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.85));
+      if (blob) {
+        const webpFile = new File([blob], `photo-${Date.now()}.webp`, { type: 'image/webp' });
+        setPreview(URL.createObjectURL(blob));
+        setMode('preview');
+        onCapture(webpFile);
+        return;
+      }
+    } catch {
+      // Konversi gagal — pakai berkas asli
+    }
     setPreview(URL.createObjectURL(file));
     setMode('preview');
     onCapture(file);

@@ -12,6 +12,7 @@ import {
   switchToDpRequest,
   updateReviewRequest,
   uploadCustomerProofRequest,
+  verifyPaymentRequest,
 } from '../api';
 import { startConversationRequest } from '../../chat/api';
 import { useGeolocation } from '../../../hooks/useGeolocation';
@@ -61,8 +62,12 @@ export default function CustomerOrderDetailPage() {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  // Batas waktu verifikasi: setelah 60 detik tampilkan opsi "Cek ulang"
+  const [verifyTimeoutReached, setVerifyTimeoutReached] = useState(false);
+  const [manualChecking, setManualChecking] = useState(false);
 
   const intervalRef = useRef(null);
+  const verifyTimeoutRef = useRef(null);
 
   const load = useCallback(() => {
     getOrderRequest(code)
@@ -71,6 +76,8 @@ export default function CustomerOrderDetailPage() {
         // Hentikan status "verifying" setelah payment_status terkonfirmasi dari backend
         if (data.payment_status === 'paid' || data.payment_status === 'refunded') {
           setVerifyingPayment(false);
+          setVerifyTimeoutReached(false);
+          if (verifyTimeoutRef.current) clearTimeout(verifyTimeoutRef.current);
         }
       })
       .catch(() => setError('Pesanan tidak ditemukan atau tidak dapat diakses.'))
@@ -80,21 +87,54 @@ export default function CustomerOrderDetailPage() {
   useEffect(() => {
     load();
     intervalRef.current = window.setInterval(load, 15000);
-    return () => window.clearInterval(intervalRef.current);
+    return () => {
+      window.clearInterval(intervalRef.current);
+      if (verifyTimeoutRef.current) clearTimeout(verifyTimeoutRef.current);
+    };
   }, [load]);
 
-  // Tangkap redirect dari Xendit
+  // Tangkap redirect dari Xendit — aktif cek sekali ke backend, beri batas 60 detik
   useEffect(() => {
     const payStatus = sp.get('payment');
     if (payStatus === 'success') {
-      // Tampilkan status verifying sampai webhook dikonfirmasi
       setVerifyingPayment(true);
+      setVerifyTimeoutReached(false);
       showToast('Pembayaran diterima. Memverifikasi...');
+      // Cek langsung ke backend segera
+      verifyPaymentRequest(code)
+        .then((res) => {
+          if (res.paid) {
+            setVerifyingPayment(false);
+            load();
+          }
+        })
+        .catch(() => {});
+      // Batas waktu 60 detik
+      verifyTimeoutRef.current = setTimeout(() => setVerifyTimeoutReached(true), 60000);
     }
     if (payStatus === 'failed') {
       showToast('Pembayaran tidak berhasil. Coba lagi.');
     }
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleManualVerify = async () => {
+    setManualChecking(true);
+    try {
+      const res = await verifyPaymentRequest(code);
+      if (res.paid) {
+        setVerifyingPayment(false);
+        setVerifyTimeoutReached(false);
+        load();
+        showToast('Pembayaran terkonfirmasi!');
+      } else {
+        showToast('Pembayaran belum terkonfirmasi. Coba tunggu atau hubungi bantuan.');
+      }
+    } catch {
+      showToast('Gagal memeriksa status pembayaran.');
+    } finally {
+      setManualChecking(false);
+    }
+  };
 
   const showToast = (msg) => {
     setToast(msg);
@@ -302,8 +342,7 @@ export default function CustomerOrderDetailPage() {
             <div className="flex justify-between">
               <span className="text-ink-500">Mitra</span>
               <span className="font-semibold">{order.partner?.name}</span>
-            </div>
-            <div className="flex justify-between">
+            </div>            <div className="flex justify-between">
               <span className="text-ink-500">Durasi</span>
               <span className="font-semibold">{order.duration} {order.price_unit}</span>
             </div>
@@ -321,6 +360,24 @@ export default function CustomerOrderDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* Alasan penolakan Mitra — tampil sopan ke Customer */}
+        {order.partner_rejection_reason && (
+          <div className="flex items-start gap-3 rounded-2xl bg-brand-light p-4">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-canvas text-danger">
+              <X size={18} strokeWidth={2} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm font-bold text-danger">Mitra tidak dapat menerima pesanan ini</p>
+              <p className="mt-0.5 text-sm leading-relaxed text-ink-700">
+                {order.partner_rejection_reason}
+              </p>
+              <p className="mt-1 text-xs text-ink-500">
+                Kamu tidak dikenakan biaya apa pun. Silakan pesan Mitra lain.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Panel ETA saat Mitra dalam perjalanan */}
         {showEta && (
@@ -451,11 +508,21 @@ export default function CustomerOrderDetailPage() {
 
             {/* Memverifikasi pembayaran */}
             {verifyingPayment && !dpPaid && (
-              <div className="flex items-center gap-3 rounded-2xl bg-link-light p-4">
-                <Clock size={18} strokeWidth={1.75} className="shrink-0 text-link" aria-hidden="true" />
-                <div>
+              <div className="flex items-start gap-3 rounded-2xl bg-link-light p-4">
+                <Clock size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-link" aria-hidden="true" />
+                <div className="flex-1">
                   <p className="text-sm font-semibold text-link-dark">Memverifikasi pembayaran...</p>
                   <p className="text-xs text-link-dark/70">Mohon tunggu, sedang mengonfirmasi pembayaranmu.</p>
+                  {verifyTimeoutReached && (
+                    <button
+                      type="button"
+                      onClick={handleManualVerify}
+                      disabled={manualChecking}
+                      className="mt-2 h-9 w-full rounded-btn bg-link text-sm font-semibold text-white hover:bg-link-hover disabled:opacity-50 active:scale-95"
+                    >
+                      {manualChecking ? 'Memeriksa...' : 'Cek ulang status pembayaran'}
+                    </button>
+                  )}
                 </div>
               </div>
             )}

@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   BadgeCheck,
-  Banknote,
   CalendarClock,
   Camera,
   Check,
@@ -12,7 +11,6 @@ import {
   ChevronRight,
   Clock,
   Info,
-  Landmark,
   MapPin,
   MessageCircle,
   Minus,
@@ -20,7 +18,6 @@ import {
   PlayCircle,
   Plus,
   ShieldCheck,
-  Smartphone,
   Star,
   X,
 } from 'lucide-react';
@@ -39,12 +36,6 @@ import { formatRupiah, UNIT_LABELS, formatDistance } from '../../lib/format';
 const UNITS = [
   { value: 'hour', label: 'Per jam' },
   { value: 'day', label: 'Per hari' },
-];
-
-const PAYMENT_OPTIONS = [
-  { id: 'cash', label: 'Tunai (Cash)', sublabel: 'Bayar langsung ke mitra', icon: Banknote },
-  { id: 'transfer', label: 'Transfer Bank', sublabel: 'BCA, BRI, Mandiri, BNI', icon: Landmark },
-  { id: 'ewallet', label: 'E-Wallet / QRIS', sublabel: 'GoPay, OVO, DANA, ShopeePay', icon: Smartphone },
 ];
 
 const REVIEW_PREVIEW_COUNT = 3;
@@ -75,7 +66,6 @@ export default function ServiceDetailPage() {
   const [unit, setUnit] = useState('hour');
   const [duration, setDuration] = useState(1);
   const [activePhoto, setActivePhoto] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState('cash');
 
   const [orderSheetOpen, setOrderSheetOpen] = useState(false);
   const [orderNote, setOrderNote] = useState('');
@@ -199,13 +189,11 @@ export default function ServiceDetailPage() {
         partner_id: detail.partner.id,
         service_id: service.id,
       });
-      const paymentLabel = PAYMENT_OPTIONS.find((p) => p.id === paymentMethod)?.label ?? 'Tunai';
       const noteLine = orderNote.trim() ? `\nCatatan: ${orderNote.trim()}` : '';
       const message =
         `Halo ${partner.name}, saya ingin memesan layanan "${service.title}".\n` +
         `Durasi: ${duration} ${UNIT_LABELS[unit]}\n` +
-        `Estimasi biaya: ${formatRupiah(estimate)}\n` +
-        `Metode bayar: ${paymentLabel}` +
+        `Estimasi biaya: ${formatRupiah(estimate)}` +
         noteLine;
 
       await sendTextRequest(conversation.uuid, message);
@@ -380,45 +368,6 @@ export default function ServiceDetailPage() {
         Tarif dasar {formatRupiah(service.price.base_unit === 'day' ? service.price.per_day : service.price.per_hour)} per{' '}
         {service.price.base_unit === 'day' ? 'hari' : 'jam'}. Biaya final disepakati sebelum pekerjaan dimulai.
       </p>
-
-      <div className="mt-4 border-t border-line pt-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-ink-500">
-          Metode pembayaran
-        </p>
-        <div className="mt-2.5 grid grid-cols-3 gap-2">
-          {PAYMENT_OPTIONS.map((option) => {
-            const active = paymentMethod === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => setPaymentMethod(option.id)}
-                className={[
-                  'relative flex flex-col items-center gap-1 rounded-xl p-2.5 text-center transition-colors active:scale-95',
-                  active ? 'text-white' : 'bg-surface text-ink-700 hover:bg-line',
-                ].join(' ')}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="detail-payment-pill"
-                    transition={
-                      reduceMotion
-                        ? { duration: 0 }
-                        : { type: 'spring', stiffness: 420, damping: 34 }
-                    }
-                    className="absolute inset-0 rounded-xl bg-ink-900"
-                    aria-hidden="true"
-                  />
-                )}
-                <option.icon size={17} strokeWidth={1.75} className="relative z-10" aria-hidden="true" />
-                <span className="relative z-10 text-xs font-semibold leading-tight">
-                  {option.id === 'cash' ? 'Tunai' : option.id === 'transfer' ? 'Transfer' : 'E-Wallet'}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
 
       <div className="mt-5 hidden gap-2.5 lg:flex">
         <button
@@ -881,35 +830,6 @@ export default function ServiceDetailPage() {
               <span className="text-lg font-extrabold tabular-nums text-link-dark">
                 {formatRupiah(estimate)}
               </span>
-            </div>
-          </div>
-
-          <div>
-            <p className="mb-2 text-sm font-bold text-ink-900">Pilih metode pembayaran</p>
-            <div className="flex flex-col gap-2">
-              {PAYMENT_OPTIONS.map((option) => {
-                const selected = paymentMethod === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => setPaymentMethod(option.id)}
-                    className={[
-                      'flex items-center gap-3 rounded-xl p-3 text-left transition-all active:scale-[0.98]',
-                      selected ? 'bg-ink-900 text-white' : 'bg-surface text-ink-900 hover:bg-line',
-                    ].join(' ')}
-                  >
-                    <option.icon size={18} strokeWidth={1.75} aria-hidden="true" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold">{option.label}</p>
-                      <p className={`text-xs ${selected ? 'text-white/75' : 'text-ink-500'}`}>
-                        {option.sublabel}
-                      </p>
-                    </div>
-                    {selected && <Check size={16} strokeWidth={2.5} className="text-accent" aria-hidden="true" />}
-                  </button>
-                );
-              })}
             </div>
           </div>
 

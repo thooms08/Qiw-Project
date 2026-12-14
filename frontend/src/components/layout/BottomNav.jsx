@@ -28,7 +28,7 @@ export default function BottomNav({ items }) {
             <>
               {item.badge > 0 && (
                 <span
-                  className="absolute right-[20%] top-1 z-10 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white"
+                  className="absolute left-1/2 top-0.5 z-10 flex h-5 min-w-[20px] -translate-x-3.5 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white ring-2 ring-canvas"
                   aria-label={`${item.badge} belum dibaca`}
                 >
                   {item.badge > 99 ? '99+' : item.badge}

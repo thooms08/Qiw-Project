@@ -17,6 +17,7 @@ export default function Step2Account({ onNext }) {
   const [generalError, setGeneralError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showPass, setShowPass] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   const change = (e) => {
     const { name, value } = e.target;
@@ -143,18 +144,39 @@ export default function Step2Account({ onNext }) {
             <p className="text-xs text-ink-500">Minimal 8 karakter dengan kombinasi huruf dan angka.</p>
           )}
         </div>
-        <Input
-          id="password_confirmation"
-          name="password_confirmation"
-          type={showPass ? 'text' : 'password'}
-          label="Konfirmasi password"
-          placeholder="Ulangi password"
-          required
-          autoComplete="new-password"
-          value={form.password_confirmation}
-          onChange={change}
-          error={fieldErrors.password_confirmation}
-        />
+        <div className="flex flex-col gap-1">
+          <label htmlFor="password_confirmation" className="text-sm font-semibold text-ink-700">
+            Konfirmasi password <span className="text-brand" aria-hidden="true">*</span>
+          </label>
+          <div className="relative">
+            <input
+              id="password_confirmation"
+              name="password_confirmation"
+              type={showConfirm ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder="Ulangi password"
+              required
+              value={form.password_confirmation}
+              onChange={change}
+              className={[
+                'h-12 w-full rounded-btn border px-4 pr-12 text-base text-ink-900 transition-colors',
+                'focus:outline-none focus:ring-2 focus:ring-link',
+                fieldErrors.password_confirmation ? 'border-danger' : 'border-line focus:border-link',
+              ].join(' ')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirm((v) => !v)}
+              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-surface hover:text-ink-700"
+              aria-label={showConfirm ? 'Sembunyikan konfirmasi password' : 'Tampilkan konfirmasi password'}
+            >
+              {showConfirm ? <EyeOff size={18} strokeWidth={1.75} /> : <Eye size={18} strokeWidth={1.75} />}
+            </button>
+          </div>
+          {fieldErrors.password_confirmation && (
+            <p className="text-sm text-danger">{fieldErrors.password_confirmation}</p>
+          )}
+        </div>
       </div>
 
       <button

@@ -39,6 +39,12 @@ export async function continuePaymentRequest(code) {
   return data;
 }
 
+/** Verifikasi status pembayaran langsung ke Xendit (dipanggil saat kembali dari halaman bayar). */
+export async function verifyPaymentRequest(code) {
+  const { data } = await api.post(`/orders/${code}/verify-payment`);
+  return data;
+}
+
 /** Upload foto bukti Customer. */
 export async function uploadCustomerProofRequest(code, file, coords, onProgress) {
   const form = new FormData();

@@ -228,6 +228,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders/{code}/customer-at-location', [OrderController::class, 'customerAtLocation'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('orders.customerAtLocation');
+    Route::post('/orders/{code}/verify-payment', [OrderController::class, 'verifyPayment'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('orders.verifyPayment');
     Route::post('/orders/{code}/continue-payment', [OrderController::class, 'continuePayment'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('orders.continue-payment');

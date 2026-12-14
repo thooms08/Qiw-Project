@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['service_id', 'user_id', 'order_id', 'rating', 'comment', 'edited_at'])]
+#[Fillable(['service_id', 'user_id', 'order_id', 'rating', 'comment', 'photos', 'edited_at'])]
 class Review extends Model
 {
     use SoftDeletes;
@@ -18,16 +18,18 @@ class Review extends Model
     {
         return [
             'rating' => 'integer',
+            'photos' => 'array',
             'edited_at' => 'datetime',
         ];
     }
 
     /**
-     * Urutan tampil: terbaru dulu.
+     * Urutan tampil: ulasan berfoto lebih dulu, lalu terbaru.
      */
     public function scopePhotoFirst(Builder $query): Builder
     {
         return $query
+            ->orderByRaw('CASE WHEN photos IS NULL THEN 1 ELSE 0 END')
             ->orderByDesc('created_at')
             ->orderByDesc('id');
     }
@@ -68,6 +70,7 @@ class Review extends Model
             'author' => $this->user?->display_name ?? $this->user?->name ?? 'Pelanggan QIW',
             'rating' => $this->rating,
             'comment' => $this->comment,
+            'photos' => is_array($this->photos) ? array_values($this->photos) : [],
             'date' => $this->created_at->translatedFormat('d M Y'),
         ];
     }

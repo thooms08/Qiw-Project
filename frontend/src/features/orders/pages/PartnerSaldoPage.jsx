@@ -560,14 +560,14 @@ export default function PartnerSaldoPage() {
               <Wallet size={22} strokeWidth={1.75} aria-hidden="true" />
             </span>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-white/10 px-3 py-2.5">
+          <div className="mt-4 grid grid-cols-2 gap-4">
+            <div className="rounded-xl bg-white/10 px-3 py-3">
               <p className="text-xs opacity-75">Masuk {summary.period?.label !== 'Semua waktu' ? `(${summary.period?.label})` : ''}</p>
-              <p className="mt-0.5 text-sm font-semibold tabular-nums">{formatRupiah(summary.total_in)}</p>
+              <p className="mt-1 text-sm font-semibold tabular-nums">{formatRupiah(summary.total_in)}</p>
             </div>
-            <div className="rounded-xl bg-white/10 px-3 py-2.5">
+            <div className="rounded-xl bg-white/10 px-3 py-3">
               <p className="text-xs opacity-75">Keluar {summary.period?.label !== 'Semua waktu' ? `(${summary.period?.label})` : ''}</p>
-              <p className="mt-0.5 text-sm font-semibold tabular-nums">{formatRupiah(summary.total_out)}</p>
+              <p className="mt-1 text-sm font-semibold tabular-nums">{formatRupiah(summary.total_out)}</p>
             </div>
           </div>
         </div>

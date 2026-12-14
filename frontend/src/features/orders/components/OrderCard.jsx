@@ -26,6 +26,11 @@ export default function OrderCard({ order, basePath = '/pesanan', isPartner = fa
             <OrderStatusBadge status={order.status} />
           </div>
           <p className="mt-0.5 text-xs text-ink-500">{displayName}</p>
+          {!isPartner && order.status === 'rejected' && order.cancel_reason_text && (
+            <p className="mt-1.5 rounded-btn bg-brand-light px-2.5 py-1.5 text-xs font-medium text-danger">
+              {order.cancel_reason_text}
+            </p>
+          )}
           <div className="mt-2 flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-ink-900">
               {formatRupiah(order.total)}

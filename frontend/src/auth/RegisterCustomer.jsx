@@ -56,6 +56,7 @@ export default function RegisterCustomer() {
   const [generalError, setGeneralError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [focusedField, setFocusedField] = useState(null);
   const [shakeKey, setShakeKey] = useState(0);
 
@@ -376,7 +377,7 @@ export default function RegisterCustomer() {
               ref={confirmRef}
               id="password_confirmation"
               name="password_confirmation"
-              type={showPassword ? 'text' : 'password'}
+              type={showConfirm ? 'text' : 'password'}
               label="Konfirmasi password"
               autoComplete="new-password"
               placeholder="Ulangi password"
@@ -387,6 +388,20 @@ export default function RegisterCustomer() {
               onFocus={() => setFocusedField('password_confirmation')}
               onBlur={() => setFocusedField((p) => (p === 'password_confirmation' ? null : p))}
               onChange={handleChange}
+              rightSlot={
+                <button
+                  type="button"
+                  onClick={() => setShowConfirm((prev) => !prev)}
+                  aria-label={showConfirm ? 'Sembunyikan konfirmasi password' : 'Lihat konfirmasi password'}
+                  className="flex h-10 w-10 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-surface hover:text-ink-900 active:scale-90"
+                >
+                  {showConfirm ? (
+                    <EyeOff size={18} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Eye size={18} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
+              }
             />
 
             <motion.div

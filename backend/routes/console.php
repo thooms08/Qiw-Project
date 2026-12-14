@@ -29,3 +29,8 @@ Schedule::command('orders:auto-complete')->everyMinute()
 Schedule::command('orders:retry-refunds')->everyFiveMinutes()
     ->withoutOverlapping()
     ->runInBackground();
+
+// Setiap 3 menit: rekonsiliasi order waiting_payment yang invoice Xendit-nya sudah paid
+Schedule::command('orders:reconcile-payments')->everyThreeMinutes()
+    ->withoutOverlapping()
+    ->runInBackground();
