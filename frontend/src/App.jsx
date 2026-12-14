@@ -30,6 +30,7 @@ import PartnerSaldoPage from './features/orders/pages/PartnerSaldoPage';
 import TermsPage from './features/orders/pages/TermsPage';
 import CustomerReviewsPage from './features/orders/pages/CustomerReviewsPage';
 import PartnerReviewsPage from './features/orders/pages/PartnerReviewsPage';
+import ServicesPage from './partner/pages/ServicesPage';
 import AdminLayout from './features/admin/AdminLayout';
 import AdminDashboardPage from './features/admin/pages/AdminDashboardPage';
 import AdminRegistrationsPage from './features/admin/pages/AdminRegistrationsPage';
@@ -123,6 +124,7 @@ export default function App() {
             <Route path="pesanan/:code" element={<PartnerOrderDetailPage />} />
             <Route path="saldo" element={<PartnerSaldoPage />} />
             <Route path="ulasan" element={<PartnerReviewsPage />} />
+            <Route path="layanan" element={<ServicesPage />} />
             <Route path="profil" element={<PartnerProfilePage />} />
           </Route>
 

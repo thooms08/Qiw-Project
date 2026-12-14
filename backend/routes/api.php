@@ -22,6 +22,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderProofController;
 use App\Http\Controllers\Partner\AuthPartnerController;
 use App\Http\Controllers\Partner\DashboardController;
+use App\Http\Controllers\Partner\PartnerServiceController;
 use App\Http\Controllers\Partner\RegistrationController;
 use App\Http\Controllers\PartnerLedgerController;
 use App\Http\Controllers\PartnerOrderController;
@@ -142,6 +143,15 @@ Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(fu
     Route::patch('/services/{serviceId}/toggle', [DashboardController::class, 'toggleService'])
         ->whereNumber('serviceId')
         ->name('partner.services.toggle');
+
+    // CRUD Layanan Mitra
+    Route::get('/my-services', [PartnerServiceController::class, 'index'])->name('partner.my-services.index');
+    Route::post('/my-services', [PartnerServiceController::class, 'store'])->name('partner.my-services.store');
+    Route::get('/my-services/{id}', [PartnerServiceController::class, 'show'])->whereNumber('id')->name('partner.my-services.show');
+    Route::patch('/my-services/{id}', [PartnerServiceController::class, 'update'])->whereNumber('id')->name('partner.my-services.update');
+    Route::delete('/my-services/{id}', [PartnerServiceController::class, 'destroy'])->whereNumber('id')->name('partner.my-services.destroy');
+    Route::post('/my-services/{id}/photos', [PartnerServiceController::class, 'uploadPhoto'])->whereNumber('id')->name('partner.my-services.upload-photo');
+    Route::delete('/my-services/{id}/photos', [PartnerServiceController::class, 'deletePhoto'])->whereNumber('id')->name('partner.my-services.delete-photo');
 
     Route::get('/registration', [RegistrationController::class, 'show'])->name('partner.registration.show');
     Route::post('/registration/step1', [RegistrationController::class, 'saveStep1'])->name('partner.registration.step1');

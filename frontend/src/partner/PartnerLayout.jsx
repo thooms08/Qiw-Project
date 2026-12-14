@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Home, LogOut, MessageCircle, Package, Star, User, Wallet } from 'lucide-react';
+import { Home, LogOut, MessageCircle, Package, Star, User, Wallet, Wrench } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import BottomNav from '../components/layout/BottomNav';
 import BottomSheet from '../components/ui/BottomSheet';
@@ -50,6 +50,7 @@ export default function PartnerLayout() {
     { to: '/partner/pesanan', label: 'Pesanan', icon: <Package size={22} strokeWidth={1.75} />, badge: orderUnread },
     { to: '/partner/saldo', label: 'Saldo', icon: <Wallet size={22} strokeWidth={1.75} /> },
     { to: '/partner/ulasan', label: 'Ulasan', icon: <Star size={22} strokeWidth={1.75} /> },
+    { to: '/partner/layanan', label: 'Layanan', icon: <Wrench size={22} strokeWidth={1.75} /> },
     { to: '/partner/profil', label: 'Profil', icon: <User size={22} strokeWidth={1.75} /> },
   ];
 
@@ -59,6 +60,7 @@ export default function PartnerLayout() {
     { to: '/partner/pesanan', label: 'Pesanan', badge: orderUnread },
     { to: '/partner/saldo', label: 'Saldo' },
     { to: '/partner/ulasan', label: 'Ulasan' },
+    { to: '/partner/layanan', label: 'Layanan' },
     { to: '/partner/profil', label: 'Profil' },
   ];
 
