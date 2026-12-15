@@ -49,6 +49,28 @@ export default function Step3Identity({ registration, onNext, onBack }) {
     setFieldErrors((p) => ({ ...p, [field]: undefined }));
   };
 
+  // Hanya terima angka untuk kode pos
+  const handlePostalChange = (e) => {
+    const val = e.target.value.replace(/\D/g, '').slice(0, 10);
+    setForm((p) => ({ ...p, ktp_postal_code: val }));
+    setFieldErrors((p) => ({ ...p, ktp_postal_code: undefined }));
+  };
+
+  // Tombol Lanjut aktif hanya jika semua field wajib terisi
+  const canSubmit =
+    !saving &&
+    nik.length === 16 &&
+    nikStatus !== 'error' &&
+    nikStatus !== 'checking' &&
+    form.full_name.trim() &&
+    form.birth_place.trim() &&
+    form.birth_date &&
+    form.gender &&
+    region.province?.code &&
+    region.regency?.code &&
+    form.ktp_address_detail.trim() &&
+    form.ktp_postal_code.trim().length >= 5;
+
   const checkNik = useCallback(async (value) => {
     nikAbortRef.current?.abort();
     const controller = new AbortController();
@@ -134,9 +156,14 @@ export default function Step3Identity({ registration, onNext, onBack }) {
     if (nik.length !== 16) errs.nik = 'NIK harus 16 digit.';
     if (nikStatus === 'error') errs.nik = nikMsg;
     if (!form.full_name.trim()) errs.full_name = 'Nama lengkap wajib diisi.';
+    if (!form.birth_place.trim()) errs.birth_place = 'Tempat lahir wajib diisi.';
+    if (!form.birth_date) errs.birth_date = 'Tanggal lahir wajib diisi.';
+    if (!form.gender) errs.gender = 'Jenis kelamin wajib dipilih.';
     if (!region.province?.code) errs.ktp_province_code = 'Provinsi wajib dipilih.';
     if (!region.regency?.code) errs.ktp_regency_code = 'Kabupaten/Kota wajib dipilih.';
     if (!form.ktp_address_detail.trim()) errs.ktp_address_detail = 'Alamat detail wajib diisi.';
+    if (!form.ktp_postal_code.trim()) errs.ktp_postal_code = 'Kode pos wajib diisi.';
+    else if (form.ktp_postal_code.trim().length < 5) errs.ktp_postal_code = 'Kode pos minimal 5 digit.';
     return errs;
   };
 
@@ -240,11 +267,11 @@ export default function Step3Identity({ registration, onNext, onBack }) {
         onChange={change('full_name')} error={fieldErrors.full_name} placeholder="Nama sesuai KTP" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Input id="birth_place" label="Tempat lahir" value={form.birth_place}
-          onChange={change('birth_place')} placeholder="Kota / kabupaten" />
+        <Input id="birth_place" label="Tempat lahir" required value={form.birth_place}
+          onChange={change('birth_place')} error={fieldErrors.birth_place} placeholder="Kota / kabupaten" />
         <div className="flex flex-col gap-1">
           <label htmlFor="birth_date" className="text-sm font-semibold text-ink-700">
-            Tanggal lahir
+            Tanggal lahir <span className="text-brand" aria-hidden="true">*</span>
             {autoFilled.birth_date && (
               <span className="ml-1 text-xs font-normal text-link">(dari NIK)</span>
             )}
@@ -256,14 +283,19 @@ export default function Step3Identity({ registration, onNext, onBack }) {
             value={form.birth_date}
             onChange={change('birth_date')}
             disabled={!!autoFilled.birth_date}
-            className="h-12 rounded-btn border border-line px-4 text-base text-ink-900 focus:outline-none focus:ring-2 focus:ring-link disabled:cursor-not-allowed disabled:bg-surface disabled:text-ink-500"
+            className={[
+              'h-12 rounded-btn border px-4 text-base text-ink-900 focus:outline-none focus:ring-2 focus:ring-link',
+              'disabled:cursor-not-allowed disabled:bg-surface disabled:text-ink-500',
+              fieldErrors.birth_date ? 'border-danger' : 'border-line focus:border-link',
+            ].join(' ')}
           />
+          {fieldErrors.birth_date && <p role="alert" className="text-sm text-danger">{fieldErrors.birth_date}</p>}
         </div>
       </div>
 
       <div className="flex flex-col gap-1">
         <label className="text-sm font-semibold text-ink-700">
-          Jenis kelamin
+          Jenis kelamin <span className="text-brand" aria-hidden="true">*</span>
           {autoFilled.gender && (
             <span className="ml-1 text-xs font-normal text-link">(dari NIK)</span>
           )}
@@ -287,6 +319,7 @@ export default function Step3Identity({ registration, onNext, onBack }) {
             </button>
           ))}
         </div>
+        {fieldErrors.gender && <p role="alert" className="text-sm text-danger">{fieldErrors.gender}</p>}
       </div>
 
       {/* Alamat KTP */}
@@ -310,9 +343,14 @@ export default function Step3Identity({ registration, onNext, onBack }) {
           />
           <Input
             id="ktp_postal_code"
-            label="Kode pos (opsional)"
+            label="Kode pos"
+            required
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
             value={form.ktp_postal_code}
-            onChange={change('ktp_postal_code')}
+            onChange={handlePostalChange}
+            error={fieldErrors.ktp_postal_code}
             placeholder="12345"
           />
           {/* Pratinjau alamat KTP lengkap */}
@@ -332,15 +370,22 @@ export default function Step3Identity({ registration, onNext, onBack }) {
         </div>
       </div>
 
-      <div className="flex gap-3">
-        <button type="button" onClick={onBack}
-          className="h-12 flex-1 rounded-btn bg-surface text-sm font-semibold text-ink-700 hover:bg-line active:scale-95">
-          Kembali
-        </button>
-        <button type="submit" disabled={saving}
-          className="h-12 flex-[2] rounded-btn bg-brand text-base font-semibold text-white hover:bg-brand-hover active:scale-[0.98] disabled:opacity-50">
-          {saving ? 'Menyimpan...' : 'Lanjut'}
-        </button>
+      <div className="flex flex-col gap-2">
+        {!canSubmit && !saving && (
+          <p className="text-center text-xs text-ink-500">
+            Lengkapi semua field yang wajib diisi untuk melanjutkan.
+          </p>
+        )}
+        <div className="flex gap-3">
+          <button type="button" onClick={onBack}
+            className="h-12 flex-1 rounded-btn bg-surface text-sm font-semibold text-ink-700 hover:bg-line active:scale-95">
+            Kembali
+          </button>
+          <button type="submit" disabled={!canSubmit}
+            className="h-12 flex-[2] rounded-btn bg-brand text-base font-semibold text-white hover:bg-brand-hover active:scale-[0.98] disabled:opacity-50">
+            {saving ? 'Menyimpan...' : 'Lanjut'}
+          </button>
+        </div>
       </div>
     </form>
   );
