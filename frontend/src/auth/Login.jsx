@@ -51,7 +51,7 @@ export default function Login() {
   const { login } = useAuth();
   const reduceMotion = useReducedMotion();
 
-  const [form, setForm] = useState({ email: '', password: '' });
+  const [form, setForm] = useState({ identifier: '', password: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [generalError, setGeneralError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -59,8 +59,11 @@ export default function Login() {
   const [focusedField, setFocusedField] = useState(null);
   const [shakeKey, setShakeKey] = useState(0);
 
-  const emailRef = useRef(null);
+  const identifierRef = useRef(null);
   const passwordRef = useRef(null);
+
+  // Deteksi apakah input tampak seperti email (ada @)
+  const looksLikeEmail = form.identifier.includes('@');
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -70,11 +73,8 @@ export default function Login() {
   };
 
   const validateField = (name, value) => {
-    if (name === 'email') {
-      if (!value.trim()) return 'Email wajib diisi.';
-      if (!/^\S+@\S+\.\S+$/.test(value.trim())) {
-        return 'Format email belum benar. Contoh: nama@email.com';
-      }
+    if (name === 'identifier') {
+      if (!value.trim()) return 'Email atau username wajib diisi.';
     }
     if (name === 'password') {
       if (!value) return 'Password wajib diisi.';
@@ -85,12 +85,9 @@ export default function Login() {
   const handleBlur = (e) => {
     const { name, value } = e.target;
     setFocusedField((prev) => (prev === name ? null : prev));
-    // Validasi ringan saat pindah kolom jika user sudah mengisi sesuatu
     if (value) {
       const msg = validateField(name, value);
-      if (msg) {
-        setFieldErrors((prev) => ({ ...prev, [name]: msg }));
-      }
+      if (msg) setFieldErrors((prev) => ({ ...prev, [name]: msg }));
     }
   };
 
@@ -102,18 +99,18 @@ export default function Login() {
     setFieldErrors({});
 
     const errors = {};
-    const emailErr = validateField('email', form.email);
+    const identifierErr = validateField('identifier', form.identifier);
     const passwordErr = validateField('password', form.password);
-    if (emailErr) errors.email = emailErr;
+    if (identifierErr) errors.identifier = identifierErr;
     if (passwordErr) errors.password = passwordErr;
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      if (errors.email && errors.password) {
-        setGeneralError('Email dan password wajib diisi dengan benar.');
+      if (errors.identifier && errors.password) {
+        setGeneralError('Email/username dan password wajib diisi.');
       }
       triggerShake();
-      if (errors.email) emailRef.current?.focus();
+      if (errors.identifier) identifierRef.current?.focus();
       else if (errors.password) passwordRef.current?.focus();
       return;
     }
@@ -121,7 +118,7 @@ export default function Login() {
     setIsSubmitting(true);
     try {
       const data = await loginRequest({
-        email: form.email.trim(),
+        identifier: form.identifier.trim(),
         password: form.password,
       });
       login(data.user, data.token);
@@ -142,15 +139,17 @@ export default function Login() {
           mapped[key] = Array.isArray(messages) ? messages[0] : messages;
         }
         setFieldErrors(mapped);
-        if (mapped.email && mapped.password) {
+        if (mapped.identifier || mapped.password) {
           setGeneralError(
             err.response?.data?.message ||
-              'Email dan password salah. Periksa kembali email dan password kamu.'
+              'Email/username atau password salah. Periksa kembali dan coba lagi.',
           );
         }
         triggerShake();
-        if (mapped.email) emailRef.current?.focus();
+        if (mapped.identifier) identifierRef.current?.focus();
         else if (mapped.password) passwordRef.current?.focus();
+      } else if (status === 403) {
+        setGeneralError(err.response?.data?.message || 'Akun kamu tidak dapat masuk saat ini.');
       } else if (!err.response) {
         setGeneralError('Tidak bisa terhubung ke server. Periksa koneksi internet kamu.');
       } else {
@@ -237,7 +236,7 @@ export default function Login() {
               Masuk ke akunmu
             </h2>
             <p className="mt-1 text-sm text-ink-500">
-              Masukkan email dan password yang terdaftar di QIW
+              Masukkan email atau username beserta password kamu
             </p>
           </div>
 
@@ -268,20 +267,20 @@ export default function Login() {
             noValidate
             className="mt-6 flex flex-col gap-4"
           >
-            {/* Input Email hover-reactive */}
+            {/* Input Email / Username — label berubah sesuai input */}
             <HoverInputField
-              ref={emailRef}
-              id="email"
-              name="email"
-              type="email"
-              label="Email"
-              autoComplete="email"
-              placeholder="nama@email.com"
+              ref={identifierRef}
+              id="identifier"
+              name="identifier"
+              type="text"
+              label={looksLikeEmail ? 'Email' : 'Email atau Username'}
+              autoComplete="username"
+              placeholder="nama@email.com atau username"
               icon={Mail}
-              value={form.email}
-              focused={focusedField === 'email'}
-              error={fieldErrors.email}
-              onFocus={() => setFocusedField('email')}
+              value={form.identifier}
+              focused={focusedField === 'identifier'}
+              error={fieldErrors.identifier}
+              onFocus={() => setFocusedField('identifier')}
               onBlur={handleBlur}
               onChange={handleChange}
             />

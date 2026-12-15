@@ -14,25 +14,25 @@ class AuthController extends Controller
 {
     /**
      * Login pengguna dan kembalikan Sanctum token.
-     * Membedakan pesan error saat email tidak terdaftar vs password salah.
+     * Field `identifier` menerima email ATAU username (case-insensitive).
      */
     public function login(Request $request): JsonResponse
     {
         $credentials = $request->validate(
             [
-                'email' => ['required', 'email'],
+                'identifier' => ['required', 'string', 'max:150'],
                 'password' => ['required', 'string'],
             ],
             [
-                'email.required' => 'Email wajib diisi.',
-                'email.email' => 'Format email belum benar. Contoh: nama@email.com',
+                'identifier.required' => 'Email atau username wajib diisi.',
                 'password.required' => 'Password wajib diisi.',
             ]
         );
 
-        $email = mb_strtolower(trim($credentials['email']));
+        $identifier = mb_strtolower(trim($credentials['identifier']));
+        $isEmail = str_contains($identifier, '@');
 
-        $throttleKey = 'login:'.$email.'|'.$request->ip();
+        $throttleKey = 'login:'.$identifier.'|'.$request->ip();
         if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
             return response()->json([
                 'message' => 'Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.',
@@ -40,30 +40,22 @@ class AuthController extends Controller
         }
 
         /** @var User|null $user */
-        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+        $user = $isEmail
+            ? User::whereRaw('LOWER(email) = ?', [$identifier])->first()
+            : User::whereRaw('LOWER(username) = ?', [$identifier])->first();
 
         if (! $user) {
             RateLimiter::hit($throttleKey, 60);
 
-            $passwordMatchesAnyUser = User::query()
-                ->orderByDesc('id')
-                ->limit(30)
-                ->pluck('password')
-                ->contains(fn (string $hash) => Hash::check($credentials['password'], $hash));
+            $label = $isEmail ? 'Email' : 'Username';
 
-            if (! $passwordMatchesAnyUser) {
-                return response()->json([
-                    'message' => 'Email dan password salah. Periksa kembali email dan password kamu.',
-                    'errors' => [
-                        'email' => ['Email salah atau belum terdaftar.'],
-                        'password' => ['Password salah atau tidak cocok.'],
-                    ],
-                ], 422);
-            }
-
-            throw ValidationException::withMessages([
-                'email' => ['Email salah atau belum terdaftar. Periksa kembali email kamu.'],
-            ]);
+            return response()->json([
+                'message' => "{$label} atau password salah. Periksa kembali dan coba lagi.",
+                'errors' => [
+                    'identifier' => ["{$label} salah atau belum terdaftar."],
+                    'password' => ['Password salah atau tidak cocok.'],
+                ],
+            ], 422);
         }
 
         if (! Hash::check($credentials['password'], $user->password)) {
@@ -76,7 +68,7 @@ class AuthController extends Controller
 
         RateLimiter::clear($throttleKey);
 
-        // Tolak akun yang ditangguhkan (kecuali Admin tidak bisa ditangguhkan)
+        // Tolak akun yang ditangguhkan
         if ($user->is_suspended) {
             return response()->json([
                 'message' => 'Akun Anda sedang ditangguhkan. Hubungi layanan bantuan QIW untuk informasi lebih lanjut.',

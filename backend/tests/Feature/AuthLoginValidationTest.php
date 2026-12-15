@@ -29,58 +29,80 @@ class AuthLoginValidationTest extends TestCase
         ]);
     }
 
-    public function test_invalid_email_format_returns_email_validation_error(): void
+    public function test_missing_identifier_returns_validation_error(): void
     {
         $response = $this->postJson('/api/auth/login', [
-            'email' => 'bukanemail',
             'password' => 'password',
         ]);
 
         $response->assertStatus(422)
-            ->assertJsonValidationErrors(['email'])
+            ->assertJsonValidationErrors(['identifier'])
             ->assertJsonMissingValidationErrors(['password']);
     }
 
-    public function test_unregistered_email_returns_email_error_only(): void
+    public function test_unregistered_email_returns_identifier_error(): void
     {
         $response = $this->postJson('/api/auth/login', [
-            'email' => 'tidakterdaftar@qiw.test',
+            'identifier' => 'tidakterdaftar@qiw.test',
             'password' => 'password',
         ]);
 
         $response->assertStatus(422)
-            ->assertJsonValidationErrors(['email'])
-            ->assertJsonMissingValidationErrors(['password']);
+            ->assertJsonValidationErrors(['identifier']);
+    }
+
+    public function test_unregistered_username_returns_identifier_error(): void
+    {
+        $response = $this->postJson('/api/auth/login', [
+            'identifier' => 'username_tidak_ada',
+            'password' => 'password',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['identifier']);
     }
 
     public function test_wrong_password_for_registered_email_returns_password_error_only(): void
     {
         $response = $this->postJson('/api/auth/login', [
-            'email' => 'customer@qiw.test',
+            'identifier' => 'customer@qiw.test',
             'password' => 'password-salah',
         ]);
 
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['password'])
-            ->assertJsonMissingValidationErrors(['email']);
+            ->assertJsonMissingValidationErrors(['identifier']);
     }
 
-    public function test_unregistered_email_and_wrong_password_returns_both_errors(): void
+    public function test_wrong_password_for_registered_username_returns_password_error_only(): void
     {
         $response = $this->postJson('/api/auth/login', [
-            'email' => 'tidakterdaftar@qiw.test',
+            'identifier' => 'budi_santoso',
             'password' => 'password-salah',
         ]);
 
         $response->assertStatus(422)
-            ->assertJsonPath('message', 'Email dan password salah. Periksa kembali email dan password kamu.')
-            ->assertJsonValidationErrors(['email', 'password']);
+            ->assertJsonValidationErrors(['password'])
+            ->assertJsonMissingValidationErrors(['identifier']);
     }
 
-    public function test_valid_credentials_return_user_and_token(): void
+    public function test_valid_email_login_returns_user_and_token(): void
     {
         $response = $this->postJson('/api/auth/login', [
-            'email' => 'CUSTOMER@qiw.test',
+            'identifier' => 'CUSTOMER@qiw.test',
+            'password' => 'password',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('user.email', 'customer@qiw.test')
+            ->assertJsonPath('user.role', 'customer')
+            ->assertJsonStructure(['user' => ['id', 'name', 'email', 'role'], 'token']);
+    }
+
+    public function test_valid_username_login_returns_user_and_token(): void
+    {
+        $response = $this->postJson('/api/auth/login', [
+            'identifier' => 'BUDI_SANTOSO',
             'password' => 'password',
         ]);
 
