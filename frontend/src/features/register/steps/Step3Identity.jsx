@@ -353,20 +353,6 @@ export default function Step3Identity({ registration, onNext, onBack }) {
             error={fieldErrors.ktp_postal_code}
             placeholder="12345"
           />
-          {/* Pratinjau alamat KTP lengkap */}
-          <div className="rounded-btn bg-canvas p-3">
-            <p className="text-xs font-bold uppercase tracking-wide text-ink-500">Pratinjau alamat KTP</p>
-            <p className="mt-1 text-sm leading-relaxed text-ink-900">
-              {[
-                form.ktp_address_detail,
-                region.village?.name,
-                region.district?.name,
-                region.regency?.name,
-                region.province?.name,
-                form.ktp_postal_code,
-              ].filter(Boolean).join(', ') || 'Belum lengkap.'}
-            </p>
-          </div>
         </div>
       </div>
 

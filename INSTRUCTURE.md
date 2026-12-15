@@ -1,138 +1,105 @@
-# INSTRUCTURE.md — Menyelesaikan Poin 2, 3, dan 6 yang Tertunda (Order dan Saldo QIW)
+# INSTRUCTURE.md — Sesi Login 30 Hari dan Landing Page QIW
 
-Dokumen ini adalah instruksi untuk AI Agent agar **menyelesaikan tiga poin penyempurnaan yang sebelumnya ditunda** pada platform jasa harian on-demand **QIW**: **saldo Mitra yang rinci (poin 6)**, **alamat order dari profil Customer (poin 2)**, dan **kompensasi bila Customer tidak ada di lokasi (poin 3, versi ringkas)**.
+Instruksi untuk AI Agent agar membangun **dua fitur** pada platform QIW:
 
-Poin 1, 4, 5, dan 7 **sudah selesai** (lihat laporan penyempurnaan sebelumnya). Jangan mengubahnya kecuali memang diperlukan oleh tiga poin ini.
+1. **Sesi login 30 hari** (session cookie, bukan token di localStorage) sehingga pengguna tidak perlu login ulang, dengan aturan khusus **browser vs PWA**.
+2. **Landing page** interaktif dengan **Three.js**, plus **tombol pasang PWA**.
 
-> **Fokus hanya pada tiga poin ini dan jangan mengganggu fitur lain.**
+> Fokus hanya pada dua fitur ini. Jangan mengubah fitur lain kecuali yang harus disesuaikan karena pergantian autentikasi (bagian 1.4).
+> **Hemat token:** baca hanya file yang relevan, ubah seperlunya, jangan refaktor atau menulis ulang file besar tanpa alasan.
 
 ---
 
 ## 0. Aturan Wajib
 
-1. **Baca dulu seluruh file instruksi dan lampiran yang disertakan**, di antaranya `STYLE.md`, `STRUCTURE.md`, folder `.agents/`, serta **seluruh laporan sebelumnya** (termasuk laporan penyempurnaan yang berisi status poin 2, 3, dan 6 beserta rencananya).
-2. **Pelajari kode yang sudah ada secara langsung** sebelum mengubah apa pun: mesin status order, ETA, matriks aksi pembayaran, pengaturan aplikasi, buku besar saldo, pengembalian dana, profil Customer, dan notifikasi realtime. **Gunakan ulang, jangan membuat duplikat.**
-3. **Seluruh tampilan wajib mengikuti `STYLE.md`.** Ikuti skill AI dan aturan di `.agents/`.
-4. **Fitur harus berjalan tanpa error sedikit pun** (console browser, log Laravel, respons API, migrasi, seeder).
-5. **Aturan lama tetap berlaku**: nominal bilangan bulat Rupiah, perhitungan di backend, buku besar saldo tidak boleh diubah, webhook dan pengembalian dana idempoten, berkas privat, dan email atau telepon pengguna tidak tampil ke pihak lawan.
-6. **Kerjakan bertahap** (bagian 1). Lanjut ke tahap berikutnya hanya setelah tahap sebelumnya **lolos uji dan di-commit terpisah**. **Jangan push atau merge ke `main` kecuali diminta secara terpisah.**
-7. Semua waktu yang tampil memakai zona **Asia/Jakarta (WIB)**.
-8. Setelah selesai, **perbarui laporan penyempurnaan** (bagian 6).
+1. Baca `STYLE.md`, `STRUCTURE.md`, folder `.agents/`, dan laporan sebelumnya (`REPORT.md`, `API.md`). Pelajari kode autentikasi, penjaga rute, dan berkas PWA (`manifest.json`, `sw.js`, `pwa.js`) yang **sudah ada**, lalu pakai ulang.
+2. Seluruh tampilan wajib mengikuti `STYLE.md`. Tanpa error di console browser maupun log Laravel.
+3. Aturan lama tetap berlaku (validasi di backend, data privat tetap privat, secret tidak bocor).
+4. **Kerjakan berurutan:** Fitur 1 dulu, lalu Fitur 2. Commit terpisah per fitur setelah lolos uji. **Jangan push atau merge ke `main` kecuali diminta.**
+5. Setelah selesai, tulis **hasil akhir di `REPORT.md`** (bagian 4).
 
 ---
 
-## 1. Urutan Pengerjaan
+## 1. Fitur 1 — Sesi Login 30 Hari dan Aturan PWA
 
-| Tahap | Pekerjaan |
-|---|---|
-| 0 | Pembersihan: hapus permanen batas pesanan aktif, dan hapus pembuatan data pesanan dari seeder |
-| A | Poin 6: halaman saldo Mitra yang rinci |
-| B | Poin 2: alamat order dari profil Customer |
-| C | Poin 3: kompensasi Customer tidak ada di lokasi (**hanya bila tahap A dan B sudah stabil**) |
+### 1.1 Perilaku yang Diinginkan
 
----
+| Kondisi | Browser | PWA (standalone) |
+|---|---|---|
+| Sudah login (sesi masih sah) | Langsung ke dashboard sesuai peran | Langsung ke dashboard |
+| Belum login atau sudah logout | **Landing page** | **Langsung form login** (tanpa landing page) |
 
-## 1.1 Tahap 0 — Pembersihan (Kerjakan Lebih Dulu)
+Berlaku di komputer maupun ponsel. Dashboard per peran: Customer ke beranda Customer, Mitra ke dashboard Mitra (Mitra pending atau ditolak ke halaman statusnya), Admin ke panel Admin bila ada.
 
-**a. Hapus permanen batas jumlah pesanan aktif.** Batas "maksimal pesanan aktif per Customer" saat ini hanya dibungkus saklar pembatasan bisnis, sehingga akan aktif lagi bila saklar dihidupkan. **Hapus pengecekan ini dari backend dan frontend beserta nilai pengaturannya, dan hapus teks yang menyebutnya** (termasuk di syarat dan ketentuan). Customer boleh memesan berapa kali pun. Saklar pembatasan bisnis **tetap ada hanya untuk batas pembatalan harian**. Pencegahan klik ganda dan rate limiting keamanan tidak boleh berubah.
+### 1.2 Sesi Berbasis Cookie (Sanctum Mode SPA)
+- Gunakan **session cookie** dengan **umur 30 hari sejak aktivitas terakhir** (dapat dikonfigurasi), tidak habis saat browser ditutup. Cookie `HttpOnly`, `Secure`, dan `SameSite` yang sesuai.
+- **Hapus pemakaian token Bearer yang disimpan di localStorage atau sessionStorage** dan gantikan dengan cookie sesi dan perlindungan CSRF (frontend mengambil cookie CSRF dan mengirim kredensial pada setiap permintaan).
+- **Syarat wajib: frontend dan API harus satu situs yang sama** (cookie tidak terkirim lintas situs). **Periksa dulu cara frontend dan backend diakses lewat ngrok.** Rekomendasi: layani keduanya dari **satu domain** (API di jalur `/api` melalui proksi). Atur domain stateful, domain cookie sesi, dan CORS dengan **daftar asal yang eksplisit (tanpa wildcard bersama kredensial)**. **Bila tidak bisa disatukan, berhenti dan laporkan.** Jangan turun ke localStorage.
+- **Login:** buat ulang ID sesi saat login. **Logout:** hapus sesi di server, bersihkan state frontend, dan sinkronkan ke tab lain (misalnya BroadcastChannel). **Ganti password** menutup sesi di perangkat lain.
+- Login Google yang sudah ada diarahkan membuat sesi yang sama, **tanpa token di URL**.
 
-**b. Hapus pembuatan data pesanan dari seeder.** Pengguna akan menjalankan `php artisan db:seed` ulang dan **menguji pesanan lewat alur aplikasi yang sebenarnya**. Karena itu:
-- **Hapus semua kode seeder yang membuat pesanan**, termasuk pemanggilannya dari seeder utama, dan **data lain yang bergantung pada pesanan** (pembayaran, pengembalian dana, bukti foto, riwayat status, entri buku besar saldo yang berasal dari pesanan, dan penarikan dummy yang terkait). Periksa semua seeder dan fabrikasi data agar tidak ada yang tertinggal atau menunjuk ke pesanan yang tidak ada.
-- **Pertahankan** seeder untuk akun (Customer, Mitra, Admin bila ada), profil dan alamat, katalog dan layanan, ulasan, percakapan chat, dan pengaturan aplikasi.
-- Pastikan `php artisan db:seed` (dan `migrate:fresh --seed`) **berjalan bersih tanpa error** dan menghasilkan database **tanpa satu pun pesanan**.
-- Pengujian otomatis boleh tetap membuat data sendiri lewat fabrikasi di dalam tes, tetapi **jangan lewat seeder**.
-- Catat di laporan apa saja yang dihapus dari seeder, dan sampaikan bahwa **pengujian fitur saldo dan kompensasi dilakukan manual dengan membuat pesanan lewat aplikasi**.
+### 1.3 Pemulihan Sesi dan Pengalihan
+- Saat aplikasi dibuka, frontend memanggil endpoint data pengguna. Selama pengecekan tampilkan **layar pemuatan**, jangan sempat menampilkan landing atau login lalu berpindah. Bila sah, alihkan ke dashboard sesuai peran. Bila 401, bersihkan state dan ke login.
+- **Landing, login, dan register** mengalihkan pengguna yang sudah login ke dashboard-nya. Penjaga rute berdasarkan peran di frontend, dan **backend tetap penentu** lewat policy.
+- Pengalihan setelah login (parameter tujuan) hanya untuk **jalur internal** (cegah open redirect).
+- **Deteksi PWA:** media query `display-mode: standalone` ditambah `navigator.standalone` (iOS). Setelah logout, **PWA langsung ke form login** dan **browser ke landing page**.
 
----
-
-## 2. Tahap A — Poin 6: Halaman Saldo Mitra yang Rinci
-
-Halaman saldo yang ada sudah menampilkan riwayat transaksi. Pecah dan perkaya menjadi halaman yang saling terhubung, **seluruhnya dibaca dari buku besar yang sudah ada**:
-
-1. **Ringkasan saldo:** saldo saat ini, total masuk dan keluar pada periode terpilih, tombol tarik saldo bila fitur itu ada, serta tautan ke dua halaman di bawah.
-2. **Dana Masuk:** daftar semua dana yang masuk ke saldo (misalnya pemasukan bersih order DP yang selesai, pengembalian ke saldo bila penarikan gagal, dan kompensasi dari poin 3 nanti).
-3. **Dana Keluar:** daftar semua dana yang keluar (misalnya penarikan saldo dan komisi order tunai bila tercatat sebagai pengurang).
-4. **Detail transaksi:** tombol **"Lihat Detail"** pada setiap baris membuka halaman atau panel rincian.
-
-**Isi daftar:** tanggal dan waktu, jenis dengan label yang mudah dipahami, kode order terkait, nominal, dan status. **Isi detail:** jenis, status, waktu, nominal, tautan ke order, **rincian perhitungan** (total order, metode pembayaran, DP yang diterima, komisi dalam persen dan nominal, pemasukan bersih), keterangan penarikan (rekening disamarkan, status, alasan bila gagal), dan **saldo sebelum dan sesudah** bila tersedia. **Jangan menampilkan data pribadi Customer.**
-
-**Fitur pendukung:** filter periode (hari ini, 7 hari, bulan ini, rentang tanggal), pencarian kode order, pagination terpisah per halaman, navigasi antarhalaman (tab Ringkasan, Dana Masuk, Dana Keluar). Total yang tampil harus **sama dengan penjumlahan baris dan dengan buku besar**. Mitra hanya melihat transaksinya sendiri. Siapkan label untuk jenis entri baru agar jenis dari poin 3 otomatis tampil dengan jelas.
+### 1.4 Penyesuaian dan Pengamanan
+- Sesuaikan yang bergantung pada autentikasi lalu uji ulang: **autentikasi channel realtime (chat dan notifikasi)**, **penyajian berkas privat**, login Google, halaman status Mitra, dan register. Webhook pembayaran tidak terpengaruh.
+- **Rate limiting** pada login. Pesan gagal login tidak membedakan email dan password. Mode debug **nonaktif** di lingkungan publik, dan respons error tidak membocorkan jejak kode atau path.
+- **Service worker tidak boleh menyimpan di cache** panggilan API, autentikasi, halaman pembayaran, dan berkas privat.
+- Pengguna yang sedang login dengan cara lama diminta login sekali lagi. Tangani dengan mulus dan catat di laporan.
 
 ---
 
-## 3. Tahap B — Poin 2: Alamat Order dari Profil Customer
+## 2. Fitur 2 — Landing Page
 
-Aplikasi menerapkan **1 akun = 1 alamat** (mencegah spam). Halaman order tidak lagi menyediakan pengisian alamat.
+### 2.1 Aturan
+- Halaman publik di alamat utama untuk pengunjung **browser yang belum login**. Tujuannya informatif dan mengarahkan ke **Masuk, Daftar (Customer atau Mitra), dan Pasang Aplikasi**.
+- **Ikuti `STYLE.md` sepenuhnya.** **Hanya 3 sampai 4 bagian termasuk hero dan footer.** Responsif (mobile-first), cepat, dan aksesibel.
+- **Hindari tampilan generik:** tanpa gradasi dan bola kabur generik, kalimat klise, emoji sebagai ikon, tiga kartu fitur identik, **statistik atau testimoni palsu**, dan lorem ipsum. Pakai **teks konkret berbahasa Indonesia dari fakta aplikasi** dan hierarki visual yang jelas. **Jangan mengarang angka, alamat, telepon, atau email.**
 
-- **Cek dulu** apakah kolom alamat dan koordinat Customer sudah ada pada data pengguna dari tahap profil. Bila ada, gunakan. Bila belum, buat migrasi kecil seperlunya.
-- **Hapus bagian tambah atau isi alamat** di halaman order (pemilih wilayah, alamat detail, dan pemilih titik khusus order). **Komponen global yang masih dipakai tempat lain (profil, register) tidak boleh dihapus.** Kolom "catatan untuk Mitra" tetap ada.
-- **Tampilkan pratinjau alamat** dari profil di halaman order (wilayah lengkap, alamat detail, patokan, dan pratinjau titik lokasi) dengan tautan **"Ubah alamat di Profil"**.
-- **Backend mengambil alamat dari profil Customer** dan **mengabaikan** kolom alamat apa pun dari frontend. Alamat disalin sebagai **snapshot** ke order, sehingga perubahan profil tidak mengubah order lama.
-- **Penghitungan ETA dan pratinjau di checkout juga memakai koordinat profil di server**, bukan koordinat yang dikirim frontend.
-- **Alamat atau titik lokasi profil tidak lengkap:** order diblokir dengan pesan jelas dan tombol menuju profil. Pastikan **profil Customer dapat menetapkan titik lokasi** (geolokasi peramban sebagai titik awal yang bisa digeser). Bila belum ada, tambahkan dengan perubahan sekecil mungkin.
-- **Disarankan:** cegah pengubahan alamat profil selama ada order aktif, dengan penjelasan yang jelas. Jelaskan keputusannya di laporan.
+### 2.2 Bagian (Maksimal 4)
+1. **Hero:** nilai utama (jasa harian terdekat, harga diketahui di awal, bayar DP 40% atau tunai), tombol **Masuk**, **Daftar**, **Pasang Aplikasi**, dan adegan Three.js.
+2. **Cara kerja dan layanan:** empat langkah (cari terdekat, pesan dengan estimasi biaya, Mitra datang dan bekerja, selesai dengan bukti foto lalu ulasan) dan **tiga tingkat layanan beserta jenisnya** (Umum: kuli bangunan, kuli serabutan, kuli angkut. Menengah: perawatan dan pelayanan, supir kendaraan, servis elektronik dan mesin. Tinggi: kesehatan dan pelayanan, teknologi dan pemrograman, manajemen dan akuntansi).
+3. **Aman dan untuk Mitra:** verifikasi identitas (KTP dan selfie, ditinjau admin), DP ditahan platform, bukti foto, rating dan ulasan, ajakan menjadi Mitra, dan **pratinjau aplikasi** dari `desktop.png` dan `mobile.png` dengan tombol Pasang Aplikasi.
+4. **Footer:** tautan Masuk, Daftar, Syarat dan Ketentuan, dan info netral.
 
----
-
-## 4. Tahap C — Poin 3: Kompensasi Customer Tidak Ada di Lokasi (Versi Ringkas)
-
-### Latar Belakang
-Customer tidak bisa membatalkan setelah Mitra menerima order. Bila Mitra sudah tiba dan Customer tidak ada, Mitra rugi ongkos dan waktu. Fitur ini memberi kompensasi yang adil kepada Mitra.
-
-### Alur
-1. **Dalam perjalanan** → Mitra menekan **"Saya Sudah Tiba"** → status baru **Mitra tiba di lokasi (`partner_arrived`)**.
-   - Hanya berhasil bila Mitra **berada dalam radius lokasi order** (koordinat perangkat dan akurasinya dibandingkan dengan titik order; radius dapat dikonfigurasi, nilai awal sekitar 200 meter). Di luar radius atau lokasi tidak tersedia: tolak dengan penjelasan yang jelas.
-   - Catat waktu tiba, koordinat, dan jarak. **Mulai hitung mundur waktu tunggu** (dapat dikonfigurasi, nilai awal 15 menit). Untuk order terjadwal, hitungan dimulai pada waktu jadwal atau saat tiba, mana yang lebih akhir.
-   - **Customer diberi tahu realtime** bahwa Mitra sudah tiba.
-2. Dari status tiba di lokasi:
-   - Mitra bertemu Customer dan menekan **"Mulai Pekerjaan"** → **sedang diproses** (alur lama berlanjut). "Mulai Pekerjaan" kini hanya dari status tiba di lokasi. Sesuaikan data lama dan seeder agar order yang sedang dalam perjalanan tidak rusak.
-   - Customer menekan **"Saya sudah di lokasi"**: Mitra diberi tahu dan **klaim tidak dapat diajukan**.
-   - Setelah hitung mundur habis dan Customer tidak merespons: tombol **"Customer tidak ada di lokasi"** aktif bagi Mitra. Sebelum itu tombol terkunci dengan keterangan alasannya. **Saat klaim diajukan, cek ulang bahwa Mitra masih berada dalam radius lokasi.**
-3. **Klaim diajukan** → order **dibatalkan karena Customer tidak ada di lokasi** dan penyelesaian keuangan berjalan:
-   - **Order DP:** **kompensasi = persentase dari DP** (dapat dikonfigurasi, nilai awal 50% dari DP, tidak melebihi DP), **dikreditkan ke saldo Mitra lewat buku besar** dengan jenis entri tersendiri. **Sisa DP dikembalikan otomatis kepada Customer** (pengembalian dana parsial). Bila channel tidak mendukung pengembalian parsial, gunakan mekanisme cadangan proses manual yang sudah ada dan tandai jelas. Tentukan dan jelaskan perlakuan komisi atas kompensasi. Semua **idempoten**, tanpa kredit atau pengembalian ganda.
-   - **Order tunai:** dibatalkan **tanpa kompensasi**, dan alasan pembatalan dicatat sebagai Customer tidak ada di lokasi.
-4. **Pengaman agar dana tidak tertahan:** bila setelah hitung mundur habis tidak ada tindakan apa pun dalam batas waktu tambahan (dapat dikonfigurasi, misalnya 60 menit), order **dibatalkan otomatis tanpa kompensasi dan DP dikembalikan penuh**. Gunakan tugas terjadwal yang sudah ada.
-
-### Hal yang Sengaja Dilewati (Jangan Dibangun)
-Syarat foto bukti, jejak chat sebagai syarat klaim, mekanisme bantahan Customer, sengketa, perpanjangan waktu, dan penghitung pelanggaran. Fitur ini ditunda sampai panel Admin tersedia. Catat keterbatasan ini di laporan: **tanpa lapisan tersebut, kejujuran klaim hanya dijaga oleh radius lokasi dan waktu tunggu, dan lokasi dapat dipalsukan.**
-
-### Tampilan
-- **Customer:** spanduk menonjol saat Mitra tiba dengan **hitung mundur**, penjelasan konsekuensi (**nominal kompensasi bila order DP**, tanpa kompensasi bila tunai), tombol **"Saya sudah di lokasi"**, dan tombol chat. Setelah klaim: hasil yang jelas (dibatalkan, rincian kompensasi dan sisa DP yang dikembalikan).
-- **Mitra:** hitung mundur, tombol "Mulai Pekerjaan", tombol klaim yang terkunci dengan keterangan kapan aktif, **nominal kompensasi yang akan diterima**, dan **peringatan** bahwa klaim yang tidak benar dapat dikenai sanksi. Setelah klaim: hasil dan rincian kompensasi yang masuk saldo.
-- Status baru tampil di tab **"Dalam perjalanan"** pada riwayat kedua sisi dengan label jelas ("Mitra sudah tiba"). Perbarui semua tempat yang bergantung pada daftar status (tab, lencana, filter, tugas terjadwal, dan notifikasi).
-- Tampilkan **informasi kompensasi** di halaman order dan **perbarui syarat dan ketentuan** (tambah ketentuan waktu tunggu dan kompensasi, naikkan versi, catat bahwa isinya rancangan yang perlu ditinjau ahli hukum).
-- Notifikasi realtime untuk: Mitra tiba, Customer sudah di lokasi, dan klaim diproses. Payload tidak memuat data sensitif.
-
-### Konfigurasi
-Simpan di pengaturan aplikasi yang sudah ada: radius, waktu tunggu, persentase kompensasi, dan batas waktu tambahan. Sediakan **nilai kecil untuk pengujian cepat** dan jelaskan cara mengubahnya di laporan.
+### 2.3 Three.js
+- Adegan **bermakna** (pencarian jasa berbasis lokasi), misalnya papan peta bergaya dengan titik Customer dan beberapa titik Mitra yang **bereaksi terhadap pointer atau sentuhan**. Warna dan gaya dari `STYLE.md`.
+- **Wajib:** muat **malas (lazy) dan pecah kode** agar tidak membebani dashboard dan PWA. Batasi rasio piksel. Hentikan render saat tidak terlihat. **Bersihkan sumber daya (dispose)**. Hormati `prefers-reduced-motion`. Sediakan **cadangan statis** bila WebGL tidak tersedia. Teks dan tombol hero tidak boleh menunggu adegan. Stabil di ponsel dan tidak menghalangi gulir.
 
 ---
 
-## 5. Data Dummy dan Pengujian
+## 3. Tombol Pasang PWA
 
-**Seeder (tanpa merusak data yang ada, data rekaan):**
-- Mitra dengan beragam jenis entri buku besar (pemasukan order, komisi, penarikan berhasil dan gagal) agar halaman saldo terisi dan konsisten.
-- Customer dengan alamat dan titik lokasi lengkap di profil, dan satu dengan alamat tidak lengkap.
-- Order pada kondisi: dalam perjalanan, **Mitra tiba dengan hitung mundur berjalan**, **hitung mundur habis dan siap klaim**, **klaim DP selesai dengan kompensasi**, dan **klaim tunai tanpa kompensasi**.
-
-**Pengujian minimal:**
-- **Saldo:** tiga halaman dan detail menampilkan data yang benar, filter dan pencarian bekerja, total sama dengan buku besar, dan Mitra tidak melihat transaksi Mitra lain.
-- **Alamat:** halaman order tanpa formulir alamat, pratinjau dari profil, alamat tidak lengkap memblokir order, alamat dari frontend diabaikan, ETA memakai koordinat profil, dan order lama tidak berubah saat profil diperbarui.
-- **Kompensasi:** tiba ditolak di luar radius dan berhasil di dalam radius. Klaim terkunci sebelum waktu habis, terblokir bila Customer menyatakan sudah di lokasi, dan ditolak bila Mitra sudah menjauh. Klaim order DP memberi kompensasi ke saldo dan mengembalikan sisa DP (tanpa dobel), klaim order tunai dibatalkan tanpa kompensasi, dan tanpa tindakan order dibatalkan otomatis dengan DP kembali penuh.
-- **Regresi:** alur normal terima, tiba, mulai, selesai dengan bukti foto, pembayaran DP, pembatalan, penolakan, penarikan, chat, dan webhook **tetap berfungsi**. Tidak ada error di console browser maupun log Laravel.
+- **Prasyarat:** periksa `manifest.json`, `sw.js`, dan `pwa.js` yang ada. Bila belum lengkap, lengkapi seperlunya dengan nama berkas itu.
+- **Chromium (Android dan desktop):** tangkap `beforeinstallprompt` **sedini mungkin di `pwa.js`** (bisa terjadi sebelum landing dimuat), tampilkan tombol **"Pasang Aplikasi"**, panggil prompt saat diklik, dan sembunyikan setelah `appinstalled`.
+- **Safari iOS:** tidak ada prompt otomatis, jadi tombol membuka **panduan singkat** (Bagikan lalu Tambah ke Layar Utama).
+- **Sudah terpasang atau mode standalone:** sembunyikan tombol. **Peramban tidak mendukung:** sembunyikan tanpa error.
+- **Screenshot:** cari `desktop.png` dan `mobile.png` di project (jangan membuat gambar palsu, laporkan bila tidak ada). Daftarkan di `manifest.json` pada `screenshots` dengan `form_factor` **wide** (desktop) dan **narrow** (mobile), lengkap `sizes`, `type`, dan `label`. Periksa ukuran terhadap syarat peramban. Bila tidak memenuhi, laporkan dan buat salinan yang memenuhi **tanpa menimpa berkas asli**. Pakai gambar yang sama (versi dioptimalkan) di bagian pratinjau landing.
 
 ---
 
-## 6. Laporan dan Checklist
+## 4. Pengujian, Laporan, dan Checklist
 
-**Perbarui laporan penyempurnaan** (ubah status poin 2, 3, dan 6 serta tambahkan penjelasan, tanpa menghapus isi lama). Isinya singkat dan jujur: status tiap tahap dan hash commit, daftar file baru dan yang diubah beserta alasannya, keputusan desain (misalnya perlakuan komisi atas kompensasi dan keputusan ubah alamat saat order aktif), nilai konfigurasi dan cara mengubahnya, hasil pengujian dan regresi, serta keterbatasan. **Jangan menyertakan rahasia atau data pribadi asli.**
+**Uji minimal:**
+- Login lalu tutup dan buka lagi aplikasi (browser dan PWA, komputer dan ponsel): langsung ke dashboard sesuai peran, tanpa kilatan layar. Sesi bertahan sesuai 30 hari (uji dengan menurunkan umur sesi sementara).
+- Logout: browser ke landing page, PWA ke form login. Logout tersinkron ke tab lain. Ganti password menutup sesi lain.
+- Permintaan tanpa CSRF, dari asal tidak terdaftar, atau tanpa sesi ditolak. Pengguna tidak bisa membuka halaman peran lain.
+- Chat dan notifikasi realtime, berkas privat, login Google, order, dan pembayaran tetap berfungsi.
+- Landing: 3 sampai 4 bagian, isi nyata, adegan Three.js interaktif dan lancar, cadangan statis dan mode gerak berkurang berfungsi, dashboard tidak melambat.
+- Tombol pasang: berfungsi di Chromium, panduan di iOS, hilang saat standalone, dan dialog pemasangan memuat screenshot.
+- Regresi fitur lain, tanpa error di console browser maupun log Laravel.
+
+**`REPORT.md` (wajib, berisi hasil akhir):** tabel status tiap butir (selesai, sebagian, atau ditunda dengan alasan), hash commit, **topologi akses dan konfigurasi cookie akhir**, daftar file baru dan yang diubah, dampak ke fitur lain, hasil pengujian, konsep adegan Three.js dan ukuran paketnya, hasil audit PWA, serta keterbatasan. **Tanpa rahasia atau data pribadi asli.**
 
 **Checklist:**
-- [ ] Semua instruksi, laporan sebelumnya, dan kode yang ada sudah dibaca dan dipakai ulang.
-- [ ] **Poin 6:** saldo Mitra memiliki Ringkasan, Dana Masuk, Dana Keluar, dan detail transaksi yang rinci, konsisten dengan buku besar, dengan filter, pencarian, dan pagination.
-- [ ] **Poin 2:** alamat order dari profil sebagai snapshot, formulir alamat di order dihapus, pratinjau dan tautan ke profil ada, alamat tidak lengkap memblokir order, dan ETA memakai koordinat profil di server.
-- [ ] **Poin 3:** status "Mitra tiba di lokasi", cek radius, hitung mundur, klaim setelah waktu habis, kompensasi DP ke saldo Mitra, pengembalian sisa DP, kasus tunai tanpa kompensasi, dan pembatalan otomatis tanpa tindakan berjalan serta idempoten.
-- [ ] Syarat dan ketentuan diperbarui dengan versi baru, dan informasi kompensasi tampil di halaman order.
-- [ ] Fitur lain tidak terganggu, seeder berjalan tanpa error, dan tidak ada error di console browser maupun log Laravel.
-- [ ] Setiap tahap di-commit terpisah, tanpa push atau merge ke `main`.
-- [ ] Laporan penyempurnaan sudah diperbarui.
+- [ ] Sesi cookie 30 hari (`HttpOnly`, `Secure`, `SameSite`), tanpa token di localStorage, dengan CSRF dan CORS daftar putih.
+- [ ] Frontend dan API satu situs (atau dilaporkan bila tidak bisa).
+- [ ] Pengguna login langsung ke dashboard sesuai peran. Setelah logout: landing di browser, form login di PWA.
+- [ ] Realtime, berkas privat, Google, order, dan pembayaran tetap berfungsi.
+- [ ] Landing 3 sampai 4 bagian sesuai `STYLE.md`, isi nyata, Three.js interaktif dengan lazy load dan cadangan.
+- [ ] Tombol pasang PWA berfungsi dan screenshot terdaftar di manifest.
+- [ ] Fitur lain tidak terganggu, tanpa push atau merge ke `main`.
+- [ ] `REPORT.md` berisi hasil akhir.
