@@ -508,7 +508,7 @@ class PartnerOrderController extends Controller
                 'latitude' => $order->location_latitude,
                 'longitude' => $order->location_longitude,
                 'maps_url' => $order->location_latitude
-                    ? "https://www.google.com/maps/search/?api=1&query={$order->location_latitude},{$order->location_longitude}"
+                    ? "https://www.google.com/maps?q={$order->location_latitude},{$order->location_longitude}"
                     : null,
             ] : [
                 'province_name' => $order->location_province_name,
@@ -580,7 +580,7 @@ class PartnerOrderController extends Controller
             'label' => $label,
             'distance_km' => round($estimatedKm, 1),
             'is_estimate' => true,
-            'maps_url' => "https://www.google.com/maps/dir/?api=1&destination={$order->location_latitude},{$order->location_longitude}",
+            'maps_url' => "https://www.google.com/maps?q={$order->location_latitude},{$order->location_longitude}",
         ];
     }
 

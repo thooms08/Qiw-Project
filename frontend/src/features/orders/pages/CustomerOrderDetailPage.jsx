@@ -736,7 +736,7 @@ export default function CustomerOrderDetailPage() {
             </p>
             {order.location.latitude && (
               <a
-                href={`https://www.google.com/maps/search/?api=1&query=${order.location.latitude},${order.location.longitude}`}
+                href={`https://www.google.com/maps?q=${order.location.latitude},${order.location.longitude}`}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-link hover:underline"

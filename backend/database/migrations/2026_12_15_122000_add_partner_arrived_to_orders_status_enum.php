@@ -11,6 +11,11 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // SQLite (used in tests) does not support MODIFY COLUMN — skip safely.
+        if (DB::getDriverName() === 'sqlite') {
+            return;
+        }
+
         DB::statement("
             ALTER TABLE orders
             MODIFY COLUMN status ENUM(
@@ -31,6 +36,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::getDriverName() === 'sqlite') {
+            return;
+        }
+
         DB::statement("
             ALTER TABLE orders
             MODIFY COLUMN status ENUM(

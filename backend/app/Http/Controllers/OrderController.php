@@ -16,6 +16,7 @@ use App\Services\OrderStateService;
 use App\Services\XenditService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -664,7 +665,7 @@ class OrderController extends Controller
                     'created_at' => $order->review->reply->created_at?->toISOString(),
                 ] : null,
             ] : null,
-            'can_review' => $order->customer_id === auth()->id()
+            'can_review' => $order->customer_id === Auth::id()
                 && $order->status === 'completed'
                 && $order->review === null,
         ];
@@ -703,7 +704,7 @@ class OrderController extends Controller
             'label' => $label,
             'distance_km' => round($estimatedKm, 1),
             'is_estimate' => true,
-            'maps_url' => "https://www.google.com/maps/dir/?api=1&destination={$order->location_latitude},{$order->location_longitude}",
+            'maps_url' => "https://www.google.com/maps?q={$order->location_latitude},{$order->location_longitude}",
         ];
     }
 
