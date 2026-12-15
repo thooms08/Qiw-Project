@@ -8,6 +8,7 @@ import PriceSummary from '../components/PriceSummary';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
 import Input from '../../../components/ui/Input';
 import Alert from '../../../components/ui/Alert';
+import MapPicker from '../../../components/ui/MapPicker';
 import { formatRupiah, UNIT_LABELS } from '../../../lib/format';
 
 const UNIT_OPTIONS = [
@@ -467,22 +468,35 @@ export default function OrderCheckoutPage() {
           {locationLoading ? (
             <div className="h-14 animate-pulse rounded-btn bg-surface" />
           ) : customerLocation?.is_complete ? (
-            <div className="flex items-start gap-2 rounded-btn bg-green-50 p-3">
-              <MapPin size={16} strokeWidth={2} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-ink-900">
-                  {customerLocation.address_detail}
-                  {customerLocation.landmark ? ` (${customerLocation.landmark})` : ''}
-                </p>
-                <p className="mt-0.5 text-xs text-ink-500">
-                  {[customerLocation.village_name, customerLocation.district_name, customerLocation.regency_name, customerLocation.province_name]
-                    .filter(Boolean)
-                    .join(', ')}
-                </p>
-                <p className="mt-0.5 text-xs text-ink-400">
-                  Koordinat: {customerLocation.latitude?.toFixed(5)}, {customerLocation.longitude?.toFixed(5)}
-                </p>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-start gap-2 rounded-btn bg-green-50 p-3">
+                <MapPin size={16} strokeWidth={2} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-ink-900">
+                    {customerLocation.address_detail}
+                    {customerLocation.landmark ? ` (${customerLocation.landmark})` : ''}
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-500">
+                    {[customerLocation.village_name, customerLocation.district_name, customerLocation.regency_name, customerLocation.province_name]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-400">
+                    Koordinat: {customerLocation.latitude?.toFixed(5)}, {customerLocation.longitude?.toFixed(5)}
+                  </p>
+                </div>
               </div>
+
+              {/* Mini-map read-only — konfirmasi visual titik lokasi */}
+              {customerLocation.latitude != null && customerLocation.longitude != null && (
+                <MapPicker
+                  lat={customerLocation.latitude}
+                  lng={customerLocation.longitude}
+                  onChange={null}
+                  height="200px"
+                  disabled
+                />
+              )}
             </div>
           ) : (
             <div className="flex items-start gap-2 rounded-btn bg-brand-light p-3">

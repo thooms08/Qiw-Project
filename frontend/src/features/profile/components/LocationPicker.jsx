@@ -1,47 +1,20 @@
-import { useEffect, useState } from 'react';
-import { Crosshair, MapPin } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import RegionSelect from './RegionSelect';
 import Input from '../../../components/ui/Input';
+import MapPicker from '../../../components/ui/MapPicker';
 
 /**
  * Komponen pengisian lokasi Customer:
  * - RegionSelect bertingkat (provinsi → kab/kota → kecamatan → kelurahan)
  * - Input alamat detail dan patokan
- * - Tombol "Gunakan lokasi saat ini" untuk mengisi koordinat via Geolocation API
- * - Koordinat lat/lng tersimpan sebagai angka
+ * - MapPicker interaktif: ketuk peta / seret pin / tombol "Lokasi saya" → isi koordinat
  */
 export default function LocationPicker({
   value,
   onChange,
   errors = {},
 }) {
-  const [geoLoading, setGeoLoading] = useState(false);
-  const [geoError, setGeoError] = useState('');
-
   const set = (patch) => onChange({ ...value, ...patch });
-
-  const handleGeolocate = () => {
-    if (!navigator.geolocation) {
-      setGeoError('Perangkat tidak mendukung geolokasi.');
-      return;
-    }
-    setGeoLoading(true);
-    setGeoError('');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        set({
-          location_latitude: pos.coords.latitude,
-          location_longitude: pos.coords.longitude,
-        });
-        setGeoLoading(false);
-      },
-      () => {
-        setGeoError('Izin lokasi ditolak atau tidak tersedia. Aktifkan lokasi perangkat.');
-        setGeoLoading(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000 },
-    );
-  };
 
   const hasCoords = value?.location_latitude != null && value?.location_longitude != null;
 
@@ -100,31 +73,29 @@ export default function LocationPicker({
         error={errors.location_landmark}
       />
 
-      {/* Koordinat — tombol geolokasi */}
+      {/* Peta interaktif — pin lokasi */}
       <div>
         <p className="mb-1.5 text-sm font-semibold text-ink-700">
           Titik lokasi <span className="text-brand">*</span>
         </p>
-        <button
-          type="button"
-          onClick={handleGeolocate}
-          disabled={geoLoading}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-btn border border-line bg-canvas text-sm font-semibold text-ink-700 transition-colors hover:bg-link-light hover:text-link-dark disabled:opacity-50"
-        >
-          <Crosshair size={16} strokeWidth={1.75} aria-hidden="true" />
-          {geoLoading ? 'Mendapatkan lokasi...' : 'Gunakan lokasi saat ini'}
-        </button>
+        <p className="mb-2 text-xs text-ink-500">
+          Ketuk peta, seret pin, atau gunakan tombol lokasi di sudut kanan bawah peta untuk menentukan titik tepat rumah/tempat kamu.
+        </p>
+
+        <MapPicker
+          lat={value?.location_latitude ?? null}
+          lng={value?.location_longitude ?? null}
+          onChange={(lat, lng) => set({ location_latitude: lat, location_longitude: lng })}
+          height="300px"
+        />
 
         {hasCoords && (
           <div className="mt-2 flex items-center gap-2 rounded-btn bg-green-50 px-3 py-2 text-xs text-success">
             <MapPin size={13} strokeWidth={2} aria-hidden="true" />
-            Koordinat tersimpan: {value.location_latitude?.toFixed(5)}, {value.location_longitude?.toFixed(5)}
+            Pin tersimpan: {value.location_latitude?.toFixed(6)}, {value.location_longitude?.toFixed(6)}
           </div>
         )}
 
-        {geoError && (
-          <p className="mt-1 text-xs text-danger">{geoError}</p>
-        )}
         {errors.location_latitude && (
           <p className="mt-1 text-xs text-danger">{errors.location_latitude}</p>
         )}
