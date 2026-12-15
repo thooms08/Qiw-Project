@@ -22,6 +22,7 @@ import HoverInputField from '../features/auth/components/HoverInputField';
 import GoogleButton, { OrDivider } from '../features/auth/components/GoogleButton';
 import { useAuth } from '../features/auth/AuthContext';
 import { loginRequest } from '../features/auth/api';
+import { useLoginThrottle } from '../features/auth/useLoginThrottle';
 
 const TYPING_WORDS = [
   'Tukang Bangunan',
@@ -50,6 +51,7 @@ export default function Login() {
   const navigate = useNavigate();
   const { login } = useAuth();
   const reduceMotion = useReducedMotion();
+  const { isLocked, secondsLeft, attemptsLeft, recordFailure, resetAttempts } = useLoginThrottle();
 
   const [form, setForm] = useState({ identifier: '', password: '' });
   const [fieldErrors, setFieldErrors] = useState({});
@@ -98,6 +100,9 @@ export default function Login() {
     setGeneralError('');
     setFieldErrors({});
 
+    // Blokir submit jika sedang dalam masa tunggu
+    if (isLocked) return;
+
     const errors = {};
     const identifierErr = validateField('identifier', form.identifier);
     const passwordErr = validateField('password', form.password);
@@ -121,6 +126,7 @@ export default function Login() {
         identifier: form.identifier.trim(),
         password: form.password,
       });
+      resetAttempts();
       login(data.user, data.token);
       const target =
         data.user.role === 'admin'
@@ -134,6 +140,8 @@ export default function Login() {
       const serverErrors = err.response?.data?.errors;
 
       if (status === 422 && serverErrors) {
+        // Credential salah — catat percobaan gagal
+        recordFailure();
         const mapped = {};
         for (const [key, messages] of Object.entries(serverErrors)) {
           mapped[key] = Array.isArray(messages) ? messages[0] : messages;
@@ -242,7 +250,7 @@ export default function Login() {
 
           {/* Alert error umum */}
           <AnimatePresence>
-            {generalError && (
+            {generalError && !isLocked && (
               <motion.div
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -250,6 +258,45 @@ export default function Login() {
                 className="mt-5"
               >
                 <Alert variant="error">{generalError}</Alert>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Banner lockout — muncul saat terkunci */}
+          <AnimatePresence>
+            {isLocked && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.97 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.97 }}
+                transition={{ duration: 0.2 }}
+                className="mt-5 flex flex-col items-center gap-2 rounded-2xl bg-brand-light px-5 py-4 text-center"
+                role="alert"
+                aria-live="polite"
+              >
+                <p className="text-sm font-bold text-danger">Terlalu banyak percobaan gagal</p>
+                <p className="text-xs text-ink-700">
+                  Kamu bisa mencoba lagi dalam
+                </p>
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-brand text-xl font-extrabold tabular-nums text-white shadow-sm">
+                  {secondsLeft}
+                </div>
+                <p className="text-xs text-ink-500">detik</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Peringatan sisa percobaan (muncul saat 1–2 percobaan tersisa, belum locked) */}
+          <AnimatePresence>
+            {!isLocked && attemptsLeft <= 2 && attemptsLeft > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="mt-4 rounded-2xl bg-accent-light px-4 py-3 text-xs font-medium text-accent-dark"
+                role="alert"
+              >
+                Peringatan: {attemptsLeft === 1 ? 'Satu' : 'Dua'} percobaan lagi sebelum login dikunci sementara.
               </motion.div>
             )}
           </AnimatePresence>
@@ -327,9 +374,10 @@ export default function Login() {
                 variant="primary"
                 fullWidth
                 isLoading={isSubmitting}
+                disabled={isLocked || isSubmitting}
                 className="shadow-sm transition-shadow hover:shadow-float"
               >
-                Masuk sekarang
+                {isLocked ? `Tunggu ${secondsLeft} detik...` : 'Masuk sekarang'}
               </Button>
             </motion.div>
           </motion.form>
