@@ -54,6 +54,7 @@ export default function Login() {
   const { isLocked, secondsLeft, attemptsLeft, recordFailure, resetAttempts } = useLoginThrottle();
 
   const [form, setForm] = useState({ identifier: '', password: '' });
+  const [remember, setRemember] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [generalError, setGeneralError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -125,9 +126,10 @@ export default function Login() {
       const data = await loginRequest({
         identifier: form.identifier.trim(),
         password: form.password,
+        remember,
       });
       resetAttempts();
-      login(data.user, data.token);
+      login(data.user, data.token, data.expires_at);
       const target =
         data.user.role === 'admin'
           ? '/admin'
@@ -369,6 +371,23 @@ export default function Login() {
               whileTap={reduceMotion ? undefined : { scale: 0.98 }}
               className="mt-2"
             >
+              {/* Checkbox ingat saya */}
+              <label className="mb-3 flex cursor-pointer items-center gap-3">
+                <div className="relative flex shrink-0 items-center justify-center">
+                  <input
+                    type="checkbox"
+                    id="remember"
+                    checked={remember}
+                    onChange={(e) => setRemember(e.target.checked)}
+                    className="h-5 w-5 cursor-pointer rounded accent-brand"
+                  />
+                </div>
+                <div>
+                  <span className="text-sm font-semibold text-ink-900">Ingat saya selama 30 hari</span>
+                  <p className="text-xs text-ink-500">Jika tidak dicentang, sesi berakhir dalam 24 jam.</p>
+                </div>
+              </label>
+
               <Button
                 type="submit"
                 variant="primary"

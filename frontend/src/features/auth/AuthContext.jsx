@@ -22,18 +22,35 @@ export function AuthProvider({ children }) {
       return;
     }
 
+    // Cek apakah token sudah kedaluwarsa secara lokal sebelum hit server
+    const expiresAt = localStorage.getItem('auth_token_expires_at');
+    if (expiresAt && Date.now() > new Date(expiresAt).getTime()) {
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('auth_token_expires_at');
+      localStorage.removeItem('auth_user');
+      setUser(null);
+      setIsLoading(false);
+      return;
+    }
+
     getMeRequest()
       .then((userData) => setUser(userData))
       .catch(() => {
         localStorage.removeItem('auth_token');
+        localStorage.removeItem('auth_token_expires_at');
         localStorage.removeItem('auth_user');
         setUser(null);
       })
       .finally(() => setIsLoading(false));
   }, []);
 
-  const login = useCallback((userData, token) => {
+  const login = useCallback((userData, token, expiresAt) => {
     localStorage.setItem('auth_token', token);
+    if (expiresAt) {
+      localStorage.setItem('auth_token_expires_at', expiresAt);
+    } else {
+      localStorage.removeItem('auth_token_expires_at');
+    }
     localStorage.setItem('auth_user', JSON.stringify(userData));
     setUser(userData);
   }, []);
@@ -45,6 +62,7 @@ export function AuthProvider({ children }) {
       // Tetap bersihkan sisi client meski request gagal
     } finally {
       localStorage.removeItem('auth_token');
+      localStorage.removeItem('auth_token_expires_at');
       localStorage.removeItem('auth_user');
       setUser(null);
     }

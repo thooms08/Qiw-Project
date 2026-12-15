@@ -15,6 +15,7 @@ class AuthController extends Controller
     /**
      * Login pengguna dan kembalikan Sanctum token.
      * Field `identifier` menerima email ATAU username (case-insensitive).
+     * Field `remember` (boolean, opsional): true = token berlaku 30 hari, false = 24 jam.
      */
     public function login(Request $request): JsonResponse
     {
@@ -22,6 +23,7 @@ class AuthController extends Controller
             [
                 'identifier' => ['required', 'string', 'max:150'],
                 'password' => ['required', 'string'],
+                'remember' => ['boolean'],
             ],
             [
                 'identifier.required' => 'Email atau username wajib diisi.',
@@ -78,7 +80,11 @@ class AuthController extends Controller
         // Hapus token lama (single-session per perangkat)
         $user->tokens()->delete();
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+        // remember=true → 30 hari, remember=false/tidak dikirim → 24 jam
+        $remember = (bool) ($credentials['remember'] ?? false);
+        $expiresAt = $remember ? now()->addDays(30) : now()->addHours(24);
+
+        $token = $user->createToken('auth_token', ['*'], $expiresAt)->plainTextToken;
 
         return response()->json([
             'user' => [
@@ -88,6 +94,7 @@ class AuthController extends Controller
                 'role' => $user->role->value,
             ],
             'token' => $token,
+            'expires_at' => $expiresAt->toISOString(),
         ]);
     }
 
