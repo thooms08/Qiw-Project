@@ -1,8 +1,10 @@
 {
-  "name": "QIW — Jasa Harian On-Demand",
+  "name": "QIW - Jasa Harian On-Demand",
   "short_name": "QIW",
   "description": "Temukan dan pesan tenaga harian terpercaya di dekat lokasi kamu.",
   "start_url": "/",
+  "scope": "/",
+  "id": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "theme_color": "#E5322D",
@@ -34,6 +36,5 @@
       "purpose": "maskable"
     }
   ],
-  "screenshots": [],
   "categories": ["business", "productivity"]
 }

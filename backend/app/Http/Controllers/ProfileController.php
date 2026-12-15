@@ -281,6 +281,8 @@ class ProfileController extends Controller
             'email' => $user->email,
             'role' => $user->role->value,
             'photo_url' => $user->photoUrl(),
+            'has_password' => (bool) $user->has_password,
+            'google_linked' => ! empty($user->google_id),
             'username_changed_count' => $user->username_changed_count,
             // Nomor WhatsApp: hanya tampilkan ke pemilik
             'phone_whatsapp' => $user->formattedPhone(),

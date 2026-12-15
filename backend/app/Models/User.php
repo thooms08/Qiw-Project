@@ -39,6 +39,7 @@ class User extends Authenticatable
             'role' => Role::class,
             'username_changed_count' => 'integer',
             'is_suspended' => 'boolean',
+            'has_password' => 'boolean',
             'suspended_at' => 'datetime',
             'location_latitude' => 'float',
             'location_longitude' => 'float',

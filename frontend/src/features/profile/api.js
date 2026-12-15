@@ -45,6 +45,12 @@ export async function updatePasswordRequest(payload) {
   return data;
 }
 
+/** Buat password pertama untuk akun Google (tanpa password lama). */
+export async function setPasswordRequest(payload) {
+  const { data } = await api.patch('/profile/set-password', payload);
+  return data;
+}
+
 /**
  * Unggah/ganti foto profil.
  * @param {File} file

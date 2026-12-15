@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
-import { updatePasswordRequest } from '../api';
+import { setPasswordRequest, updatePasswordRequest } from '../api';
 import Alert from '../../../components/ui/Alert';
 
 function strength(pwd) {
@@ -15,8 +15,12 @@ function strength(pwd) {
 const STRENGTH_LABEL = ['', 'Lemah', 'Cukup', 'Kuat', 'Sangat kuat'];
 const STRENGTH_COLOR = ['', 'bg-brand', 'bg-accent', 'bg-link', 'bg-success'];
 
-/** Form ganti password dengan indikator kekuatan dan show/hide. */
-export default function PasswordForm({ onSuccess }) {
+/**
+ * Form ganti password dengan indikator kekuatan dan show/hide.
+ * mode="set": untuk akun Google yang belum punya password (tanpa password lama).
+ */
+export default function PasswordForm({ onSuccess, mode = 'change' }) {
+  const isSet = mode === 'set';
   const [form, setForm] = useState({ current_password: '', password: '', password_confirmation: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [generalError, setGeneralError] = useState('');
@@ -38,7 +42,7 @@ export default function PasswordForm({ onSuccess }) {
     setFieldErrors({});
 
     const errors = {};
-    if (!form.current_password) errors.current_password = 'Masukkan password saat ini.';
+    if (!isSet && !form.current_password) errors.current_password = 'Masukkan password saat ini.';
     if (!form.password) errors.password = 'Masukkan password baru.';
     else if (form.password.length < 8) errors.password = 'Password baru minimal 8 karakter.';
     if (form.password !== form.password_confirmation)
@@ -47,7 +51,9 @@ export default function PasswordForm({ onSuccess }) {
 
     setSaving(true);
     try {
-      const { message } = await updatePasswordRequest(form);
+      const { message } = isSet
+        ? await setPasswordRequest({ password: form.password, password_confirmation: form.password_confirmation })
+        : await updatePasswordRequest(form);
       setForm({ current_password: '', password: '', password_confirmation: '' });
       onSuccess?.(message);
     } catch (err) {
@@ -100,7 +106,7 @@ export default function PasswordForm({ onSuccess }) {
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       {generalError && <Alert variant="error">{generalError}</Alert>}
 
-      <PasswordInput id="cur-pwd" field="current_password" label="Password saat ini" showKey="current" />
+      {!isSet && <PasswordInput id="cur-pwd" field="current_password" label="Password saat ini" showKey="current" />}
       <PasswordInput id="new-pwd" field="password" label="Password baru" showKey="new" />
 
       {/* Indikator kekuatan */}
@@ -124,7 +130,9 @@ export default function PasswordForm({ onSuccess }) {
 
       <div className="flex items-center gap-2 rounded-btn bg-link-light px-3 py-2.5 text-xs font-medium text-link-dark">
         <ShieldCheck size={15} strokeWidth={2} aria-hidden="true" />
-        Setelah berhasil, semua sesi di perangkat lain akan diakhiri.
+        {isSet
+          ? 'Setelah dibuat, kamu bisa masuk dengan Google maupun email dan password.'
+          : 'Setelah berhasil, semua sesi di perangkat lain akan diakhiri.'}
       </div>
 
       <button
@@ -132,7 +140,7 @@ export default function PasswordForm({ onSuccess }) {
         disabled={saving}
         className="h-11 rounded-btn bg-brand px-6 text-sm font-semibold text-white transition-all hover:bg-brand-hover active:scale-95 disabled:opacity-50 self-start"
       >
-        {saving ? 'Menyimpan...' : 'Ubah password'}
+        {saving ? 'Menyimpan...' : isSet ? 'Buat password' : 'Ubah password'}
       </button>
     </form>
   );

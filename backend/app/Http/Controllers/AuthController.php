@@ -194,6 +194,7 @@ class AuthController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'role' => $user->role->value,
+            'has_password' => (bool) $user->has_password,
         ]);
     }
 }

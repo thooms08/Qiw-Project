@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { CheckCircle, LogOut, MapPin, Shield, User } from 'lucide-react';
 import { useAuth } from '../../../features/auth/AuthContext';
@@ -40,6 +40,8 @@ function Toast({ message, onClose }) {
 
 export default function CustomerProfilePage() {
   const navigate = useNavigate();
+  const routerLocation = useLocation();
+  const notice = routerLocation.state?.notice ?? '';
   const { user: authUser, logout } = useAuth();
   const { profile, setProfile, loading, error, load } = useProfile();
   const [toast, setToast] = useState('');
@@ -200,6 +202,13 @@ export default function CustomerProfilePage() {
     <div className="mx-auto max-w-2xl px-4 pb-28 pt-6 md:px-6 lg:px-8">
       <h1 className="mb-6 text-xl font-extrabold tracking-tight text-ink-900">Profil kamu</h1>
 
+      {notice && (
+        <div role="status" className="mb-4 flex items-start gap-2.5 rounded-2xl bg-accent-light px-4 py-3 text-sm font-medium text-accent-dark">
+          <MapPin size={16} strokeWidth={2} className="mt-0.5 shrink-0" aria-hidden="true" />
+          {notice}
+        </div>
+      )}
+
       <div className="flex flex-col gap-4">
         {/* Ringkasan */}
         <div className="flex items-center gap-4 rounded-2xl bg-canvas p-5 shadow-sm">
@@ -294,7 +303,8 @@ export default function CustomerProfilePage() {
         {/* Password */}
         <ProfileSection title="Keamanan akun" hideFooter>
           <PasswordForm
-            onSuccess={(msg) => { showToast(msg); }}
+            mode={profile?.has_password === false ? 'set' : 'change'}
+            onSuccess={(msg) => { showToast(msg); load(); }}
           />
         </ProfileSection>
 

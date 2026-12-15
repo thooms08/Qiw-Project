@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './features/auth/AuthContext';
 import { useEffect, useState } from 'react';
 import RequireAuth from './features/auth/RequireAuth';
 import Login from './auth/Login';
+import GoogleCallback from './auth/GoogleCallback';
 import RegisterCustomer from './auth/RegisterCustomer';
 import RegisterPartner from './auth/RegisterPartner';
 import CustomerLayout from './customer/CustomerLayout';
@@ -42,6 +43,7 @@ import AdminRefundsPage from './features/admin/pages/AdminRefundsPage';
 import AdminSettingsPage from './features/admin/pages/AdminSettingsPage';
 import AdminAuditPage from './features/admin/pages/AdminAuditPage';
 import AdminWithdrawalsPage from './features/admin/pages/AdminWithdrawalsPage';
+import PwaPrompt from './components/ui/PwaPrompt';
 
 function RootRedirect() {
   const { user, isLoading } = useAuth();
@@ -59,6 +61,7 @@ export default function App() {
         <Routes>
           {/* Halaman publik */}
           <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+          <Route path="/auth/google/callback" element={<GoogleCallback />} />
           <Route path="/daftar" element={<GuestOnly><RegisterCustomer /></GuestOnly>} />
           <Route path="/daftar-mitra" element={<RegisterPartner />} />
 
@@ -152,6 +155,7 @@ export default function App() {
           <Route path="*" element={<RootRedirect />} />
         </Routes>
       </AuthProvider>
+      <PwaPrompt />
     </BrowserRouter>
   );
 }

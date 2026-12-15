@@ -15,6 +15,41 @@ use Illuminate\Validation\Rules\Password;
  */
 class ProfilePasswordController extends Controller
 {
+    /**
+     * Buat password pertama untuk akun yang daftar lewat Google (tanpa password lama).
+     */
+    public function set(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->has_password) {
+            return response()->json([
+                'message' => 'Akun ini sudah memiliki password. Gunakan menu ubah password.',
+            ], 422);
+        }
+
+        if (RateLimiter::tooManyAttempts('password-set:'.$user->id, 5)) {
+            return response()->json(['message' => 'Terlalu banyak percobaan. Tunggu beberapa menit.'], 429);
+        }
+        RateLimiter::hit('password-set:'.$user->id, 300);
+
+        $request->validate([
+            'password' => ['required', 'string', 'confirmed', Password::min(8)],
+        ], [
+            'password.confirmed' => 'Konfirmasi password belum sama.',
+            'password.min' => 'Password minimal 8 karakter.',
+        ]);
+
+        $user->forceFill([
+            'password' => $request->input('password'),
+            'has_password' => true,
+        ])->save();
+
+        ProfileChangeLog::record($user->id, 'password', null, 'set', $request->ip());
+
+        return response()->json(['message' => 'Password berhasil dibuat. Sekarang kamu juga bisa masuk dengan email dan password.']);
+    }
+
     public function update(Request $request): JsonResponse
     {
         if (RateLimiter::tooManyAttempts('password-change:'.$request->user()->id, 5)) {

@@ -1180,3 +1180,90 @@ Semua endpoint di bawah middleware `['auth:sanctum', 'role:admin']` dengan prefi
 ---
 
 *Laporan Fitur Admin ditulis 12 Desember 2026.*
+
+---
+
+# TAHAP 3 (LANJUTAN): Kelola Layanan Mitra, PWA, dan Login Google
+
+Branch: `continue`. Melanjutkan butir yang tertunda di `INSTRUCTION-CONTINUE.md` (5.1, 5.2, dan 4).
+
+## L.1 Ringkasan Per Butir
+
+| Butir | Status | Hasil |
+|---|---|---|
+| **5.1** Kelola Layanan (CRUD) Mitra | Selesai | Pilih jenis layanan di form (sesuai tingkat risiko Mitra), unggah dan hapus foto, batas 10 layanan dengan tombol "Lihat semua" |
+| **5.2** PWA | Selesai | Manifest, service worker, pendaftaran, ikon, halaman offline, banner pasang aplikasi dan pembaruan versi |
+| **4** Login dan daftar Google (Customer) | Selesai di kode | Alur OAuth penuh dengan state CSRF dan kode sekali pakai. Perlu mengisi kredensial Google di `.env` |
+| Dokumentasi | Selesai | `API.md` dibuat |
+
+## L.2 Butir 5.1: Kelola Layanan Mitra
+
+**Backend**
+
+- `PartnerServiceController` mendapat endpoint baru `GET /api/partner/my-services/types` yang hanya mengembalikan jenis layanan dengan risiko kategori sama atau lebih rendah dari risiko Mitra. Respons juga memuat `default_service_type` (jenis pekerjaan saat mendaftar) untuk pilihan awal.
+- Area layanan bawaan kini memakai kabupaten/kota domisili Mitra (sebelumnya memakai kolom `city` yang tidak ada di profil).
+- Layanan baru selalu nonaktif sampai Mitra menayangkannya.
+
+**Frontend (`ServicesPage.jsx`)**
+
+- Form tambah punya pilihan **jenis layanan** berbentuk chip. Perbaikan atas pintasan lama yang mengambil jenis dari layanan pertama, yang tidak bekerja untuk Mitra baru tanpa layanan.
+- Satuan tarif memakai segmented control (bukan `<select>` bawaan).
+- Komponen `PhotoManager` di panel edit: unggah (JPG, PNG, WebP, maks 2 MB, maks 5 foto, konversi WebP di server) dan hapus. Setelah layanan dibuat, panel edit terbuka otomatis supaya Mitra langsung menambah foto.
+- Muat ulang daftar setelah unggah foto berjalan senyap (tanpa kerangka loading) agar panel tidak menutup.
+
+**Pengujian:** `PartnerServiceCrudTest` (6 tes): daftar jenis sesuai risiko, buat layanan nonaktif, tolak jenis di atas risiko, wajib pilih jenis, ubah dan hapus, dan isolasi antar Mitra (Mitra lain mendapat 404).
+
+## L.3 Butir 5.2: PWA
+
+| Berkas | Fungsi |
+|---|---|
+| `frontend/public/manifest.json` | Nama, ikon, tema merah brand, `display: standalone`. Nama diperbaiki (sebelumnya rusak karena encoding em-dash) |
+| `frontend/public/sw.js` | Cache-first untuk `/assets/` berhash, network-first untuk navigasi dengan cadangan halaman offline. Tidak pernah menyimpan `/api`, `/storage`, `/broadcasting`, atau request non-GET |
+| `frontend/public/pwa.js` | Mendaftarkan service worker, menangkap `beforeinstallprompt`, mendeteksi versi baru, dan memberi tahu UI lewat event |
+| `frontend/public/offline.html` | Halaman cadangan saat tidak ada koneksi |
+| `frontend/public/icons/*.png` | Ikon 192, 512, maskable 192, maskable 512, dan apple-touch-icon |
+| `frontend/src/components/ui/PwaPrompt.jsx` | Banner "Pasang aplikasi QIW" dan "Versi baru tersedia" |
+| `frontend/index.html` | Tautan manifest dan apple-touch-icon, serta pemuatan `pwa.js` |
+
+Catatan perilaku:
+
+- Service worker hanya didaftarkan di **HTTPS** dan **tidak aktif di localhost**, sehingga hot reload pengembangan tidak terganggu. Untuk mencoba PWA, buka lewat domain HTTPS (mis. ngrok atau produksi).
+- Versi baru tidak memaksa muat ulang. Pengguna diberi banner, lalu menekan "Muat ulang" (pesan `SKIP_WAITING`).
+- Naikkan `CACHE_VERSION` di `sw.js` bila daftar precache berubah.
+
+## L.4 Butir 4: Login dan Daftar Google
+
+Rincian teknis dan langkah Google Cloud Console ada di `API.md` bagian 1.
+
+**Backend**
+
+- `GoogleAuthController`: `redirect`, `callback`, `exchange`.
+- Migrasi kolom `google_id`, `google_email`, `has_password` pada `users`.
+- `PATCH /api/profile/set-password` untuk akun Google yang ingin membuat password tanpa password lama.
+- `config/services.php` bagian `google`, dan variabel `.env` `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`.
+- Profil (`/api/profile`) dan `/api/auth/me` kini mengembalikan `has_password`.
+
+**Frontend**
+
+- Tombol "Lanjutkan dengan Google" di `Login.jsx` dan "Daftar dengan Google" di `RegisterCustomer.jsx` (`GoogleButton.jsx`).
+- Halaman `GoogleCallback.jsx` di rute `/auth/google/callback`: menukar kode, masuk, lalu menuju `/profil`. Bila alamat belum lengkap, tampil pesan "Lengkapi alamat sebelum memesan".
+- `PasswordForm` mendapat mode `set` (tanpa kolom password lama). Profil Customer memakainya otomatis untuk akun Google tanpa password.
+
+**Pengujian:** `GoogleAuthTest` (9 tes, memakai `Http::fake`).
+
+> Yang perlu dilakukan pemilik project: membuat OAuth client di Google Cloud Console, mengisi tiga variabel `.env`, lalu mendaftarkan redirect URI. Tanpa itu, tombol Google menampilkan pesan bahwa fitur belum diaktifkan.
+
+## L.5 Hasil Pengujian dan Build
+
+- Backend: `PartnerServiceCrudTest` 6/6 dan `GoogleAuthTest` 9/9 lulus.
+- Frontend: `npm run build` bersih.
+
+## L.6 Keterbatasan dan Saran
+
+1. Tombol Google belum bisa diuji end-to-end sampai kredensial Google diisi. Logika sudah diuji dengan respons Google tiruan.
+2. Pengubahan jenis layanan setelah layanan dibuat sengaja tidak diizinkan (jenis ditampilkan tetapi terkunci). Bila dibutuhkan, tambahkan validasi risiko yang sama pada endpoint `update`.
+3. Ikon PWA dibuat dari bentuk geometris sederhana. Bila ada berkas logo resolusi tinggi, ganti keempat PNG di `frontend/public/icons/`.
+4. Bundel JavaScript sudah di atas 1 MB. Pertimbangkan `React.lazy` per area (admin, mitra, customer) untuk memecahnya.
+5. Tombol hapus foto profil dan pengunggahan foto layanan belum memakai kompresi di sisi klien.
+
+*Laporan lanjutan ditulis 15 Desember 2026.*

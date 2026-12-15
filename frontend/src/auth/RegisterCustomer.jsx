@@ -19,6 +19,7 @@ import Alert from '../components/ui/Alert';
 import Button from '../components/ui/Button';
 import QiwLogo from '../components/ui/QiwLogo';
 import HoverInputField from '../features/auth/components/HoverInputField';
+import GoogleButton, { OrDivider } from '../features/auth/components/GoogleButton';
 import { useAuth } from '../features/auth/AuthContext';
 import { registerCustomerRequest } from '../features/auth/api';
 
@@ -421,6 +422,8 @@ export default function RegisterCustomer() {
             </motion.div>
           </motion.form>
 
+          <OrDivider />
+          <GoogleButton label="Daftar dengan Google" />
           {/* Tautan masuk & daftar mitra */}
           <div className="mt-6 flex flex-col gap-2.5 border-t border-line pt-5">
             <Link

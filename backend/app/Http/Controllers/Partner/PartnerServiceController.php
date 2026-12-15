@@ -49,6 +49,31 @@ class PartnerServiceController extends Controller
     }
 
     /**
+     * Daftar jenis layanan yang boleh dipilih Mitra (sesuai tingkat risiko terdaftar).
+     */
+    public function types(Request $request): JsonResponse
+    {
+        $profile = $request->user()->partnerProfile;
+
+        $types = ServiceType::with('category')
+            ->orderBy('sort_order')
+            ->get()
+            ->filter(fn (ServiceType $t) => $this->typeAllowedForPartner($t, $profile))
+            ->map(fn (ServiceType $t) => [
+                'id' => $t->id,
+                'name' => $t->name,
+                'category' => $t->category?->name,
+                'risk_level' => $t->category?->risk_level,
+            ])
+            ->values();
+
+        return response()->json([
+            'data' => $types,
+            'default_service_type' => $profile?->service_type,
+        ]);
+    }
+
+    /**
      * Detail satu layanan.
      */
     public function show(int $id, Request $request): JsonResponse
@@ -98,7 +123,7 @@ class PartnerServiceController extends Controller
             'price_amount'   => $validated['price_amount'],
             'price_unit'     => $validated['price_unit'],
             'min_duration'   => $validated['min_duration'],
-            'area'           => $validated['area'] ?? ($profile->city ?? 'Indonesia'),
+            'area'           => $validated['area'] ?? ($profile->domicile_regency_name ?: ($profile->ktp_regency_name ?: 'Indonesia')),
             'is_published'   => false, // selalu nonaktif dulu
         ]);
 

@@ -13,6 +13,12 @@ export async function registerCustomerRequest(payload) {
   return response.data;
 }
 
+/** Tukar kode sekali pakai dari callback Google dengan token Sanctum. */
+export async function googleExchangeRequest(code) {
+  const response = await api.post('/auth/google/exchange', { code });
+  return response.data;
+}
+
 export async function logoutRequest() {
   const response = await api.post('/auth/logout');
   return response.data;

@@ -22,6 +22,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderProofController;
 use App\Http\Controllers\Partner\AuthPartnerController;
 use App\Http\Controllers\Partner\DashboardController;
+use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\Partner\PartnerServiceController;
 use App\Http\Controllers\Partner\RegistrationController;
 use App\Http\Controllers\PartnerLedgerController;
@@ -49,6 +50,13 @@ Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'login'])->name('auth.login');
     Route::post('register', [AuthController::class, 'register'])->name('auth.register');
 
+    // Login Google (khusus Customer)
+    Route::get('google/redirect', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
+    Route::get('google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
+    Route::post('google/exchange', [GoogleAuthController::class, 'exchange'])
+        ->middleware('throttle:20,1')
+        ->name('auth.google.exchange');
+
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::get('me', [AuthController::class, 'me'])->name('auth.me');
@@ -71,6 +79,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/profile/username', [ProfileUsernameController::class, 'update'])->name('profile.username.update');
 
     Route::patch('/profile/password', [ProfilePasswordController::class, 'update'])->name('profile.password');
+    Route::patch('/profile/set-password', [ProfilePasswordController::class, 'set'])->name('profile.set-password');
 
     Route::post('/profile/photo', [ProfilePhotoController::class, 'upload'])->name('profile.photo.upload');
     Route::delete('/profile/photo', [ProfilePhotoController::class, 'delete'])->name('profile.photo.delete');
@@ -146,6 +155,7 @@ Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(fu
 
     // CRUD Layanan Mitra
     Route::get('/my-services', [PartnerServiceController::class, 'index'])->name('partner.my-services.index');
+    Route::get('/my-services/types', [PartnerServiceController::class, 'types'])->name('partner.my-services.types');
     Route::post('/my-services', [PartnerServiceController::class, 'store'])->name('partner.my-services.store');
     Route::get('/my-services/{id}', [PartnerServiceController::class, 'show'])->whereNumber('id')->name('partner.my-services.show');
     Route::patch('/my-services/{id}', [PartnerServiceController::class, 'update'])->whereNumber('id')->name('partner.my-services.update');

@@ -19,6 +19,11 @@ export async function getPartnerServicesRequest() {
   return data;
 }
 
+export async function getPartnerServiceTypesRequest() {
+  const { data } = await api.get('/partner/my-services/types');
+  return data;
+}
+
 export async function getPartnerServiceRequest(id) {
   const { data } = await api.get(`/partner/my-services/${id}`);
   return data.service;

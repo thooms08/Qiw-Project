@@ -19,6 +19,7 @@ import Button from '../components/ui/Button';
 import QiwLogo from '../components/ui/QiwLogo';
 import TypewriterText from '../components/ui/TypewriterText';
 import HoverInputField from '../features/auth/components/HoverInputField';
+import GoogleButton, { OrDivider } from '../features/auth/components/GoogleButton';
 import { useAuth } from '../features/auth/AuthContext';
 import { loginRequest } from '../features/auth/api';
 
@@ -334,6 +335,8 @@ export default function Login() {
             </motion.div>
           </motion.form>
 
+          <OrDivider />
+          <GoogleButton />
           {/* Tautan daftar */}
           <div className="mt-6 flex flex-col gap-2.5 border-t border-line pt-5">
             <Link
