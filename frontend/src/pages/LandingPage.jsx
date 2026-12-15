@@ -4,11 +4,8 @@ import { motion, useReducedMotion, AnimatePresence } from 'motion/react';
 import {
   ArrowRight,
   Camera,
-  CheckCircle,
-  ChevronDown,
   Download,
   MapPin,
-  MessageCircle,
   Search,
   Shield,
   ShieldCheck,
@@ -23,24 +20,32 @@ import QiwLogo from '../components/ui/QiwLogo';
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 
+const TYPING_WORDS = [
+  'Kuli bangunan',
+  'Supir harian',
+  'Servis AC',
+  'Tukang listrik',
+  'Teknisi laptop',
+];
+
 const STEPS = [
   {
     num: '01',
     icon: Search,
     title: 'Cari jasa terdekat',
-    desc: 'Ketik layanan yang kamu butuhkan. Sistem menampilkan Mitra yang sudah terverifikasi di sekitar lokasi kamu.',
+    desc: 'Ketik layanan yang kamu butuhkan. Sistem menampilkan Mitra terverifikasi di sekitar lokasi kamu.',
   },
   {
     num: '02',
     icon: Wallet,
     title: 'Pesan dengan estimasi biaya',
-    desc: 'Pilih durasi kerja, bayar DP 40% sekarang atau pilih tunai saat selesai. Harga sudah tertera sebelum kamu konfirmasi.',
+    desc: 'Pilih durasi kerja, bayar DP 40% sekarang atau pilih tunai saat selesai. Harga diketahui sebelum konfirmasi.',
   },
   {
     num: '03',
     icon: MapPin,
     title: 'Mitra datang dan bekerja',
-    desc: 'Mitra menuju lokasi kamu. Kamu bisa pantau status, hubungi Mitra lewat chat, dan terima notifikasi real-time.',
+    desc: 'Mitra menuju lokasi kamu. Pantau status, hubungi lewat chat, dan terima notifikasi real-time.',
   },
   {
     num: '04',
@@ -104,19 +109,10 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-dvh bg-canvas font-sans text-ink-900">
-      {/* Nav */}
       <LandingNav />
-
-      {/* Section 1: Hero */}
       <HeroSection reduceMotion={reduceMotion} />
-
-      {/* Section 2: Cara kerja + layanan */}
       <HowItWorksSection reduceMotion={reduceMotion} />
-
-      {/* Section 3: Kepercayaan + Mitra */}
       <TrustSection reduceMotion={reduceMotion} />
-
-      {/* Section 4: Footer */}
       <LandingFooter />
     </div>
   );
@@ -136,33 +132,237 @@ function LandingNav() {
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-200 ${
-        scrolled
-          ? 'bg-canvas/90 shadow-sm backdrop-blur-md'
-          : 'bg-transparent'
+        scrolled ? 'bg-canvas/90 shadow-sm backdrop-blur-md' : 'bg-transparent'
       }`}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 md:px-6">
         <div className="flex items-center gap-2">
           <QiwLogo className="h-9 w-9" showBorder={false} />
-          <span className="text-lg font-extrabold tracking-tight text-ink-900">QIW</span>
+          <span className={`text-lg font-extrabold tracking-tight transition-colors ${scrolled ? 'text-ink-900' : 'text-white'}`}>
+            QIW
+          </span>
         </div>
-
         <div className="flex items-center gap-2">
           <Link
             to="/login"
-            className="hidden h-9 items-center rounded-btn px-4 text-sm font-semibold text-ink-700 transition-colors hover:bg-surface active:scale-95 sm:flex"
+            className={`hidden h-9 items-center rounded-btn px-4 text-sm font-semibold transition-colors active:scale-95 sm:flex ${
+              scrolled ? 'text-ink-700 hover:bg-surface' : 'text-white/90 hover:bg-white/10'
+            }`}
           >
             Masuk
           </Link>
           <Link
             to="/daftar"
-            className="flex h-9 items-center rounded-btn bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover active:scale-95"
+            className={`flex h-9 items-center rounded-btn px-4 text-sm font-semibold transition-colors active:scale-95 ${
+              scrolled ? 'bg-brand text-white hover:bg-brand-hover' : 'bg-white text-brand hover:bg-white/90'
+            }`}
           >
             Daftar gratis
           </Link>
         </div>
       </div>
     </header>
+  );
+}
+
+// ─── Animasi typing ───────────────────────────────────────────────────────────
+
+function TypingText({ words, reduceMotion }) {
+  const [wordIdx, setWordIdx] = useState(0);
+  const [displayed, setDisplayed] = useState('');
+  const [phase, setPhase] = useState('typing'); // typing | pause | deleting
+
+  useEffect(() => {
+    if (reduceMotion) {
+      setDisplayed(words[0]);
+      return;
+    }
+
+    const word = words[wordIdx];
+
+    if (phase === 'typing') {
+      if (displayed.length < word.length) {
+        const t = setTimeout(() => setDisplayed(word.slice(0, displayed.length + 1)), 60);
+        return () => clearTimeout(t);
+      } else {
+        const t = setTimeout(() => setPhase('pause'), 1800);
+        return () => clearTimeout(t);
+      }
+    }
+
+    if (phase === 'pause') {
+      const t = setTimeout(() => setPhase('deleting'), 400);
+      return () => clearTimeout(t);
+    }
+
+    if (phase === 'deleting') {
+      if (displayed.length > 0) {
+        const t = setTimeout(() => setDisplayed(displayed.slice(0, -1)), 35);
+        return () => clearTimeout(t);
+      } else {
+        setWordIdx((i) => (i + 1) % words.length);
+        setPhase('typing');
+      }
+    }
+  }, [displayed, phase, wordIdx, words, reduceMotion]);
+
+  return (
+    <span className="text-accent">
+      {displayed}
+      <span
+        className="ml-0.5 inline-block h-[0.9em] w-[3px] translate-y-[0.05em] rounded-sm bg-accent align-middle"
+        style={{ animation: reduceMotion ? 'none' : 'qiw-blink 1s step-end infinite' }}
+        aria-hidden="true"
+      />
+      <style>{`
+        @keyframes qiw-blink { 0%,100%{opacity:1} 50%{opacity:0} }
+      `}</style>
+    </span>
+  );
+}
+
+// ─── Animasi Q desktop ────────────────────────────────────────────────────────
+
+/**
+ * Huruf Q dari logo.svg (dua lengkungan + ekor kuning), dianimasikan dengan
+ * stroke-dashoffset draw-on. Hanya tampil di lg+ agar tidak memenuhi mobile.
+ */
+function AnimatedQMark({ reduceMotion }) {
+  const outerRef = useRef(null);
+  const innerRef = useRef(null);
+  const tailRef = useRef(null);
+
+  useEffect(() => {
+    if (reduceMotion) return;
+    const els = [outerRef.current, innerRef.current, tailRef.current].filter(Boolean);
+    els.forEach((el) => {
+      const len = el.getTotalLength?.() ?? el.getAttribute('data-len') ?? 400;
+      el.style.strokeDasharray = len;
+      el.style.strokeDashoffset = len;
+      el.style.transition = 'none';
+    });
+
+    // Animasi berurutan: outer → inner → tail
+    const delays = [0, 500, 900];
+    const durations = [800, 800, 400];
+    els.forEach((el, i) => {
+      setTimeout(() => {
+        el.style.transition = `stroke-dashoffset ${durations[i]}ms cubic-bezier(0.4,0,0.2,1)`;
+        el.style.strokeDashoffset = '0';
+      }, delays[i]);
+    });
+
+    // Loop: fade out lalu draw lagi setiap 5 detik
+    const loop = setInterval(() => {
+      els.forEach((el, i) => {
+        const len = el.strokeDasharray ?? el.style.strokeDasharray;
+        el.style.transition = `stroke-dashoffset 300ms ease-in`;
+        el.style.strokeDashoffset = el.style.strokeDasharray;
+        setTimeout(() => {
+          el.style.transition = `stroke-dashoffset ${durations[i]}ms cubic-bezier(0.4,0,0.2,1)`;
+          el.style.strokeDashoffset = '0';
+        }, delays[i] + 400);
+      });
+    }, 5000);
+
+    return () => clearInterval(loop);
+  }, [reduceMotion]);
+
+  return (
+    <div className="hidden select-none lg:flex lg:items-center lg:justify-center" aria-hidden="true">
+      <svg
+        viewBox="0 0 120 120"
+        className="h-80 w-80 xl:h-96 xl:w-96 drop-shadow-sm"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        {/* Lingkaran luar — biru */}
+        <polyline
+          ref={outerRef}
+          data-len="220"
+          points="47.2,23.2 50.1,22.5 53.0,22.1 56.0,22.0 59.0,22.1 61.9,22.5 64.8,23.2 67.6,24.1 70.4,25.2 73.0,26.6 75.5,28.1 77.9,30.0 80.0,32.0 82.0,34.1 83.9,36.5 85.4,39.0 86.8,41.6 87.9,44.4 88.8,47.2 89.5,50.1 89.9,53.0 90.0,56.0 89.9,59.0 89.5,61.9 88.8,64.8 87.9,67.6 86.8,70.4 85.4,73.0 83.9,75.5 82.0,77.9 80.0,80.0 77.9,82.0 75.5,83.9 73.0,85.4 70.4,86.8 67.6,87.9 64.8,88.8"
+          stroke="rgba(255,255,255,0.9)"
+          strokeWidth="15"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Lingkaran dalam — merah */}
+        <polyline
+          ref={innerRef}
+          data-len="220"
+          points="64.8,23.2 61.9,22.5 59.0,22.1 56.0,22.0 53.0,22.1 50.1,22.5 47.2,23.2 44.4,24.1 41.6,25.2 39.0,26.6 36.5,28.1 34.1,30.0 32.0,32.0 30.0,34.1 28.1,36.5 26.6,39.0 25.2,41.6 24.1,44.4 23.2,47.2 22.5,50.1 22.1,53.0 22.0,56.0 22.1,59.0 22.5,61.9 23.2,64.8 24.1,67.6 25.2,70.4 26.6,73.0 28.1,75.5 30.0,77.9 32.0,80.0 34.1,82.0 36.5,83.9 39.0,85.4 41.6,86.8 44.4,87.9 47.2,88.8"
+          stroke="rgba(255,255,255,0.7)"
+          strokeWidth="15"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Ekor — kuning */}
+        <line
+          ref={tailRef}
+          data-len="45"
+          x1="65.5" y1="66.2" x2="94.1" y2="96.8"
+          stroke="#FFC629"
+          strokeWidth="14.25"
+          strokeLinecap="round"
+        />
+      </svg>
+    </div>
+  );
+}
+
+// ─── Gelombang bergerak ───────────────────────────────────────────────────────
+
+function WavesDivider() {
+  return (
+    <div className="absolute inset-x-0 bottom-0 overflow-hidden" style={{ height: '90px' }}>
+      <svg
+        viewBox="0 0 1440 90"
+        xmlns="http://www.w3.org/2000/svg"
+        className="absolute bottom-0 w-full"
+        preserveAspectRatio="none"
+        style={{ height: '90px' }}
+      >
+        {/* Gelombang belakang — lebih transparan, lebih lambat */}
+        <path
+          fill="rgba(247,246,244,0.4)"
+          style={{ animation: 'qiw-wave-back 7s ease-in-out infinite alternate' }}
+        >
+          <animate
+            attributeName="d"
+            dur="7s"
+            repeatCount="indefinite"
+            calcMode="spline"
+            keySplines="0.45 0 0.55 1; 0.45 0 0.55 1"
+            values="
+              M0 60 Q180 20 360 60 Q540 100 720 60 Q900 20 1080 60 Q1260 100 1440 60 L1440 90 L0 90 Z;
+              M0 60 Q180 100 360 60 Q540 20 720 60 Q900 100 1080 60 Q1260 20 1440 60 L1440 90 L0 90 Z;
+              M0 60 Q180 20 360 60 Q540 100 720 60 Q900 20 1080 60 Q1260 100 1440 60 L1440 90 L0 90 Z
+            "
+          />
+        </path>
+        {/* Gelombang depan — penuh warna, lebih cepat */}
+        <path fill="#F7F6F4">
+          <animate
+            attributeName="d"
+            dur="5s"
+            repeatCount="indefinite"
+            calcMode="spline"
+            keySplines="0.45 0 0.55 1; 0.45 0 0.55 1"
+            values="
+              M0 70 Q360 30 720 70 Q1080 110 1440 70 L1440 90 L0 90 Z;
+              M0 70 Q360 110 720 70 Q1080 30 1440 70 L1440 90 L0 90 Z;
+              M0 70 Q360 30 720 70 Q1080 110 1440 70 L1440 90 L0 90 Z
+            "
+          />
+        </path>
+      </svg>
+      <style>{`
+        @keyframes qiw-wave-back {
+          from { transform: translateX(0); }
+          to   { transform: translateX(-40px); }
+        }
+      `}</style>
+    </div>
   );
 }
 
@@ -180,9 +380,7 @@ function HeroSection({ reduceMotion }) {
     sync();
     window.addEventListener('qiw:pwa-install-available', sync);
     window.addEventListener('qiw:pwa-installed', () => setInstallable(false));
-    return () => {
-      window.removeEventListener('qiw:pwa-install-available', sync);
-    };
+    return () => window.removeEventListener('qiw:pwa-install-available', sync);
   }, []);
 
   const handleInstall = async () => {
@@ -194,54 +392,25 @@ function HeroSection({ reduceMotion }) {
   const showInstallBtn = !isStandalone && (installable || isIos);
 
   return (
-    <section className="relative overflow-hidden bg-brand pb-32 pt-24 md:pb-40 md:pt-32">
-      {/* Motif lingkaran dekoratif */}
-      <svg
-        className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 select-none opacity-[0.07] md:h-[28rem] md:w-[28rem]"
-        viewBox="0 0 320 320"
-        fill="none"
-        aria-hidden="true"
-      >
-        <circle cx="160" cy="160" r="146" stroke="white" strokeWidth="2" />
-        <circle cx="160" cy="160" r="104" stroke="white" strokeWidth="2" />
-        <circle cx="160" cy="160" r="62" stroke="white" strokeWidth="20" />
-      </svg>
-      <svg
-        className="pointer-events-none absolute -bottom-10 -left-16 h-64 w-64 select-none opacity-[0.05]"
-        viewBox="0 0 256 256"
-        fill="none"
-        aria-hidden="true"
-      >
-        <circle cx="128" cy="128" r="118" stroke="white" strokeWidth="2" />
-        <circle cx="128" cy="128" r="78" stroke="white" strokeWidth="2" />
-      </svg>
+    <section className="relative overflow-hidden bg-brand pb-28 pt-24 md:pb-36 md:pt-32">
+      {/* Konten hero — grid 2 kolom di desktop */}
+      <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 md:px-6 lg:grid-cols-2">
 
-      <div className="relative mx-auto max-w-6xl px-4 md:px-6">
-        <div className="max-w-2xl">
-          {/* Badge */}
-          <motion.div
-            initial={reduceMotion ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-            className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white"
-          >
-            <MapPin size={12} strokeWidth={2} aria-hidden="true" />
-            Jasa harian terdekat, bayar setelah selesai
-          </motion.div>
-
+        {/* Kolom kiri — teks */}
+        <div>
           {/* Headline */}
           <motion.h1
             initial={reduceMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.05 }}
+            transition={{ duration: 0.35 }}
             className="text-4xl font-extrabold leading-tight tracking-tight text-white md:text-5xl lg:text-6xl"
             style={{ letterSpacing: '-0.02em' }}
           >
             Tenaga harian
             <br />
-            <span className="text-accent">terpercaya,</span>
+            <TypingText words={TYPING_WORDS} reduceMotion={reduceMotion} />
             <br />
-            siap hari ini.
+            <span className="text-white/90">siap hari ini.</span>
           </motion.h1>
 
           {/* Subtext */}
@@ -249,16 +418,16 @@ function HeroSection({ reduceMotion }) {
             initial={reduceMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: 0.1 }}
-            className="mt-4 max-w-lg text-base leading-relaxed text-white/80 md:text-lg"
+            className="mt-5 max-w-lg text-base leading-relaxed text-white/80 md:text-lg"
           >
-            Pesan kuli bangunan, supir, servis AC, dan puluhan jenis jasa lain. Harga diketahui di awal, bayar DP 40% atau tunai saat selesai.
+            Pesan jasa harian dengan harga diketahui di awal. Bayar DP 40% sekarang atau tunai saat selesai.
           </motion.p>
 
           {/* CTA */}
           <motion.div
             initial={reduceMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.15 }}
+            transition={{ duration: 0.35, delay: 0.18 }}
             className="mt-8 flex flex-wrap gap-3"
           >
             <Link
@@ -285,76 +454,24 @@ function HeroSection({ reduceMotion }) {
               </button>
             )}
           </motion.div>
-
-          {/* Poin singkat */}
-          <motion.ul
-            initial={reduceMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.4, delay: 0.25 }}
-            className="mt-8 flex flex-wrap gap-x-5 gap-y-2"
-          >
-            {['Mitra terverifikasi KTP', 'DP aman di platform', 'Bukti foto wajib'].map((t) => (
-              <li key={t} className="flex items-center gap-1.5 text-sm text-white/80">
-                <CheckCircle size={14} strokeWidth={2.5} className="text-accent" aria-hidden="true" />
-                {t}
-              </li>
-            ))}
-          </motion.ul>
         </div>
+
+        {/* Kolom kanan — animasi Q (hanya desktop) */}
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5, delay: 0.2 }}
+        >
+          <AnimatedQMark reduceMotion={reduceMotion} />
+        </motion.div>
       </div>
 
-      {/* Gelombang pembatas */}
-      <div className="absolute inset-x-0 bottom-0">
-        <svg viewBox="0 0 1440 80" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full" preserveAspectRatio="none">
-          <path d="M0 80 L0 40 Q360 0 720 40 Q1080 80 1440 40 L1440 80 Z" fill="#F7F6F4" />
-        </svg>
-      </div>
+      {/* Gelombang bergerak */}
+      <WavesDivider />
 
       {/* iOS guide sheet */}
       <AnimatePresence>
-        {iosGuide && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end bg-ink-900/60"
-            onClick={() => setIosGuide(false)}
-          >
-            <motion.div
-              initial={{ y: 100 }}
-              animate={{ y: 0 }}
-              exit={{ y: 100 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full rounded-t-3xl bg-canvas p-6"
-            >
-              <div className="mb-1 flex items-center justify-between">
-                <p className="text-base font-extrabold text-ink-900">Pasang di iPhone / iPad</p>
-                <button
-                  type="button"
-                  onClick={() => setIosGuide(false)}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-500 active:scale-90"
-                  aria-label="Tutup"
-                >
-                  <X size={16} strokeWidth={2} />
-                </button>
-              </div>
-              <ol className="mt-4 flex flex-col gap-3">
-                {[
-                  'Ketuk ikon Bagikan (kotak dengan panah ke atas) di bagian bawah Safari.',
-                  'Gulir ke bawah dan pilih "Tambah ke Layar Utama".',
-                  'Ketuk "Tambah" di pojok kanan atas.',
-                ].map((step, i) => (
-                  <li key={i} className="flex items-start gap-3 text-sm text-ink-700">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-link-light text-xs font-bold text-link">
-                      {i + 1}
-                    </span>
-                    {step}
-                  </li>
-                ))}
-              </ol>
-            </motion.div>
-          </motion.div>
-        )}
+        {iosGuide && <IosGuide onClose={() => setIosGuide(false)} />}
       </AnimatePresence>
     </section>
   );
@@ -367,13 +484,11 @@ function HowItWorksSection({ reduceMotion }) {
     <section className="bg-surface py-16 md:py-24">
       <div className="mx-auto max-w-6xl px-4 md:px-6">
 
-        {/* Cara kerja */}
         <div className="mb-16">
           <SectionLabel>Cara kerja</SectionLabel>
           <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-ink-900 md:text-3xl">
             Empat langkah, pekerjaan selesai.
           </h2>
-
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((step, i) => (
               <motion.div
@@ -385,9 +500,7 @@ function HowItWorksSection({ reduceMotion }) {
                 className="flex flex-col gap-3 rounded-2xl bg-canvas p-5 shadow-sm"
               >
                 <div className="flex items-center gap-3">
-                  <span className="text-2xl font-extrabold tabular-nums text-brand opacity-30">
-                    {step.num}
-                  </span>
+                  <span className="text-2xl font-extrabold tabular-nums text-brand opacity-30">{step.num}</span>
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-light">
                     <step.icon size={18} strokeWidth={1.75} className="text-brand" aria-hidden="true" />
                   </span>
@@ -399,13 +512,11 @@ function HowItWorksSection({ reduceMotion }) {
           </div>
         </div>
 
-        {/* Layanan */}
         <div>
           <SectionLabel>Jenis layanan</SectionLabel>
           <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-ink-900 md:text-3xl">
             Tiga tingkat layanan, semua bisa dipesan.
           </h2>
-
           <div className="mt-10 grid gap-5 md:grid-cols-3">
             {SERVICE_TIERS.map((tier, i) => (
               <motion.div
@@ -464,13 +575,11 @@ function TrustSection({ reduceMotion }) {
     <section className="bg-canvas py-16 md:py-24">
       <div className="mx-auto max-w-6xl px-4 md:px-6">
 
-        {/* Kepercayaan */}
         <div className="mb-16">
           <SectionLabel>Aman dan transparan</SectionLabel>
           <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-ink-900 md:text-3xl">
             Dibuat agar kamu tenang memesan.
           </h2>
-
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {TRUST_POINTS.map((p, i) => (
               <motion.div
@@ -491,7 +600,6 @@ function TrustSection({ reduceMotion }) {
           </div>
         </div>
 
-        {/* Ajakan Mitra + Pasang Aplikasi */}
         <div className="grid gap-5 md:grid-cols-2">
           {/* Jadi Mitra */}
           <motion.div
@@ -540,7 +648,6 @@ function TrustSection({ reduceMotion }) {
                 Pasang sebagai PWA untuk pengalaman seperti aplikasi native. Buka lebih cepat, bekerja lancar, tanpa perlu App Store.
               </p>
             </div>
-
             <div className="flex flex-col gap-3">
               {showInstallBtn ? (
                 <button
@@ -555,10 +662,9 @@ function TrustSection({ reduceMotion }) {
                 <p className="text-sm font-semibold text-success">Aplikasi sudah terpasang.</p>
               ) : (
                 <p className="text-sm text-ink-500">
-                  Buka halaman ini di browser Chrome (Android) atau Safari (iOS) untuk memasang aplikasi.
+                  Buka di Chrome (Android) atau Safari (iOS) untuk memasang aplikasi.
                 </p>
               )}
-
               <div className="flex items-center gap-2 text-xs text-ink-400">
                 <ShieldCheck size={12} strokeWidth={2} aria-hidden="true" />
                 Tidak membutuhkan App Store. Gratis.
@@ -568,51 +674,8 @@ function TrustSection({ reduceMotion }) {
         </div>
       </div>
 
-      {/* iOS guide */}
       <AnimatePresence>
-        {iosGuide && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end bg-ink-900/60"
-            onClick={() => setIosGuide(false)}
-          >
-            <motion.div
-              initial={{ y: 100 }}
-              animate={{ y: 0 }}
-              exit={{ y: 100 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full rounded-t-3xl bg-canvas p-6"
-            >
-              <div className="mb-1 flex items-center justify-between">
-                <p className="text-base font-extrabold text-ink-900">Pasang di iPhone / iPad</p>
-                <button
-                  type="button"
-                  onClick={() => setIosGuide(false)}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-500 active:scale-90"
-                  aria-label="Tutup"
-                >
-                  <X size={16} strokeWidth={2} />
-                </button>
-              </div>
-              <ol className="mt-4 flex flex-col gap-3">
-                {[
-                  'Ketuk ikon Bagikan (kotak dengan panah ke atas) di bagian bawah Safari.',
-                  'Gulir ke bawah dan pilih "Tambah ke Layar Utama".',
-                  'Ketuk "Tambah" di pojok kanan atas.',
-                ].map((step, i) => (
-                  <li key={i} className="flex items-start gap-3 text-sm text-ink-700">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-link-light text-xs font-bold text-link">
-                      {i + 1}
-                    </span>
-                    {step}
-                  </li>
-                ))}
-              </ol>
-            </motion.div>
-          </motion.div>
-        )}
+        {iosGuide && <IosGuide onClose={() => setIosGuide(false)} />}
       </AnimatePresence>
     </section>
   );
@@ -632,7 +695,6 @@ function LandingFooter() {
               <p className="text-xs text-ink-500">Jasa Harian On-Demand</p>
             </div>
           </div>
-
           <nav className="flex flex-wrap gap-x-6 gap-y-2" aria-label="Footer">
             <Link to="/login" className="text-sm text-ink-500 hover:text-ink-900">Masuk</Link>
             <Link to="/daftar" className="text-sm text-ink-500 hover:text-ink-900">Daftar Customer</Link>
@@ -640,7 +702,6 @@ function LandingFooter() {
             <Link to="/syarat-ketentuan" className="text-sm text-ink-500 hover:text-ink-900">Syarat dan Ketentuan</Link>
           </nav>
         </div>
-
         <div className="mt-8 border-t border-line pt-6">
           <p className="text-xs text-ink-300">
             Platform ini menghubungkan Customer dengan Mitra tenaga harian. QIW tidak mempekerjakan Mitra secara langsung.
@@ -648,6 +709,54 @@ function LandingFooter() {
         </div>
       </div>
     </footer>
+  );
+}
+
+// ─── iOS Guide (shared) ───────────────────────────────────────────────────────
+
+function IosGuide({ onClose }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-end bg-ink-900/60"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ y: 100 }}
+        animate={{ y: 0 }}
+        exit={{ y: 100 }}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full rounded-t-3xl bg-canvas p-6"
+      >
+        <div className="mb-1 flex items-center justify-between">
+          <p className="text-base font-extrabold text-ink-900">Pasang di iPhone / iPad</p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-500 active:scale-90"
+            aria-label="Tutup"
+          >
+            <X size={16} strokeWidth={2} />
+          </button>
+        </div>
+        <ol className="mt-4 flex flex-col gap-3">
+          {[
+            'Ketuk ikon Bagikan (kotak dengan panah ke atas) di bagian bawah Safari.',
+            'Gulir ke bawah dan pilih "Tambah ke Layar Utama".',
+            'Ketuk "Tambah" di pojok kanan atas.',
+          ].map((step, i) => (
+            <li key={i} className="flex items-start gap-3 text-sm text-ink-700">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-link-light text-xs font-bold text-link">
+                {i + 1}
+              </span>
+              {step}
+            </li>
+          ))}
+        </ol>
+      </motion.div>
+    </motion.div>
   );
 }
 

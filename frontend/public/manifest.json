@@ -36,5 +36,21 @@
       "purpose": "maskable"
     }
   ],
+  "screenshots": [
+    {
+      "src": "/dekstop.png",
+      "sizes": "1254x1254",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "QIW di desktop"
+    },
+    {
+      "src": "/mobile.png",
+      "sizes": "1254x1254",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "QIW di mobile"
+    }
+  ],
   "categories": ["business", "productivity"]
 }
