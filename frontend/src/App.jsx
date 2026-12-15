@@ -6,6 +6,7 @@ import Login from './auth/Login';
 import GoogleCallback from './auth/GoogleCallback';
 import RegisterCustomer from './auth/RegisterCustomer';
 import RegisterPartner from './auth/RegisterPartner';
+import LandingPage from './pages/LandingPage';
 import CustomerLayout from './customer/CustomerLayout';
 import HomePage from './customer/pages/HomePage';
 import CatalogPage from './customer/pages/CatalogPage';
@@ -48,10 +49,12 @@ import PwaPrompt from './components/ui/PwaPrompt';
 function RootRedirect() {
   const { user, isLoading } = useAuth();
   if (isLoading) return null;
-  if (!user) return <Navigate to="/login" replace />;
-  if (user.role === 'admin') return <Navigate to="/admin" replace />;
-  if (user.role === 'partner') return <Navigate to="/partner" replace />;
-  return <Navigate to="/" replace />;
+  // Sudah login → ke dashboard sesuai peran
+  if (user?.role === 'admin') return <Navigate to="/admin" replace />;
+  if (user?.role === 'partner') return <Navigate to="/partner" replace />;
+  if (user?.role === 'customer') return <Navigate to="/beranda" replace />;
+  // Belum login → landing page
+  return <LandingPage />;
 }
 
 export default function App() {
@@ -88,9 +91,12 @@ export default function App() {
             }
           />
 
+          {/* Landing page — publik, redirect ke dashboard jika sudah login */}
+          <Route path="/" element={<RootRedirect />} />
+
           {/* Area customer */}
           <Route
-            path="/"
+            path="/beranda"
             element={
               <RequireAuth requiredRole="customer">
                 <CustomerLayout />
@@ -102,7 +108,7 @@ export default function App() {
             <Route path="katalog/:slug" element={<ServiceDetailPage />} />
             <Route path="cari" element={<SearchPage />} />
             <Route path="chat" element={<ChatPage />}>
-              <Route path=":uuid" element={<ChatRoomPanel basePath="/chat" />} />
+              <Route path=":uuid" element={<ChatRoomPanel basePath="/beranda/chat" />} />
             </Route>
             <Route path="pesanan" element={<CustomerOrdersPage />} />
             <Route path="pesanan/:code" element={<CustomerOrderDetailPage />} />
@@ -184,7 +190,7 @@ function GuestOnly({ children }) {
   const { user, isLoading } = useAuth();
   if (isLoading) return null;
   if (user) {
-    const target = user.role === 'admin' ? '/admin' : user.role === 'partner' ? '/partner' : '/';
+    const target = user.role === 'admin' ? '/admin' : user.role === 'partner' ? '/partner' : '/beranda';
     return <Navigate to={target} replace />;
   }
   return children;

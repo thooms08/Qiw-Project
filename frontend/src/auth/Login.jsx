@@ -135,7 +135,7 @@ export default function Login() {
           ? '/admin'
           : data.user.role === 'partner'
             ? '/partner'
-            : '/';
+            : '/beranda';
       navigate(target, { replace: true });
     } catch (err) {
       const status = err.response?.status;

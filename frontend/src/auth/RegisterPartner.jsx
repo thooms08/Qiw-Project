@@ -39,7 +39,7 @@ export default function RegisterPartner() {
   useEffect(() => {
     if (isLoading) return;
     if (user?.role === "customer") {
-      navigate("/", { replace: true });
+      navigate("/beranda", { replace: true });
       return;
     }
     if (user?.role !== "partner") return;

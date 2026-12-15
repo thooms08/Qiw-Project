@@ -48,7 +48,7 @@ export default function GoogleCallback() {
     googleExchangeRequest(code)
       .then((data) => {
         login({ ...data.user }, data.token);
-        navigate('/profil', {
+        navigate('/beranda/profil', {
           replace: true,
           state: data.needs_location
             ? { notice: 'Lengkapi alamat sebelum memesan. Alamat dipakai Mitra untuk menuju lokasi kamu.' }

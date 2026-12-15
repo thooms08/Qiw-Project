@@ -228,7 +228,7 @@ export default function OrderCheckoutPage() {
       if (result.invoice_url) {
         window.location.href = result.invoice_url;
       } else {
-        navigate(`/pesanan/${result.order_code}`);
+        navigate(`/beranda/pesanan/${result.order_code}`);
       }
     } catch (err) {
       const se = err.response?.data?.errors;
@@ -458,7 +458,7 @@ export default function OrderCheckoutPage() {
           <div className="mb-2 flex items-center justify-between">
             <p className="text-sm font-bold text-ink-900">Lokasi pekerjaan</p>
             <Link
-              to="/profil"
+              to="/beranda/profil"
               className="text-xs font-semibold text-link hover:underline"
             >
               Ubah di Profil
@@ -507,7 +507,7 @@ export default function OrderCheckoutPage() {
                   Kamu perlu melengkapi alamat dan titik lokasi di halaman Profil sebelum bisa memesan.
                 </p>
                 <Link
-                  to="/profil"
+                  to="/beranda/profil"
                   className="mt-2 inline-block rounded-btn bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover"
                 >
                   Lengkapi sekarang

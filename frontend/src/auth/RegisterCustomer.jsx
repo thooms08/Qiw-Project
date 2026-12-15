@@ -135,7 +135,7 @@ export default function RegisterCustomer() {
         password_confirmation: form.password_confirmation,
       });
       login(data.user, data.token);
-      navigate('/', { replace: true });
+      navigate('/beranda', { replace: true });
     } catch (err) {
       const status = err.response?.status;
       const serverErrors = err.response?.data?.errors;

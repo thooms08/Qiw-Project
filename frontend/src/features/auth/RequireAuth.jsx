@@ -20,7 +20,7 @@ export default function RequireAuth({ children, requiredRole }) {
 
   if (requiredRole && user.role !== requiredRole) {
     if (requiredRole === 'admin') {
-      const homePath = user.role === 'partner' ? '/partner' : '/';
+      const homePath = user.role === 'partner' ? '/partner' : '/beranda';
       return (
         <div className="flex min-h-dvh flex-col items-center justify-center bg-surface px-4 text-center">
           <div className="w-full max-w-sm rounded-2xl bg-canvas p-7 shadow-sm">
@@ -44,7 +44,7 @@ export default function RequireAuth({ children, requiredRole }) {
       );
     }
 
-    const fallback = user.role === 'admin' ? '/admin' : user.role === 'partner' ? '/partner' : '/';
+    const fallback = user.role === 'admin' ? '/admin' : user.role === 'partner' ? '/partner' : '/beranda';
     return <Navigate to={fallback} replace />;
   }
 

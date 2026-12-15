@@ -45,23 +45,23 @@ export default function CustomerLayout() {
   };
 
   const navItems = [
-    { to: '/', label: 'Beranda', icon: <Home size={22} strokeWidth={1.75} />, end: true },
-    { to: '/katalog', label: 'Katalog', icon: <BookOpen size={22} strokeWidth={1.75} /> },
-    { to: '/cari', label: 'Cari', icon: <Search size={22} strokeWidth={1.75} /> },
-    { to: '/chat', label: 'Chat', icon: <MessageCircle size={22} strokeWidth={1.75} />, badge: unread },
-    { to: '/pesanan', label: 'Pesanan', icon: <Package size={22} strokeWidth={1.75} />, badge: orderUnread },
-    { to: '/ulasan', label: 'Ulasan', icon: <Star size={22} strokeWidth={1.75} /> },
-    { to: '/profil', label: 'Profil', icon: <User size={22} strokeWidth={1.75} /> },
+    { to: '/beranda', label: 'Beranda', icon: <Home size={22} strokeWidth={1.75} />, end: true },
+    { to: '/beranda/katalog', label: 'Katalog', icon: <BookOpen size={22} strokeWidth={1.75} /> },
+    { to: '/beranda/cari', label: 'Cari', icon: <Search size={22} strokeWidth={1.75} /> },
+    { to: '/beranda/chat', label: 'Chat', icon: <MessageCircle size={22} strokeWidth={1.75} />, badge: unread },
+    { to: '/beranda/pesanan', label: 'Pesanan', icon: <Package size={22} strokeWidth={1.75} />, badge: orderUnread },
+    { to: '/beranda/ulasan', label: 'Ulasan', icon: <Star size={22} strokeWidth={1.75} /> },
+    { to: '/beranda/profil', label: 'Profil', icon: <User size={22} strokeWidth={1.75} /> },
   ];
 
   const desktopItems = [
-    { to: '/', label: 'Beranda', end: true },
-    { to: '/katalog', label: 'Katalog' },
-    { to: '/cari', label: 'Cari' },
-    { to: '/chat', label: 'Chat', badge: unread },
-    { to: '/pesanan', label: 'Pesanan', badge: orderUnread },
-    { to: '/ulasan', label: 'Ulasan' },
-    { to: '/profil', label: 'Profil' },
+    { to: '/beranda', label: 'Beranda', end: true },
+    { to: '/beranda/katalog', label: 'Katalog' },
+    { to: '/beranda/cari', label: 'Cari' },
+    { to: '/beranda/chat', label: 'Chat', badge: unread },
+    { to: '/beranda/pesanan', label: 'Pesanan', badge: orderUnread },
+    { to: '/beranda/ulasan', label: 'Ulasan' },
+    { to: '/beranda/profil', label: 'Profil' },
   ];
 
   return (
@@ -70,7 +70,7 @@ export default function CustomerLayout() {
       <header className="sticky top-0 z-20 hidden border-b border-line bg-canvas/90 backdrop-blur-md lg:block">
         <div className="mx-auto grid h-16 max-w-6xl grid-cols-[auto_1fr_auto] items-center gap-6 px-6 lg:px-8">
           <NavLink
-            to="/"
+            to="/beranda"
             className="flex items-center gap-2.5 transition-transform active:scale-95"
           >
             <QiwLogo className="h-9 w-9 shadow-sm" />
