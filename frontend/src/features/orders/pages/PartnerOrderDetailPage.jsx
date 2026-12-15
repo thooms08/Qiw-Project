@@ -334,7 +334,7 @@ export default function PartnerOrderDetailPage() {
               </div>
               {!proofUploaded && !order.partner_confirmed && (
                 <button onClick={() => setCameraOpen(true)} disabled={uploading}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-btn bg-surface font-semibold text-ink-700 hover:bg-line">
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-btn bg-brand font-semibold text-white hover:bg-brand-hover active:scale-95 disabled:opacity-50">
                   <Camera size={16} strokeWidth={2} aria-hidden="true"/>
                   {uploading ? 'Mengunggah...' : 'Foto Customer sebagai Konfirmasi'}
                 </button>
@@ -408,13 +408,13 @@ export default function PartnerOrderDetailPage() {
       <AnimatePresence>
         {cameraOpen && (
           <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 z-50 bg-ink-900 flex flex-col">
-            <div className="flex items-center gap-3 px-4 py-3">
+            <div className="flex shrink-0 items-center gap-3 px-4 py-3">
               <button onClick={() => setCameraOpen(false)} className="h-10 w-10 flex items-center justify-center rounded-full bg-white/10 text-white" aria-label="Tutup">
                 <X size={20} strokeWidth={2} aria-hidden="true"/>
               </button>
               <p className="text-sm font-semibold text-white">Foto Customer sebagai konfirmasi selesai</p>
             </div>
-            <div className="flex-1 p-4">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
               <CameraCapture onCapture={handleProofCapture} onCancel={() => setCameraOpen(false)}
                 hint="Pastikan wajah Customer terlihat. Minta persetujuan Customer sebelum memotret." />
             </div>

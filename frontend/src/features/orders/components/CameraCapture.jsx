@@ -111,7 +111,7 @@ export default function CameraCapture({ onCapture, onCancel, hint }) {
       {hint && <p className="text-sm text-ink-500">{hint}</p>}
 
       {/* Area kamera / preview */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-ink-900">
+      <div className="relative w-full overflow-hidden rounded-2xl bg-ink-900" style={{ minHeight: '240px', aspectRatio: '4/3' }}>
         {mode === 'loading' && (
           <div className="flex h-full items-center justify-center">
             <Loader2 size={32} className="animate-spin text-white" aria-hidden="true" />
