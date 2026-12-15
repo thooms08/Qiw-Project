@@ -183,7 +183,7 @@ export default function ChatInput({ onSendText, onSendImage, disabled = false })
           <ImagePlus size={20} strokeWidth={1.75} aria-hidden="true" />
         </button>
 
-        <div className="flex min-h-11 flex-1 items-end rounded-2xl bg-surface px-4 py-2.5 focus-within:ring-2 focus-within:ring-link">
+        <div className="flex min-h-11 min-w-0 flex-1 items-end overflow-hidden rounded-2xl bg-surface px-4 py-2.5 focus-within:ring-2 focus-within:ring-link">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -193,7 +193,8 @@ export default function ChatInput({ onSendText, onSendImage, disabled = false })
             placeholder="Tulis pesan..."
             aria-label="Isi pesan"
             disabled={disabled}
-            className="max-h-[120px] w-full resize-none bg-transparent text-base leading-6 text-ink-900 placeholder:text-ink-300 focus:outline-none"
+            className="max-h-[120px] w-full resize-none break-words bg-transparent text-base leading-6 text-ink-900 placeholder:text-ink-300 focus:outline-none"
+            style={{ overflowWrap: 'break-word', wordBreak: 'break-word', minWidth: 0 }}
           />
         </div>
 
