@@ -178,12 +178,12 @@ export default function ChatInput({ onSendText, onSendImage, disabled = false })
           onClick={file ? submitImage : pickFile}
           disabled={disabled || uploading}
           aria-label={file ? 'Kirim foto' : 'Lampirkan foto'}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink-700 transition-all hover:bg-line active:scale-95 disabled:opacity-40"
+          className="mb-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink-700 transition-all hover:bg-line active:scale-95 disabled:opacity-40"
         >
           <ImagePlus size={20} strokeWidth={1.75} aria-hidden="true" />
         </button>
 
-        <div className="flex h-11 flex-1 items-center rounded-full bg-surface px-4 focus-within:ring-2 focus-within:ring-link">
+        <div className="flex min-h-11 flex-1 items-end rounded-2xl bg-surface px-4 py-2.5 focus-within:ring-2 focus-within:ring-link">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -193,7 +193,7 @@ export default function ChatInput({ onSendText, onSendImage, disabled = false })
             placeholder="Tulis pesan..."
             aria-label="Isi pesan"
             disabled={disabled}
-            className="h-11 max-h-[120px] w-full resize-none bg-transparent text-base text-ink-900 placeholder:text-ink-300 focus:outline-none"
+            className="max-h-[120px] w-full resize-none bg-transparent text-base leading-6 text-ink-900 placeholder:text-ink-300 focus:outline-none"
           />
         </div>
 
@@ -203,7 +203,7 @@ export default function ChatInput({ onSendText, onSendImage, disabled = false })
           onClick={file ? submitImage : submitText}
           disabled={disabled || sending || uploading || (!text.trim() && !file)}
           aria-label="Kirim"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-colors hover:bg-brand-hover disabled:opacity-40"
+          className="mb-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-colors hover:bg-brand-hover disabled:opacity-40"
         >
           <Send size={18} strokeWidth={2} aria-hidden="true" />
         </motion.button>
