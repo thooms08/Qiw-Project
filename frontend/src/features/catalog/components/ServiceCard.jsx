@@ -41,7 +41,7 @@ export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }
         transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
       >
         <Link
-          to={`/katalog/${service.slug}`}
+          to={`/beranda/katalog/${service.slug}`}
           className="group flex items-stretch gap-3 rounded-2xl bg-canvas p-3 shadow-sm ring-1 ring-line transition-all duration-200 hover:shadow-float hover:ring-link-soft sm:gap-3.5"
           aria-label={`Buka detail ${service.title}`}
         >

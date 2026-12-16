@@ -222,7 +222,7 @@ export default function ServiceDetailPage() {
           description="Layanan ini mungkin sudah dihapus atau sedang tidak tersedia."
           action={
             <Link
-              to="/katalog"
+              to="/beranda/katalog"
               className="inline-flex h-11 items-center rounded-btn bg-brand px-6 text-sm font-semibold text-white transition-all hover:bg-brand-hover active:scale-95"
             >
               Kembali ke katalog

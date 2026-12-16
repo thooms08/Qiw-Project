@@ -312,7 +312,7 @@ export default function HomePage() {
               {selectedNeed === 'all' ? 'Rekomendasi untukmu' : activeNeedLabel}
             </h2>
             <Link
-              to={selectedNeed === 'all' ? '/katalog?sort=rating' : `/katalog?type=${selectedNeed}`}
+              to={selectedNeed === 'all' ? '/beranda/katalog?sort=rating' : `/beranda/katalog?type=${selectedNeed}`}
               className="group flex shrink-0 items-center gap-1 text-sm font-semibold text-link hover:underline"
             >
               Lihat semua
@@ -398,7 +398,7 @@ export default function HomePage() {
                   {areaLabel ?? 'Ubah'}
                 </button>
               </div>
-              <Link to="/katalog?sort=nearest" className="shrink-0 text-sm font-semibold text-link hover:underline">
+              <Link to="/beranda/katalog?sort=nearest" className="shrink-0 text-sm font-semibold text-link hover:underline">
                 Lihat semua
               </Link>
             </div>
@@ -457,7 +457,7 @@ export default function HomePage() {
               Bidang layanan
             </h2>
             <Link
-              to="/katalog"
+              to="/beranda/katalog"
               className="group flex shrink-0 items-center gap-1 text-sm font-semibold text-link hover:underline"
             >
               Lihat semua
@@ -480,7 +480,7 @@ export default function HomePage() {
               return (
                 <Link
                   key={type.slug}
-                  to={`/katalog?type=${type.slug}`}
+                  to={`/beranda/katalog?type=${type.slug}`}
                   className="group flex min-h-[64px] items-center gap-2.5 rounded-2xl bg-surface p-3 ring-1 ring-transparent transition-all duration-200 hover:-translate-y-0.5 hover:bg-canvas hover:shadow-float hover:ring-link-soft active:scale-[0.98] sm:gap-3.5 sm:p-3.5"
                 >
                   <span
@@ -519,7 +519,7 @@ export default function HomePage() {
                   layoutId="home-popular-unit-desktop"
                 />
               </div>
-              <Link to="/katalog?sort=popular" className="shrink-0 text-sm font-semibold text-link hover:underline">
+              <Link to="/beranda/katalog?sort=popular" className="shrink-0 text-sm font-semibold text-link hover:underline">
                 Lihat semua
               </Link>
             </div>
