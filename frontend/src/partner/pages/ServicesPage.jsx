@@ -96,6 +96,7 @@ function PhotoManager({ service, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
+  const [inputKey, setInputKey] = useState(0);
 
   useEffect(() => {
     setPhotos(service.photos ?? []);
@@ -103,10 +104,13 @@ function PhotoManager({ service, onChanged }) {
 
   const handleFiles = async (e) => {
     const picked = e.target.files;
-    e.target.value = '';
     if (!picked?.length) return;
 
-    const { valid, error: validationErr } = validatePhotoFiles(picked, photos.length);
+    const fileArr = Array.from(picked);
+    // Reset input dengan key agar bisa pilih file yang sama lagi
+    setInputKey((k) => k + 1);
+
+    const { valid, error: validationErr } = validatePhotoFiles(fileArr, photos.length);
     setError(validationErr);
     if (!valid.length) return;
 
@@ -209,6 +213,7 @@ function PhotoManager({ service, onChanged }) {
       </div>
 
       <input
+        key={inputKey}
         ref={inputRef}
         type="file"
         multiple
@@ -247,6 +252,7 @@ function ServiceForm({ initial, registeredServiceType, onSave, onCancel }) {
   });
   // Foto yang dipilih sebelum submit (hanya mode buat baru): [{ id, file, preview }]
   const [pendingPhotos, setPendingPhotos] = useState([]);
+  const [photoInputKey, setPhotoInputKey] = useState(0); // reset input file tiap kali selesai
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [generalErr, setGeneralErr] = useState('');
@@ -275,10 +281,16 @@ function ServiceForm({ initial, registeredServiceType, onSave, onCancel }) {
 
   const handlePickPendingPhotos = (e) => {
     const picked = e.target.files;
-    e.target.value = '';
     if (!picked?.length) return;
 
-    const { valid, error: photoErr } = validatePhotoFiles(picked, pendingPhotos.length);
+    // Ambil file ke array dulu sebelum reset input,
+    // karena reset value bisa membatalkan referensi FileList di beberapa browser
+    const fileArr = Array.from(picked);
+
+    // Reset input agar browser bisa pilih file yang sama lagi di percobaan berikutnya
+    setPhotoInputKey((k) => k + 1);
+
+    const { valid, error: photoErr } = validatePhotoFiles(fileArr, pendingPhotos.length);
     setErrors((p) => ({ ...p, photos: photoErr || undefined }));
     if (!valid.length) return;
 
@@ -550,6 +562,7 @@ function ServiceForm({ initial, registeredServiceType, onSave, onCancel }) {
           </div>
 
           <input
+            key={photoInputKey}
             ref={photoInputRef}
             type="file"
             multiple
