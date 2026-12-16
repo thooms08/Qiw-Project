@@ -29,7 +29,8 @@ class ReviewPhotoSeeder extends Seeder
     {
         $updated = 0;
 
-        Service::query()->with('serviceType')->each(function (Service $service) use (&$updated) {
+        Service::query()->with('serviceType')->each(function ($service) use (&$updated) {
+            /** @var Service $service */
             $typeSlug = $service->serviceType?->slug;
             $image = self::TYPE_IMAGES[$typeSlug] ?? null;
             if (! $image) {

@@ -100,43 +100,4 @@ class ProfilePhotoController extends Controller
             ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, max-age=600']
         );
     }
-
-    private function convertToWebp(string $realPath, string $mime): ?string
-    {
-        $image = match ($mime) {
-            'image/jpeg' => @imagecreatefromjpeg($realPath),
-            'image/png' => @imagecreatefrompng($realPath),
-            'image/webp' => @imagecreatefromwebp($realPath),
-            default => null,
-        };
-
-        if (! $image) {
-            return null;
-        }
-
-        // Batasi 800px (cukup untuk foto profil)
-        $maxDim = 800;
-        $w = imagesx($image);
-        $h = imagesy($image);
-        if ($w > $maxDim || $h > $maxDim) {
-            $scale = min($maxDim / $w, $maxDim / $h);
-            $resized = imagescale($image, (int) round($w * $scale), (int) round($h * $scale));
-            if ($resized) {
-                imagedestroy($image);
-                $image = $resized;
-            }
-        }
-
-        $filename = 'profile-photos/'.Str::random(40).'.webp';
-        $fullPath = Storage::disk('local')->path($filename);
-        $dir = dirname($fullPath);
-        if (! is_dir($dir)) {
-            mkdir($dir, 0755, true);
-        }
-
-        $ok = imagewebp($image, $fullPath, 82);
-        imagedestroy($image);
-
-        return $ok ? $filename : null;
-    }
 }

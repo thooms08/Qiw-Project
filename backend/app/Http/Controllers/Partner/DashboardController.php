@@ -70,7 +70,7 @@ class DashboardController extends Controller
                 'conversations_count' => $conversationsCount,
                 'completed_jobs' => (int) ($profile?->completed_jobs ?? 0),
             ],
-            'services' => $services->map(fn (Service $service) => [
+            'services' => $services->map(fn ($service) => [
                 'id' => $service->id,
                 'slug' => $service->slug,
                 'title' => $service->title,

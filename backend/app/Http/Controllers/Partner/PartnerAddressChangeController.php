@@ -25,14 +25,14 @@ class PartnerAddressChangeController extends Controller
             ->limit(10)
             ->get();
 
-        $pending = $requests->first(fn (PartnerAddressChangeRequest $r) => $r->isPending());
+        $pending = $requests->first(fn ($r) => $r->isPending());
         $latest = $requests->first();
 
         return response()->json([
             'active_address' => $this->activeDomicileFromProfile($profile),
             'pending_request' => $pending ? $this->format($pending) : null,
             'latest_request' => $latest ? $this->format($latest) : null,
-            'history' => $requests->map(fn (PartnerAddressChangeRequest $r) => $this->format($r))->values(),
+            'history' => $requests->map(fn ($r) => $this->format($r))->values(),
         ]);
     }
 

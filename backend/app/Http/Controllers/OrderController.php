@@ -668,7 +668,7 @@ class OrderController extends Controller
             ] : null,
             'can_review' => $order->customer_id === Auth::id()
                 && $order->status === 'completed'
-                && $order->review === null,
+                && ! $order->review,
         ];
     }
 

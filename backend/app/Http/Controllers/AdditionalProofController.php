@@ -254,40 +254,4 @@ class AdditionalProofController extends Controller
 
         return ($out && is_numeric(trim($out))) ? (int) floor((float) trim($out)) : null;
     }
-
-    private function saveAsWebp(string $realPath, string $mime, string $storagePath): void
-    {
-        $image = match ($mime) {
-            'image/jpeg' => @imagecreatefromjpeg($realPath),
-            'image/png' => @imagecreatefrompng($realPath),
-            'image/webp' => @imagecreatefromwebp($realPath),
-            default => null,
-        };
-
-        if (! $image) {
-            Storage::disk('local')->put($storagePath, file_get_contents($realPath));
-
-            return;
-        }
-
-        $maxDim = 1280;
-        $w = imagesx($image);
-        $h = imagesy($image);
-        if ($w > $maxDim || $h > $maxDim) {
-            $scale = min($maxDim / $w, $maxDim / $h);
-            $resized = imagescale($image, (int) round($w * $scale), (int) round($h * $scale));
-            if ($resized) {
-                imagedestroy($image);
-                $image = $resized;
-            }
-        }
-
-        $fullPath = Storage::disk('local')->path($storagePath);
-        $dir = dirname($fullPath);
-        if (! is_dir($dir)) {
-            mkdir($dir, 0755, true);
-        }
-        imagewebp($image, $fullPath, 82);
-        imagedestroy($image);
-    }
 }

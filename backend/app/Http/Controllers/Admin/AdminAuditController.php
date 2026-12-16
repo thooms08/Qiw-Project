@@ -61,7 +61,7 @@ class AdminAuditController extends Controller
         // Daftar Admin untuk dropdown filter
         $admins = User::where('role', 'admin')
             ->get(['id', 'name', 'display_name'])
-            ->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->displayName()]);
+            ->map(fn ($u): array => ['id' => $u->id, 'name' => $u->displayName()]);
 
         return response()->json([
             'data' => collect($paginated->items())->map(fn (AdminAuditLog $log): array => $this->formatLog($log))->values(),

@@ -151,41 +151,4 @@ class OrderProofController extends Controller
             ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, max-age=600']
         );
     }
-
-    private function convertAndSave(string $realPath, string $mime, string $folder): string
-    {
-        $image = match ($mime) {
-            'image/jpeg' => @imagecreatefromjpeg($realPath),
-            'image/png' => @imagecreatefrompng($realPath),
-            'image/webp' => @imagecreatefromwebp($realPath),
-            default => null,
-        };
-
-        $filename = $folder.'/'.Str::random(40).'.webp';
-
-        if ($image) {
-            $maxDim = 1280;
-            $w = imagesx($image);
-            $h = imagesy($image);
-            if ($w > $maxDim || $h > $maxDim) {
-                $scale = min($maxDim / $w, $maxDim / $h);
-                $resized = imagescale($image, (int) round($w * $scale), (int) round($h * $scale));
-                if ($resized) {
-                    imagedestroy($image);
-                    $image = $resized;
-                }
-            }
-            $fullPath = Storage::disk('local')->path($filename);
-            $dir = dirname($fullPath);
-            if (! is_dir($dir)) {
-                mkdir($dir, 0755, true);
-            }
-            imagewebp($image, $fullPath, 82);
-            imagedestroy($image);
-        } else {
-            Storage::disk('local')->put($filename, file_get_contents($realPath));
-        }
-
-        return $filename;
-    }
 }

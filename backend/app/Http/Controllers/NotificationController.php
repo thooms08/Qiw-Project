@@ -56,7 +56,8 @@ class NotificationController extends Controller
             $ordersById = $orders->keyBy('id');
         }
 
-        $notifications = $rawNotifications->map(function (UserNotification $n) use ($ordersByCode, $ordersById): array {
+        $notifications = $rawNotifications->map(function ($n) use ($ordersByCode, $ordersById): array {
+            /** @var UserNotification $n */
             $data = is_array($n->data) ? $n->data : [];
             $order = null;
             if (! empty($data['order_code'])) {

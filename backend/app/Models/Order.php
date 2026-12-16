@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
  *
  * Semua nominal Rupiah sebagai integer.
  * Status hanya berubah lewat OrderStateService.
+ *
+ * @property-read Review|null $review
  */
 #[Fillable([
     'code', 'customer_id', 'partner_id', 'service_id',

@@ -68,7 +68,7 @@ class CatalogController extends Controller
         }
 
         return response()->json([
-            'categories' => $categories->map(fn (Category $category) => [
+            'categories' => $categories->map(fn ($category) => [
                 'name' => $category->name,
                 'slug' => $category->slug,
                 'description' => $category->description,

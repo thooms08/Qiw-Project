@@ -47,7 +47,7 @@ class PartnerServiceController extends Controller
             ->get();
 
         return response()->json([
-            'data' => $services->map(fn (Service $s) => $this->format($s)),
+            'data' => $services->map(fn ($s) => $this->format($s)),
             'total' => $services->count(),
             'registered_service_type' => $registeredType ? [
                 'id' => $registeredType->id,
