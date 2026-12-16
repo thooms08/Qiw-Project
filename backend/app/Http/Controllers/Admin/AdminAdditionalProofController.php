@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AdditionalProof;
 use App\Models\AdminAuditLog;
 use App\Models\UserNotification;
+use App\Support\MediaStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -106,6 +107,15 @@ class AdminAdditionalProofController extends Controller
         Gate::authorize('admin.proofs.view');
 
         $proof = AdditionalProof::findOrFail($id);
+
+        if (MediaStorage::isPublicUpload($proof->path)) {
+            $publicFile = MediaStorage::resolvePublicFilePath($proof->path);
+            if (! $publicFile) {
+                abort(404, 'Berkas tidak ditemukan.');
+            }
+
+            return response()->file($publicFile, ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=86400']);
+        }
 
         if (! Storage::disk('local')->exists($proof->path)) {
             abort(404, 'Berkas tidak ditemukan.');

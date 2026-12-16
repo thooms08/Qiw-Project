@@ -222,6 +222,7 @@ export default function CustomerOrderDetailPage() {
   const [reviewRating, setReviewRating] = useState(0);
   const [reviewHover, setReviewHover] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
+  const [reviewErrors, setReviewErrors] = useState({});
   const [submittingReview, setSubmittingReview] = useState(false);
   const [editingReview, setEditingReview] = useState(false);
   const [editRating, setEditRating] = useState(0);
@@ -230,21 +231,36 @@ export default function CustomerOrderDetailPage() {
   const [deleteConfirm, setDeleteConfirm] = useState(false);
 
   const handleSubmitReview = async () => {
-    if (!reviewRating) return;
+    setReviewErrors({});
+    if (!reviewRating) {
+      setReviewErrors({ rating: 'Pilih rating bintang (1 sampai 5) terlebih dahulu.' });
+      return;
+    }
     setSubmittingReview(true);
     try {
       await submitReviewRequest(code, { rating: reviewRating, comment: reviewComment || null });
       showToast('Ulasan berhasil dikirim.');
       load();
     } catch (err) {
-      showToast(err.response?.data?.message ?? 'Gagal mengirim ulasan.');
+      const se = err.response?.data?.errors;
+      if (se) {
+        const m = {};
+        for (const [k, v] of Object.entries(se)) m[k] = Array.isArray(v) ? v[0] : v;
+        setReviewErrors(m);
+      } else {
+        setReviewErrors({ general: err.response?.data?.message ?? 'Gagal mengirim ulasan.' });
+      }
     } finally {
       setSubmittingReview(false);
     }
   };
 
   const handleEditReview = async () => {
-    if (!editRating) return;
+    setReviewErrors({});
+    if (!editRating) {
+      setReviewErrors({ rating: 'Pilih rating bintang (1 sampai 5) terlebih dahulu.' });
+      return;
+    }
     setSavingEdit(true);
     try {
       await updateReviewRequest(order.review.id, { rating: editRating, comment: editComment || null });
@@ -252,7 +268,14 @@ export default function CustomerOrderDetailPage() {
       showToast('Ulasan diperbarui.');
       load();
     } catch (err) {
-      showToast(err.response?.data?.message ?? 'Gagal memperbarui ulasan.');
+      const se = err.response?.data?.errors;
+      if (se) {
+        const m = {};
+        for (const [k, v] of Object.entries(se)) m[k] = Array.isArray(v) ? v[0] : v;
+        setReviewErrors(m);
+      } else {
+        setReviewErrors({ general: err.response?.data?.message ?? 'Gagal memperbarui ulasan.' });
+      }
     } finally {
       setSavingEdit(false);
     }
@@ -706,14 +729,26 @@ export default function CustomerOrderDetailPage() {
                     <span className="ml-2 text-sm font-semibold text-ink-900">{reviewRating}/5</span>
                   )}
                 </div>
+                {reviewErrors.rating && (
+                  <p role="alert" className="mb-2 text-xs font-medium text-danger">{reviewErrors.rating}</p>
+                )}
                 {/* Komentar opsional */}
                 <textarea
                   value={reviewComment}
-                  onChange={(e) => setReviewComment(e.target.value)}
+                  onChange={(e) => { setReviewComment(e.target.value); setReviewErrors((p) => ({ ...p, comment: undefined })); }}
                   rows={3}
+                  aria-invalid={reviewErrors.comment ? 'true' : undefined}
                   placeholder="Ceritakan pengalamanmu (opsional)..."
-                  className="mb-3 w-full rounded-btn bg-surface px-3 py-2 text-sm text-ink-900 placeholder:text-ink-300 focus:outline-none focus:ring-2 focus:ring-link"
+                  className={`mb-2 w-full rounded-btn px-3 py-2 text-sm text-ink-900 placeholder:text-ink-300 focus:outline-none focus:ring-2 focus:ring-link ${
+                    reviewErrors.comment ? 'border border-danger bg-brand-light/40' : 'bg-surface'
+                  }`}
                 />
+                {reviewErrors.comment && (
+                  <p role="alert" className="mb-2 text-xs font-medium text-danger">{reviewErrors.comment}</p>
+                )}
+                {reviewErrors.general && (
+                  <p role="alert" className="mb-2 text-xs font-medium text-danger">{reviewErrors.general}</p>
+                )}
                 <button
                   type="button"
                   onClick={handleSubmitReview}

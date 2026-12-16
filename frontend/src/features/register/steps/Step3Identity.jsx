@@ -4,6 +4,7 @@ import Input from '../../../components/ui/Input';
 import Alert from '../../../components/ui/Alert';
 import RegionSelect from '../components/RegionSelect';
 import { checkNikRequest } from '../api';
+import { focusFirstInvalidField, mapValidationErrors } from '../../../lib/form';
 
 /** Jenis kelamin dari kode API → label */
 const GENDER_LABEL = { L: 'Laki-laki', P: 'Perempuan' };
@@ -41,6 +42,7 @@ export default function Step3Identity({ registration, onNext, onBack }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [generalError, setGeneralError] = useState('');
   const [saving, setSaving] = useState(false);
+  const formRef = useRef(null);
   const nikDebounceRef = useRef(null);
   const nikAbortRef = useRef(null);
 
@@ -170,7 +172,11 @@ export default function Step3Identity({ registration, onNext, onBack }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const errs = validate();
-    if (Object.keys(errs).length) { setFieldErrors(errs); return; }
+    if (Object.keys(errs).length) {
+      setFieldErrors(errs);
+      focusFirstInvalidField(formRef);
+      return;
+    }
     setSaving(true);
     setGeneralError('');
     try {
@@ -187,13 +193,10 @@ export default function Step3Identity({ registration, onNext, onBack }) {
         ktp_village_name: region.village?.name ?? null,
       });
     } catch (err) {
-      const serverErrors = err.response?.data?.errors;
-      if (serverErrors) {
-        const mapped = {};
-        for (const [key, msgs] of Object.entries(serverErrors)) {
-          mapped[key] = Array.isArray(msgs) ? msgs[0] : msgs;
-        }
+      const mapped = mapValidationErrors(err);
+      if (mapped) {
         setFieldErrors(mapped);
+        focusFirstInvalidField(formRef);
       } else {
         setGeneralError(err.response?.data?.message ?? 'Gagal menyimpan. Coba lagi.');
       }
@@ -203,7 +206,7 @@ export default function Step3Identity({ registration, onNext, onBack }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
+    <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
       <div>
         <h2 className="text-xl font-extrabold tracking-tight text-ink-900 sm:text-2xl">
           Identitas & alamat KTP

@@ -136,9 +136,9 @@ Route::get('/regions/districts/{code}', [RegionController::class, 'districts'])-
 Route::get('/regions/villages/{code}', [RegionController::class, 'villages'])->where('code', '[0-9.]+')->name('regions.villages');
 Route::get('/partner/service-types', [RegistrationController::class, 'serviceTypes'])->name('partner.registration.serviceTypes');
 
-// Penyajian berkas pendaftaran: URL signed + auth (pemilik saja)
+// Penyajian berkas pendaftaran privat: URL signed sementara (uid terikat di tanda tangan)
 Route::get('/partner/registration/files/{fileId}', [RegistrationController::class, 'serveFile'])
-    ->middleware(['signed', 'auth:sanctum'])
+    ->middleware('signed')
     ->whereNumber('fileId')
     ->name('partner.registration.file');
 

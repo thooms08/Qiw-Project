@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle, FileVideo, Image, Loader2, Trash2, UploadCloud, X } from 'lucide-react';
+import { CheckCircle, FileText, FileVideo, Image, Loader2, Trash2, UploadCloud, X } from 'lucide-react';
 import { deleteFileRequest, uploadFileRequest } from '../api';
 
-/** Batas ukuran berkas */
-const LIMITS = { photo: 5 * 1024 * 1024, video: 60 * 1024 * 1024 };
+/** Batas ukuran berkas (foto bukti pekerjaan publik maks 2 MB) */
+const LIMITS = { photo: 5 * 1024 * 1024, publicPhoto: 2 * 1024 * 1024, video: 60 * 1024 * 1024 };
 const ALLOWED_IMAGES = ['image/jpeg', 'image/png', 'image/webp'];
 const ALLOWED_VIDEOS = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo'];
 const ALLOWED_CERTS = [...ALLOWED_IMAGES, 'application/pdf'];
@@ -23,11 +23,17 @@ function formatBytes(bytes) {
  */
 export default function FileUploadSlot({ kind, label, hint, initialFile = null, onUpload, onDelete, durationMin = 15, durationMax = 30 }) {
   const [file, setFile] = useState(initialFile);
+  const [imgError, setImgError] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
   const inputRef = useRef(null);
   const abortRef = useRef(null);
+
+  useEffect(() => {
+    setFile(initialFile);
+    setImgError(false);
+  }, [initialFile?.id, initialFile?.url]);
 
   const isVideo = kind === 'proof_video';
   const accept = isVideo
@@ -45,9 +51,10 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
           ? 'File harus berupa gambar (JPG, PNG, WebP) atau PDF.'
           : 'File harus berupa gambar (JPG, PNG, atau WebP).';
     }
-    const limit = isVideo ? LIMITS.video : LIMITS.photo;
+    const limit = isVideo ? LIMITS.video : kind === 'proof_photo' ? LIMITS.publicPhoto : LIMITS.photo;
     if (candidate.size > limit) {
-      return `Ukuran maksimal ${isVideo ? '60 MB' : '5 MB'}. File ini ${formatBytes(candidate.size)}.`;
+      const limitLabel = isVideo ? '60 MB' : kind === 'proof_photo' ? '2 MB' : '5 MB';
+      return `Ukuran maksimal ${limitLabel}. File ini ${formatBytes(candidate.size)}.`;
     }
     return null;
   };
@@ -145,9 +152,26 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
           animate={{ opacity: 1, y: 0 }}
           className="flex items-center gap-3 rounded-2xl bg-link-light p-3"
         >
-          {isVideo
-            ? <FileVideo size={24} className="shrink-0 text-link" strokeWidth={1.75} aria-hidden="true" />
-            : <Image size={24} className="shrink-0 text-link" strokeWidth={1.75} aria-hidden="true" />}
+          {isVideo ? (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-canvas text-link">
+              <FileVideo size={22} strokeWidth={1.75} aria-hidden="true" />
+            </div>
+          ) : file.mime === 'application/pdf' ? (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-canvas text-link">
+              <FileText size={22} strokeWidth={1.75} aria-hidden="true" />
+            </div>
+          ) : file.url && !imgError ? (
+            <img
+              src={file.url}
+              alt={label}
+              onError={() => setImgError(true)}
+              className="h-12 w-12 shrink-0 rounded-xl bg-canvas object-cover"
+            />
+          ) : (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-canvas text-link">
+              <Image size={22} strokeWidth={1.75} aria-hidden="true" />
+            </div>
+          )}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <CheckCircle size={14} className="shrink-0 text-success" strokeWidth={2} aria-hidden="true" />

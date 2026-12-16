@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Home, LogOut, MessageCircle, Package, Search, Star, User } from 'lucide-react';
+import { BookOpen, Home, LogOut, MessageCircle, Package, Star, User } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import BottomNav from '../components/layout/BottomNav';
 import BottomSheet from '../components/ui/BottomSheet';
+import NotificationBell from '../components/ui/NotificationBell';
 import QiwLogo from '../components/ui/QiwLogo';
 import { useChatUnread } from '../hooks/useChatUnread';
 import { useOrderUnread } from '../hooks/useOrderUnread';
@@ -44,10 +45,10 @@ export default function CustomerLayout() {
     }
   };
 
+  // Tab "Cari" dihapus dari navigasi (Butir 10); pencarian tetap dapat diakses dari beranda.
   const navItems = [
     { to: '/beranda', label: 'Beranda', icon: <Home size={22} strokeWidth={1.75} />, end: true },
     { to: '/beranda/katalog', label: 'Katalog', icon: <BookOpen size={22} strokeWidth={1.75} /> },
-    { to: '/beranda/cari', label: 'Cari', icon: <Search size={22} strokeWidth={1.75} /> },
     { to: '/beranda/chat', label: 'Chat', icon: <MessageCircle size={22} strokeWidth={1.75} />, badge: unread },
     { to: '/beranda/pesanan', label: 'Pesanan', icon: <Package size={22} strokeWidth={1.75} />, badge: orderUnread },
     { to: '/beranda/ulasan', label: 'Ulasan', icon: <Star size={22} strokeWidth={1.75} /> },
@@ -57,7 +58,6 @@ export default function CustomerLayout() {
   const desktopItems = [
     { to: '/beranda', label: 'Beranda', end: true },
     { to: '/beranda/katalog', label: 'Katalog' },
-    { to: '/beranda/cari', label: 'Cari' },
     { to: '/beranda/chat', label: 'Chat', badge: unread },
     { to: '/beranda/pesanan', label: 'Pesanan', badge: orderUnread },
     { to: '/beranda/ulasan', label: 'Ulasan' },
@@ -121,10 +121,11 @@ export default function CustomerLayout() {
             ))}
           </nav>
 
-          {/* Kanan: pill user + tombol keluar */}
+          {/* Kanan: notifikasi + pill user + tombol keluar */}
           <div className="flex items-center gap-2">
+            <NotificationBell />
             <NavLink
-              to="/profil"
+              to="/beranda/profil"
               className="flex items-center gap-2 rounded-full bg-surface py-1 pl-1.5 pr-3 text-sm font-semibold text-ink-700 transition-colors hover:bg-line active:scale-95"
             >
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-danger">

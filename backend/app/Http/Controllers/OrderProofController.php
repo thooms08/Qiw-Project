@@ -5,11 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\OrderProof;
 use App\Services\OrderStateService;
+use App\Support\MediaStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /** Unggah foto bukti (Customer & Mitra) + konfirmasi selesai Mitra. */
@@ -42,7 +42,7 @@ class OrderProofController extends Controller
             return response()->json(['message' => 'File harus berupa gambar (JPG, PNG, atau WebP).'], 422);
         }
 
-        $path = $this->convertAndSave($file->getRealPath(), $mime, "order-proofs/{$order->id}/customer");
+        $path = MediaStorage::savePrivateWebp($file->getRealPath(), $mime, "order-proofs/{$order->id}/customer");
 
         $proof = OrderProof::create([
             'order_id' => $order->id,
@@ -112,7 +112,7 @@ class OrderProofController extends Controller
             $existing->delete();
         }
 
-        $path = $this->convertAndSave($file->getRealPath(), $mime, "order-proofs/{$order->id}/partner");
+        $path = MediaStorage::savePrivateWebp($file->getRealPath(), $mime, "order-proofs/{$order->id}/partner");
 
         $proof = OrderProof::create([
             'order_id' => $order->id,

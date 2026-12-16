@@ -11,10 +11,12 @@ export default function HoverInputField({
   icon: Icon,
   focused,
   error,
+  invalid = false,
   rightSlot,
   ref,
   ...props
 }) {
+  const isInvalid = Boolean(error || invalid);
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-bold text-ink-700">
@@ -24,7 +26,7 @@ export default function HoverInputField({
       <div
         className={[
           'group flex h-12 items-center gap-3 rounded-btn px-3.5 transition-all duration-150',
-          error
+          isInvalid
             ? 'bg-brand-light ring-2 ring-danger'
             : focused
               ? 'bg-canvas ring-2 ring-link shadow-sm'
@@ -36,7 +38,7 @@ export default function HoverInputField({
           strokeWidth={1.85}
           className={[
             'shrink-0 transition-colors',
-            error
+            isInvalid
               ? 'text-danger'
               : focused
                 ? 'text-link'
@@ -47,7 +49,7 @@ export default function HoverInputField({
         <input
           ref={ref}
           id={id}
-          aria-invalid={error ? 'true' : undefined}
+          aria-invalid={isInvalid ? 'true' : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           className="h-full min-w-0 flex-1 bg-transparent text-base text-ink-900 placeholder:text-ink-300 focus:outline-none"
           {...props}

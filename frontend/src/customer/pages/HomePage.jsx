@@ -26,6 +26,7 @@ import LocationSelectorSheet from '../../features/catalog/components/LocationSel
 import EmptyState from '../../features/catalog/components/EmptyState';
 import SegmentedControl from '../../components/ui/SegmentedControl';
 import QiwLogo from '../../components/ui/QiwLogo';
+import NotificationBell from '../../components/ui/NotificationBell';
 import TypewriterText from '../../components/ui/TypewriterText';
 import {
   PopulerIcon,
@@ -236,15 +237,7 @@ export default function HomePage() {
               </button>
             </div>
 
-            <button
-              type="button"
-              aria-label="Notifikasi"
-              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-all hover:bg-white/25 active:scale-95 sm:h-10 sm:w-10"
-              onClick={() => navigate('/pesanan')}
-            >
-              <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
-              <span className="absolute right-3 top-2.5 h-2 w-2 rounded-full bg-accent sm:right-2.5 sm:top-2" aria-hidden="true" />
-            </button>
+            <NotificationBell variant="hero" />
           </div>
 
           <p className="mt-4 text-sm font-semibold text-white/90 sm:text-base">
@@ -261,7 +254,7 @@ export default function HomePage() {
           </h1>
 
           <Link
-            to="/cari"
+            to="/beranda/cari"
             className="group mt-4 flex h-12 items-center gap-3 rounded-full bg-canvas px-4 text-ink-500 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-float active:scale-[0.99]"
           >
             <Search

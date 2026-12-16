@@ -196,6 +196,7 @@ export default function OrderCheckoutPage() {
     }
 
     if (!tosAgreed) {
+      setFieldErrors({ tos_agreed: 'Setujui Syarat dan Ketentuan terlebih dahulu.' });
       setError('Setujui Syarat dan Ketentuan terlebih dahulu.');
       return;
     }
@@ -523,6 +524,7 @@ export default function OrderCheckoutPage() {
               label="Catatan untuk Mitra (opsional)"
               className="mt-3"
               value={notes}
+              error={fieldErrors.location_notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Parkir di depan gerbang, bell tidak berbunyi, dll."
             />
