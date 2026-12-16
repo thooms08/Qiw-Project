@@ -207,7 +207,7 @@ class CatalogController extends Controller
      * Tambahkan kolom jarak (km) dari koordinat customer ke koordinat mitra.
      * Join ke partner_profiles dengan alias pp sesuai ekspresi haversine.
      *
-     * @param  Builder  $query
+     * @param  Builder|\Illuminate\Database\Query\Builder  $query
      */
     private function addDistance($query, float $lat, float $lng)
     {

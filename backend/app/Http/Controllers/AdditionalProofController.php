@@ -29,6 +29,7 @@ class AdditionalProofController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
+        /** @var \Illuminate\Database\Eloquent\Collection<int, AdditionalProof> $proofs */
         $proofs = AdditionalProof::where('user_id', $user->id)->latest()->get();
 
         return response()->json([

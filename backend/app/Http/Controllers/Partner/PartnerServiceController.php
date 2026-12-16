@@ -39,6 +39,7 @@ class PartnerServiceController extends Controller
         $user = $request->user()->load('partnerProfile');
         $registeredType = $this->resolvePartnerServiceType($user->id, $user->partnerProfile);
 
+        /** @var \Illuminate\Database\Eloquent\Collection<int, Service> $services */
         $services = Service::with('serviceType.category')
             ->where('user_id', $user->id)
             ->withCount('reviews')

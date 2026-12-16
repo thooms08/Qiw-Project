@@ -20,6 +20,7 @@ class PartnerAddressChangeController extends Controller
         $user = $request->user()->load('partnerProfile');
         $profile = $user->partnerProfile;
 
+        /** @var \Illuminate\Database\Eloquent\Collection<int, PartnerAddressChangeRequest> $requests */
         $requests = PartnerAddressChangeRequest::where('user_id', $user->id)
             ->latest('id')
             ->limit(10)

@@ -20,6 +20,7 @@ class DashboardController extends Controller
         $user = $request->user()->load('partnerProfile');
         $profile = $user->partnerProfile;
 
+        /** @var \Illuminate\Database\Eloquent\Collection<int, Service> $services */
         $services = Service::query()
             ->with('serviceType')
             ->where('user_id', $user->id)
