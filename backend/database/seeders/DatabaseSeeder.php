@@ -6,8 +6,9 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 /**
- * Seeder utama: katalog, Mitra, layanan, chat, pertanyaan fisik, profil, penarikan, Admin.
- * Pesanan TIDAK di-seed — pengujian order dilakukan lewat alur aplikasi sungguhan.
+ * Seeder utama: katalog, pertanyaan fisik, Admin, Mitra, layanan, chat, profil, dan penarikan.
+ * Total akun default: 2 Mitra terverifikasi, 0 Customer, 1 Admin.
+ * Pesanan TIDAK di-seed; pengujian order dilakukan lewat alur aplikasi sungguhan.
  */
 class DatabaseSeeder extends Seeder
 {
@@ -17,16 +18,14 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             CatalogSeeder::class,
+            PhysicalQuestionSeeder::class,
+            AdminSeeder::class,
             PartnerSeeder::class,
             ServiceSeeder::class,
             ReviewPhotoSeeder::class,
             ChatSeeder::class,
-            PhysicalQuestionSeeder::class,
+            ProfileSeeder::class,
+            WithdrawalSeeder::class,
         ]);
-
-        $this->call([ProfileSeeder::class]);
-
-        $this->call([WithdrawalSeeder::class]);
-        $this->call([AdminSeeder::class]);
     }
 }
