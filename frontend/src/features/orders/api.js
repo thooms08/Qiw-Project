@@ -1,5 +1,11 @@
 import api from '../../lib/axios';
 
+function emitOrderChanged() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('qiw:order-changed'));
+  }
+}
+
 /** Hitung ringkasan biaya order dari backend (sumber kebenaran tunggal). */
 export async function getOrderQuoteRequest(params, signal) {
   const { data } = await api.get('/orders/quote', { params, signal });
@@ -9,6 +15,7 @@ export async function getOrderQuoteRequest(params, signal) {
 /** Buat order baru. */
 export async function createOrderRequest(payload) {
   const { data } = await api.post('/orders', payload);
+  emitOrderChanged();
   return data;
 }
 
@@ -30,6 +37,7 @@ export async function getOrderRequest(code, partnerCoords = null) {
 /** Batalkan order (Customer). */
 export async function cancelOrderRequest(code, payload) {
   const { data } = await api.post(`/orders/${code}/cancel`, payload);
+  emitOrderChanged();
   return data;
 }
 
@@ -42,6 +50,7 @@ export async function continuePaymentRequest(code) {
 /** Verifikasi status pembayaran langsung ke Xendit (dipanggil saat kembali dari halaman bayar). */
 export async function verifyPaymentRequest(code) {
   const { data } = await api.post(`/orders/${code}/verify-payment`);
+  emitOrderChanged();
   return data;
 }
 
@@ -81,11 +90,13 @@ export async function getPartnerOrderRequest(code, partnerCoords = null) {
 
 export async function acceptOrderRequest(code) {
   const { data } = await api.post(`/partner/orders/${code}/accept`);
+  emitOrderChanged();
   return data;
 }
 
 export async function rejectOrderRequest(code, payload) {
   const { data } = await api.post(`/partner/orders/${code}/reject`, payload);
+  emitOrderChanged();
   return data;
 }
 
@@ -102,6 +113,7 @@ export async function confirmCompleteRequest(code) {
 
 export async function cancelByPartnerRequest(code, reasonText) {
   const { data } = await api.post(`/partner/orders/${code}/cancel`, { reason_text: reasonText });
+  emitOrderChanged();
   return data;
 }
 

@@ -22,24 +22,32 @@ const EXTENSIBLE_KINDS = ['proof_photo', 'certificate'];
  * Semua file sudah diunggah per AJAX; komponen ini hanya menampilkan
  * slot per jenis, penghitung progres, dan tombol lanjut.
  */
-export default function Step6Files({ registration, onNext, onBack }) {
+function countByKind(list) {
+  const counts = { ktp: 0, selfie: 0, proof_photo: 0, proof_video: 0, certificate: 0 };
+  for (const f of list) {
+    if (f?.kind && counts[f.kind] !== undefined) counts[f.kind] += 1;
+  }
+  return counts;
+}
+
+export default function Step6Files({ registration, onFilesChange, onNext, onBack }) {
   const requirements = registration?.requirements ?? { ktp: 1, selfie: 1, proof_photo: 3, proof_video: 1, certificate: 0 };
   const videoDuration = registration?.video_duration ?? DEFAULT_VIDEO_DURATION;
-  const [fileCounts, setFileCounts] = useState(registration?.file_counts ?? { ktp: 0, selfie: 0, proof_photo: 0, proof_video: 0, certificate: 0 });
-  const [files, setFiles] = useState(registration?.files ?? []);
+  const files = registration?.files ?? [];
+  const fileCounts = countByKind(files);
   // Slot tambahan melebihi minimum (bisa ditambah pengguna, bisa dibatalkan)
   const [extraSlots, setExtraSlots] = useState({ proof_photo: 0, certificate: 0 });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   const handleUpload = (kind, uploadedFile) => {
-    setFiles((prev) => [...prev, { ...uploadedFile, kind }]);
-    setFileCounts((prev) => ({ ...prev, [kind]: (prev[kind] ?? 0) + 1 }));
+    const nextFiles = [...files, { ...uploadedFile, kind }];
+    onFilesChange?.(nextFiles, countByKind(nextFiles));
   };
 
   const handleDelete = (kind, fileId) => {
-    setFiles((prev) => prev.filter((f) => f.id !== fileId));
-    setFileCounts((prev) => ({ ...prev, [kind]: Math.max(0, (prev[kind] ?? 1) - 1) }));
+    const nextFiles = files.filter((f) => f.id !== fileId);
+    onFilesChange?.(nextFiles, countByKind(nextFiles));
   };
 
   const isMet = (kind) => (fileCounts[kind] ?? 0) >= (requirements[kind] ?? 0);

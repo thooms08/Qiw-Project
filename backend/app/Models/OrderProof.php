@@ -25,6 +25,12 @@ class OrderProof extends Model
         return $this->belongsTo(Order::class);
     }
 
+    /** @return BelongsTo<User, $this> */
+    public function uploader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
     public function signedUrl(): string
     {
         return URL::temporarySignedRoute('orders.proofs.serve', now()->addMinutes(10), ['proof' => $this->id]);

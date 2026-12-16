@@ -34,6 +34,12 @@ class AuthController extends Controller
         $identifier = mb_strtolower(trim($credentials['identifier']));
         $isEmail = str_contains($identifier, '@');
 
+        if ($isEmail && ! filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
+            throw ValidationException::withMessages([
+                'identifier' => ['Format email belum benar. Contoh: nama@email.com'],
+            ]);
+        }
+
         $throttleKey = 'login:'.$identifier.'|'.$request->ip();
         if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
             return response()->json([
@@ -46,26 +52,14 @@ class AuthController extends Controller
             ? User::whereRaw('LOWER(email) = ?', [$identifier])->first()
             : User::whereRaw('LOWER(username) = ?', [$identifier])->first();
 
-        if (! $user) {
+        // Butir 12: jangan membocorkan apakah email/username terdaftar atau password yang salah.
+        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             RateLimiter::hit($throttleKey, 60);
-
-            $label = $isEmail ? 'Email' : 'Username';
 
             return response()->json([
-                'message' => "{$label} atau password salah. Periksa kembali dan coba lagi.",
-                'errors' => [
-                    'identifier' => ["{$label} salah atau belum terdaftar."],
-                    'password' => ['Password salah atau tidak cocok.'],
-                ],
+                'message' => 'Email/username atau password salah. Periksa kembali dan coba lagi.',
+                'credential_error' => true,
             ], 422);
-        }
-
-        if (! Hash::check($credentials['password'], $user->password)) {
-            RateLimiter::hit($throttleKey, 60);
-
-            throw ValidationException::withMessages([
-                'password' => ['Password salah. Periksa kembali password kamu.'],
-            ]);
         }
 
         RateLimiter::clear($throttleKey);

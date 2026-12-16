@@ -59,9 +59,10 @@ class AdminAuditController extends Controller
         $paginated = $query->paginate($perPage)->withQueryString();
 
         // Daftar Admin untuk dropdown filter
-        $admins = User::where('role', 'admin')
-            ->get(['id', 'name', 'display_name'])
-            ->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->displayName()]);
+        /** @var \Illuminate\Database\Eloquent\Collection<int, User> $adminUsers */
+        $adminUsers = User::where('role', 'admin')
+            ->get(['id', 'name', 'display_name']);
+        $admins = $adminUsers->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->displayName()]);
 
         return response()->json([
             'data' => collect($paginated->items())->map(fn (AdminAuditLog $log): array => $this->formatLog($log))->values(),

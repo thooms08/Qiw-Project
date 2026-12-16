@@ -108,7 +108,8 @@ class OrderStateService
     private function safeBroadcast(Order $order): void
     {
         try {
-            broadcast(new OrderStatusChanged($order))->toOthers();
+            // Broadcast ke semua tab/perangkat Customer & Mitra (tanpa toOthers agar badge realtime selalu sinkron)
+            broadcast(new OrderStatusChanged($order));
         } catch (\Throwable $e) {
             Log::warning('OrderStatusChanged broadcast failed', ['error' => $e->getMessage()]);
         }

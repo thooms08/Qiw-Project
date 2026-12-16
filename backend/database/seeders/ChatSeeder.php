@@ -32,8 +32,10 @@ class ChatSeeder extends Seeder
         $acService = Service::where('slug', 'servis-ac-cuci-isi-freon')->first();
         $makeupService = Service::where('slug', 'makeup-pengantin-wisuda')->first();
 
+        $seeded = 0;
+
         // Percakapan 1: Budi <-> Slamet (negosiasi proyek, sebagian belum dibaca customer)
-        $this->seedConversation($customer1, $slamet, $service, [
+        $seeded += $this->seedConversation($customer1, $slamet, $service, [
             ['sender' => 'customer', 'type' => 'text', 'body' => 'Halo Pak Slamet, saya lihat layanan pembangunan rumah 2 lantai. Masih tersedia minggu depan?'],
             ['sender' => 'partner', 'type' => 'text', 'body' => 'Halo Budi, tersedia kok. Rencana mulai hari apa?'],
             ['sender' => 'customer', 'type' => 'text', 'body' => 'Senin pagi kira-kira. Berapa lama untuk pembangunan dinding lantai 2?'],
@@ -41,46 +43,55 @@ class ChatSeeder extends Seeder
             ['sender' => 'partner', 'type' => 'image', 'body' => null], // foto pekerjaan sejenis
             ['sender' => 'customer', 'type' => 'text', 'body' => 'Wah rapi sekali hasilnya. Boleh saya minta penawaran lengkap?'],
             ['sender' => 'partner', 'type' => 'text', 'body' => 'Bisa. Nanti saya kirimkan detailnya setelah survei lokasi ya.'],
-        ], unreadFor: 'customer', unreadCount: 2);
+        ], unreadFor: 'customer', unreadCount: 2) ? 1 : 0;
 
         // Percakapan 2: Budi <-> Hendra (servis AC, sudah dibaca semua)
-        $this->seedConversation($customer1, $hendra, $acService, [
+        $seeded += $this->seedConversation($customer1, $hendra, $acService, [
             ['sender' => 'customer', 'type' => 'text', 'body' => 'Pak Hendra, AC kamar saya kurang dingin. Mungkin perlu cuci?'],
             ['sender' => 'partner', 'type' => 'text', 'body' => 'Iya biasanya 3-6 bulan sekali perlu dicuci. Kapan bisa saya datang?'],
             ['sender' => 'customer', 'type' => 'text', 'body' => 'Besok sore kalau bisa, habis pulang kantor.'],
             ['sender' => 'partner', 'type' => 'text', 'body' => 'Siap, saya jadwalkan jam 17.00. Titik lokasinya di mana ya?'],
             ['sender' => 'customer', 'type' => 'image', 'body' => null], // foto unit AC
             ['sender' => 'partner', 'type' => 'text', 'body' => 'Baik, unitnya terlihat. Sampai besok sore.'],
-        ]);
+        ]) ? 1 : 0;
 
         // Percakapan 3: Ratna <-> Dewi (makeup wisuda, 1 belum dibaca)
-        $this->seedConversation($customer2, $dewi, $makeupService, [
+        $seeded += $this->seedConversation($customer2, $dewi, $makeupService, [
             ['sender' => 'customer', 'type' => 'text', 'body' => 'Halo Dewi, saya mau tanya makeup wisuda. Paket yang termasuk hair do ada?'],
             ['sender' => 'partner', 'type' => 'text', 'body' => 'Halo Ratna, ada kok. Hair do dasar sudah termasuk paket wisuda.'],
             ['sender' => 'customer', 'type' => 'text', 'body' => 'Kalau ditambah eyelash berapa ya?'],
             ['sender' => 'partner', 'type' => 'text', 'body' => 'Tambah eyelash jadi Rp 250.000 total. Bisa diskusikan lagi saat trial.'],
-        ], unreadFor: 'customer', unreadCount: 1);
+        ], unreadFor: 'customer', unreadCount: 1) ? 1 : 0;
 
         // Percakapan 4: Dimas <-> Agus (supir, semua terbaca)
-        $this->seedConversation($customer3, $agus, null, [
+        $seeded += $this->seedConversation($customer3, $agus, null, [
             ['sender' => 'customer', 'type' => 'text', 'body' => 'Pak Agus, untuk antar jemput bandara besok subuh bisa?'],
             ['sender' => 'partner', 'type' => 'text', 'body' => 'Bisa, jam berapa penerbangannya?'],
             ['sender' => 'customer', 'type' => 'text', 'body' => 'Jam 05.30, jadi jemput jam 03.30 dari rumah.'],
             ['sender' => 'partner', 'type' => 'text', 'body' => 'Siap, saya sudah catat. Mobilnya Avanza hitam.'],
-        ]);
+        ]) ? 1 : 0;
 
-        $this->command?->info('Chat: seed selesai (4 percakapan, termasuk pesan foto WebP lokal).');
+        if ($seeded === 0) {
+            $this->command?->info('Chat: dilewati (tidak ada akun customer).');
+
+            return;
+        }
+
+        $this->command?->info("Chat: seed selesai ({$seeded} percakapan).");
     }
 
     /**
-     * @param  User  $customer
-     * @param  User  $partner
+     * @param  User|null  $customer
+     * @param  User|null  $partner
      * @param  Service|null  $service
      * @param  array<int, array{sender: string, type: string, body: string|null}>  $messages
      * @param  string|null  $unreadFor  'customer' | 'partner' | null
      */
-    private function seedConversation($customer, $partner, $service, array $messages, ?string $unreadFor = null, int $unreadCount = 0): void
+    private function seedConversation($customer, $partner, $service, array $messages, ?string $unreadFor = null, int $unreadCount = 0): bool
     {
+        if (! $customer || ! $partner) {
+            return false;
+        }
         // Idempoten: hapus percakapan lama pasangan ini
         $existing = Conversation::where('customer_id', $customer->id)
             ->where('partner_id', $partner->id)
@@ -141,6 +152,8 @@ class ChatSeeder extends Seeder
                 ->limit($unreadCount)
                 ->update(['read_at' => null]);
         }
+
+        return true;
     }
 
     /**

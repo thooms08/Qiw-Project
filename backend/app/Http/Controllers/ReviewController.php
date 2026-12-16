@@ -162,7 +162,7 @@ class ReviewController extends Controller
     {
         return $order->customer_id === $userId
             && $order->status === 'completed'
-            && $order->review === null;
+            && ! $order->review;
     }
 
     public function format(Review $review): array

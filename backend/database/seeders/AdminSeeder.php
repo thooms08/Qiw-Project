@@ -15,12 +15,12 @@ class AdminSeeder extends Seeder
 {
     public function run(): void
     {
-        User::firstOrCreate(
+        User::updateOrCreate(
             ['email' => 'admin@qiw.test'],
             [
                 'name' => 'Admin QIW',
+                'username' => 'admin_qiw',
                 'display_name' => 'Admin QIW',
-                'email' => 'admin@qiw.test',
                 'password' => Hash::make('password'),
                 'role' => Role::Admin,
                 'email_verified_at' => now(),

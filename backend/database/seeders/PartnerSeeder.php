@@ -33,11 +33,6 @@ class PartnerSeeder extends Seeder
         return "https://picsum.photos/seed/{$seed}/640/480";
     }
 
-    private function avatar(int $img): string
-    {
-        return "https://i.pravatar.cc/300?img={$img}";
-    }
-
     /** Video contoh publik (durasi >= 15 detik). */
     private function videoUrls(): array
     {
@@ -48,31 +43,16 @@ class PartnerSeeder extends Seeder
     }
 
     /**
-     * Definisi mitra.
+     * Definisi mitra default (tepat 2 Mitra terverifikasi).
      *
      * @var array<int, array<string, mixed>>
      */
     private array $partners = [
         // Kategori umum
         ['name' => 'Slamet Riyadi', 'email' => 'slamet@qiw.test', 'phone' => '6281227000101', 'gender' => 'L', 'birth_date' => '1988-05-12', 'type' => 'kuli-bangunan', 'img' => 12, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.7956, 'lng' => 110.3695, 'exp' => 8, 'jobs' => 126, 'status' => 'verified'],
-        ['name' => 'Bambang Kurniawan', 'email' => 'bambang@qiw.test', 'phone' => '6281227000102', 'gender' => 'L', 'birth_date' => '1991-08-20', 'type' => 'kuli-angkut', 'img' => 33, 'city' => 'Kabupaten Sleman', 'regency_code' => '34.04', 'lat' => -7.7295, 'lng' => 110.3865, 'exp' => 5, 'jobs' => 84, 'status' => 'verified'],
-        ['name' => 'Joko Susilo', 'email' => 'joko@qiw.test', 'phone' => '6281227000103', 'gender' => 'L', 'birth_date' => '1994-03-14', 'type' => 'kuli-serabutan', 'img' => 51, 'city' => 'Kabupaten Bantul', 'regency_code' => '34.02', 'lat' => -7.8884, 'lng' => 110.3283, 'exp' => 3, 'jobs' => 41, 'status' => 'verified'],
-        ['name' => 'Parto Wijaya', 'email' => 'parto@qiw.test', 'phone' => '6281227000104', 'gender' => 'L', 'birth_date' => '1985-11-02', 'type' => 'kuli-bangunan', 'img' => 60, 'city' => 'Kabupaten Sleman', 'regency_code' => '34.04', 'lat' => -7.7596, 'lng' => 110.4177, 'exp' => 10, 'jobs' => 158, 'status' => 'verified'],
 
-        // Kategori menengah: mayoritas disetujui admin, satu menunggu
+        // Kategori menengah
         ['name' => 'Dewi Lestari', 'email' => 'dewi@qiw.test', 'phone' => '6281227000105', 'gender' => 'P', 'birth_date' => '1992-07-19', 'type' => 'perawatan-pelayanan', 'img' => 44, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.7812, 'lng' => 110.3634, 'exp' => 6, 'jobs' => 203, 'status' => 'verified'],
-        ['name' => 'Agus Prasetyo', 'email' => 'agus@qiw.test', 'phone' => '6281227000106', 'gender' => 'L', 'birth_date' => '1984-01-25', 'type' => 'servis-elektronik-mesin', 'img' => 15, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.8104, 'lng' => 110.3542, 'exp' => 12, 'jobs' => 310, 'status' => 'verified'],
-        ['name' => 'Hendra Gunawan', 'email' => 'hendra@qiw.test', 'phone' => '6281227000107', 'gender' => 'L', 'birth_date' => '1989-09-09', 'type' => 'supir-kendaraan', 'img' => 68, 'city' => 'Kabupaten Sleman', 'regency_code' => '34.04', 'lat' => -7.7123, 'lng' => 110.4210, 'exp' => 9, 'jobs' => 174, 'status' => 'verified'],
-        ['name' => 'Siti Rahmawati', 'email' => 'siti@qiw.test', 'phone' => '6281227000108', 'gender' => 'P', 'birth_date' => '1995-04-30', 'type' => 'perawatan-pelayanan', 'img' => 47, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.7982, 'lng' => 110.3762, 'exp' => 4, 'jobs' => 57, 'status' => 'pending'],
-
-        // Kategori tinggi: mayoritas disetujui admin, satu menunggu
-        ['name' => 'Maya Anggraini', 'email' => 'maya@qiw.test', 'phone' => '6281227000109', 'gender' => 'P', 'birth_date' => '1990-12-03', 'type' => 'kesehatan-pelayanan', 'img' => 32, 'city' => 'Kabupaten Sleman', 'regency_code' => '34.04', 'lat' => -7.7712, 'lng' => 110.3990, 'exp' => 7, 'jobs' => 92, 'status' => 'verified'],
-        ['name' => 'Rizky Pratama', 'email' => 'rizky@qiw.test', 'phone' => '6281227000110', 'gender' => 'L', 'birth_date' => '1993-06-17', 'type' => 'teknologi-pemrograman', 'img' => 11, 'city' => 'Kabupaten Sleman', 'regency_code' => '34.04', 'lat' => -7.7463, 'lng' => 110.4265, 'exp' => 5, 'jobs' => 118, 'status' => 'verified'],
-        ['name' => 'Budi Hartono', 'email' => 'hartono@qiw.test', 'phone' => '6281227000111', 'gender' => 'L', 'birth_date' => '1986-02-28', 'type' => 'manajemen-akuntansi', 'img' => 59, 'city' => 'Kabupaten Bantul', 'regency_code' => '34.02', 'lat' => -7.8250, 'lng' => 110.3400, 'exp' => 11, 'jobs' => 137, 'status' => 'verified'],
-        ['name' => 'Andi Saputra', 'email' => 'andi@qiw.test', 'phone' => '6281227000112', 'gender' => 'L', 'birth_date' => '1997-10-11', 'type' => 'teknologi-pemrograman', 'img' => 14, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.7648, 'lng' => 110.4065, 'exp' => 2, 'jobs' => 19, 'status' => 'pending'],
-
-        // Dummy ditolak: untuk menguji alur 'Perbaiki dan Ajukan Kembali'
-        ['name' => 'Eko Prabowo', 'email' => 'eko@qiw.test', 'phone' => '6281227000113', 'gender' => 'L', 'birth_date' => '1990-03-08', 'type' => 'kuli-bangunan', 'img' => 13, 'city' => 'Kabupaten Bantul', 'regency_code' => '34.02', 'lat' => -7.8390, 'lng' => 110.3310, 'exp' => 6, 'jobs' => 12, 'status' => 'rejected'],
     ];
 
     public function run(): void
@@ -184,9 +164,10 @@ class PartnerSeeder extends Seeder
             PartnerMedia::where('user_id', $user->id)->delete();
             PartnerCertificate::where('user_id', $user->id)->delete();
 
-            // Foto bukti minimal 3 untuk semua tingkat (dari kategori).
-            $photoCount = 3;
-            $videoCount = $index < 8 ? 1 : 2;
+            // Jumlah foto, video, dan sertifikasi mengikuti syarat minimum kategori layanan.
+            $category = $serviceType?->category;
+            $photoCount = max(3, (int) ($category?->min_photos ?? 3));
+            $videoCount = max(1, (int) ($category?->min_videos ?? 1));
 
             for ($p = 0; $p < $photoCount; $p++) {
                 PartnerMedia::create([
@@ -205,8 +186,8 @@ class PartnerSeeder extends Seeder
                 ]);
             }
 
-            // Sertifikasi untuk kategori menengah (1) dan tinggi (2)
-            $certCount = $index < 4 ? 0 : ($index < 8 ? 1 : 2);
+            // Sertifikasi sesuai syarat minimum kategori (umum: 0, menengah: 1, tinggi: 2)
+            $certCount = (int) ($category?->min_certificates ?? 0);
             $certTitles = [
                 ['title' => 'Sertifikat Keahlian Bersertifikat BNSP', 'description' => 'Terbit 2023, masih berlaku.'],
                 ['title' => 'SIM A dan Surat Keterangan Pengalaman Kerja', 'description' => 'SIM aktif hingga 2028.'],

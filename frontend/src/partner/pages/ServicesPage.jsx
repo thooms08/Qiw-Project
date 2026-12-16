@@ -1,32 +1,94 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import {
-  ChevronDown, ChevronUp, ImagePlus, Eye, EyeOff, Pencil, Plus, Trash2, X,
+  AlertCircle,
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  Image as ImageIcon,
+  ImagePlus,
+  Pencil,
+  Plus,
+  Star,
+  Trash2,
+  X,
 } from 'lucide-react';
 import {
   createPartnerServiceRequest,
   deletePartnerServiceRequest,
   deleteServicePhotoRequest,
   getPartnerServicesRequest,
-  getPartnerServiceTypesRequest,
   togglePartnerServiceRequest,
   updatePartnerServiceRequest,
-  uploadServicePhotoRequest,
+  uploadServicePhotosRequest,
 } from '../../features/partner/api';
 import { formatRupiah } from '../../lib/format';
 
 const PREVIEW_LIMIT = 10;
+const MAX_PHOTOS = 5;
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+const ALLOWED_MIME = /^image\/(jpeg|png|webp)$/;
 
 const UNIT_OPTS = [
   { value: 'minute', label: 'Per menit' },
-  { value: 'hour',   label: 'Per jam' },
-  { value: 'day',    label: 'Per hari' },
+  { value: 'hour', label: 'Per jam' },
+  { value: 'day', label: 'Per hari' },
 ];
 
-const MAX_PHOTOS = 5;
+function validatePhotoFiles(fileList, existingCount) {
+  const valid = [];
+  const errors = [];
+  let remaining = Math.max(0, MAX_PHOTOS - existingCount);
+
+  for (const file of Array.from(fileList)) {
+    if (remaining <= 0) {
+      errors.push(`Maksimal ${MAX_PHOTOS} foto per layanan.`);
+      break;
+    }
+    if (!ALLOWED_MIME.test(file.type)) {
+      errors.push(`"${file.name}" bukan gambar JPG, PNG, atau WebP.`);
+      continue;
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      errors.push(`"${file.name}" melebihi 2 MB.`);
+      continue;
+    }
+    valid.push(file);
+    remaining -= 1;
+  }
+
+  return { valid, error: errors[0] ?? '' };
+}
+
+function SafePhoto({ src, alt, className = '' }) {
+  const [broken, setBroken] = useState(false);
+
+  useEffect(() => {
+    setBroken(false);
+  }, [src]);
+
+  if (!src || broken) {
+    return (
+      <div className={`flex items-center justify-center bg-surface text-ink-400 ${className}`}>
+        <ImageIcon size={20} strokeWidth={1.75} aria-hidden="true" />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setBroken(true)}
+      className={`object-cover ${className}`}
+    />
+  );
+}
 
 /**
- * Kelola foto layanan: unggah (maks 5, 2 MB, dikonversi WebP di server) dan hapus.
+ * Kelola foto layanan yang sudah tersimpan (mode ubah layanan):
+ * tampilkan foto yang ada, tambah banyak foto sekaligus, hapus, dan ubah foto sampul.
  */
 function PhotoManager({ service, onChanged }) {
   const inputRef = useRef(null);
@@ -35,23 +97,23 @@ function PhotoManager({ service, onChanged }) {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
 
-  const handleFile = async (e) => {
-    const file = e.target.files?.[0];
+  useEffect(() => {
+    setPhotos(service.photos ?? []);
+  }, [service.id, service.photos]);
+
+  const handleFiles = async (e) => {
+    const picked = e.target.files;
     e.target.value = '';
-    if (!file) return;
-    setError('');
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
-      setError('File harus berupa gambar JPG, PNG, atau WebP.');
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setError('Ukuran foto maksimal 2 MB.');
-      return;
-    }
+    if (!picked?.length) return;
+
+    const { valid, error: validationErr } = validatePhotoFiles(picked, photos.length);
+    setError(validationErr);
+    if (!valid.length) return;
+
     setBusy(true);
     setProgress(0);
     try {
-      const res = await uploadServicePhotoRequest(service.id, file, setProgress);
+      const res = await uploadServicePhotosRequest(service.id, valid, setProgress);
       setPhotos(res.photos ?? []);
       onChanged?.();
     } catch (err) {
@@ -75,23 +137,58 @@ function PhotoManager({ service, onChanged }) {
     }
   };
 
+  const handleMakeCover = async (index) => {
+    if (index <= 0 || busy) return;
+    const reordered = [photos[index], ...photos.filter((_, i) => i !== index)];
+    setBusy(true);
+    setError('');
+    try {
+      const res = await updatePartnerServiceRequest(service.id, { photos_order: reordered });
+      setPhotos(res.service?.photos ?? reordered);
+      onChanged?.();
+    } catch {
+      setError('Gagal mengubah foto sampul.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="border-t border-line py-4">
       <div className="flex items-center justify-between">
         <p className="text-sm font-semibold text-ink-700">Foto layanan</p>
-        <span className="text-xs text-ink-500 tabular-nums">{photos.length}/{MAX_PHOTOS}</span>
+        <span className="text-xs font-semibold tabular-nums text-ink-500">
+          {photos.length}/{MAX_PHOTOS}
+        </span>
       </div>
 
       <div className="mt-2.5 grid grid-cols-3 gap-2 sm:grid-cols-5">
         {photos.map((url, index) => (
-          <div key={url} className="relative aspect-square overflow-hidden rounded-xl bg-surface">
-            <img src={url} alt={`Foto layanan ${index + 1}`} className="h-full w-full object-cover" />
+          <div key={`${url}-${index}`} className="relative aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-line">
+            <SafePhoto src={url} alt={`Foto layanan ${index + 1}`} className="h-full w-full" />
+            {index === 0 ? (
+              <span className="absolute left-1 top-1 rounded-full bg-ink-900/80 px-2 py-0.5 text-[10px] font-bold text-white">
+                Sampul
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleMakeCover(index)}
+                title="Jadikan foto sampul"
+                aria-label={`Jadikan foto ${index + 1} sebagai sampul`}
+                className="absolute bottom-1 left-1 flex h-6 items-center gap-0.5 rounded-full bg-ink-900/75 px-2 text-[10px] font-semibold text-white hover:bg-ink-900 active:scale-95 disabled:opacity-50"
+              >
+                <Star size={10} strokeWidth={2} aria-hidden="true" />
+                Sampul
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
               onClick={() => handleDelete(index)}
               aria-label={`Hapus foto ${index + 1}`}
-              className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-ink-900/75 text-white active:scale-95 disabled:opacity-50"
+              className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-ink-900/75 text-white hover:bg-danger active:scale-95 disabled:opacity-50"
             >
               <X size={14} strokeWidth={2.25} />
             </button>
@@ -103,7 +200,7 @@ function PhotoManager({ service, onChanged }) {
             type="button"
             disabled={busy}
             onClick={() => inputRef.current?.click()}
-            className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl bg-link-light text-xs font-semibold text-link-dark transition-colors hover:bg-link-soft active:scale-95 disabled:opacity-50"
+            className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-link/40 bg-link-light text-xs font-semibold text-link-dark transition-colors hover:bg-link-soft active:scale-95 disabled:opacity-50"
           >
             <ImagePlus size={20} strokeWidth={1.75} aria-hidden="true" />
             {busy ? `${progress}%` : 'Tambah'}
@@ -111,17 +208,36 @@ function PhotoManager({ service, onChanged }) {
         )}
       </div>
 
-      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleFile} />
-      <p className="mt-2 text-xs text-ink-500">JPG, PNG, atau WebP. Maksimal 2 MB per foto.</p>
-      {error && <p className="mt-1.5 rounded-btn bg-brand-light px-3 py-2 text-xs text-danger">{error}</p>}
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={handleFiles}
+      />
+      <p className="mt-2 text-xs text-ink-500">
+        Pilih satu atau beberapa foto sekaligus (JPG, PNG, WebP, maks. 2 MB/foto). Foto pertama tampil sebagai sampul.
+      </p>
+      {error && (
+        <p role="alert" className="mt-1.5 flex items-center gap-1.5 rounded-btn bg-brand-light px-3 py-2 text-xs font-medium text-danger">
+          <AlertCircle size={14} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </p>
+      )}
     </div>
   );
 }
 
-function ServiceForm({ initial, types = [], defaultTypeName, onSave, onCancel }) {
-  const presetType = types.find((t) => t.name === defaultTypeName) ?? (types.length === 1 ? types[0] : null);
+/**
+ * Form tambah/ubah layanan Mitra (Butir 4, 5, 6, 12):
+ * - Jenis layanan hanya-baca (otomatis dari data register Mitra).
+ * - Mode tambah: bisa pilih banyak foto sekaligus sebelum submit dengan pratinjau, hapus, sampul, dan validasi real-time.
+ * - Validasi per kolom + pemetaan 422 API + fokus otomatis ke kolom pertama yang salah.
+ */
+function ServiceForm({ initial, registeredServiceType, onSave, onCancel }) {
+  const isEdit = Boolean(initial);
   const [form, setForm] = useState({
-    service_type_id: initial?.service_type?.id ?? presetType?.id ?? '',
     title: initial?.title ?? '',
     description: initial?.description ?? '',
     price_amount: initial?.price_amount ? String(initial.price_amount) : '',
@@ -129,28 +245,106 @@ function ServiceForm({ initial, types = [], defaultTypeName, onSave, onCancel })
     min_duration: initial?.min_duration ? String(initial.min_duration) : '1',
     area: initial?.area ?? '',
   });
+  // Foto yang dipilih sebelum submit (hanya mode buat baru): [{ id, file, preview }]
+  const [pendingPhotos, setPendingPhotos] = useState([]);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [generalErr, setGeneralErr] = useState('');
 
-  const set = (k) => (e) => { setForm((p) => ({ ...p, [k]: e.target.value })); setErrors((p) => ({ ...p, [k]: undefined })); };
+  const photoInputRef = useRef(null);
+  const fieldRefs = {
+    title: useRef(null),
+    description: useRef(null),
+    price_amount: useRef(null),
+    min_duration: useRef(null),
+    area: useRef(null),
+  };
+
+  // Bersihkan object URL saat unmount
+  const pendingRef = useRef(pendingPhotos);
+  pendingRef.current = pendingPhotos;
+  useEffect(() => () => {
+    pendingRef.current.forEach((item) => URL.revokeObjectURL(item.preview));
+  }, []);
+
+  const set = (k) => (e) => {
+    setForm((p) => ({ ...p, [k]: e.target.value }));
+    setErrors((p) => ({ ...p, [k]: undefined }));
+    setGeneralErr('');
+  };
+
+  const handlePickPendingPhotos = (e) => {
+    const picked = e.target.files;
+    e.target.value = '';
+    if (!picked?.length) return;
+
+    const { valid, error: photoErr } = validatePhotoFiles(picked, pendingPhotos.length);
+    setErrors((p) => ({ ...p, photos: photoErr || undefined }));
+    if (!valid.length) return;
+
+    const added = valid.map((file) => ({
+      id: `${file.name}-${file.size}-${Date.now()}-${Math.random()}`,
+      file,
+      preview: URL.createObjectURL(file),
+    }));
+    setPendingPhotos((prev) => [...prev, ...added]);
+  };
+
+  const removePendingPhoto = (index) => {
+    setPendingPhotos((prev) => {
+      const target = prev[index];
+      if (target) URL.revokeObjectURL(target.preview);
+      return prev.filter((_, i) => i !== index);
+    });
+    setErrors((p) => ({ ...p, photos: undefined }));
+  };
+
+  const movePendingPhotoLeft = (index) => {
+    if (index <= 0) return;
+    setPendingPhotos((prev) => {
+      const next = [...prev];
+      [next[index - 1], next[index]] = [next[index], next[index - 1]];
+      return next;
+    });
+  };
+
+  const makePendingCover = (index) => {
+    if (index <= 0) return;
+    setPendingPhotos((prev) => [prev[index], ...prev.filter((_, i) => i !== index)]);
+  };
+
+  const focusFirstError = (errMap) => {
+    const order = ['title', 'description', 'price_amount', 'min_duration', 'area'];
+    for (const key of order) {
+      if (errMap[key] && fieldRefs[key]?.current) {
+        fieldRefs[key].current.focus();
+        break;
+      }
+    }
+  };
 
   const validate = () => {
     const e = {};
-    if (!initial && !form.service_type_id) e.service_type_id = 'Pilih jenis layanan.';
     if (!form.title.trim()) e.title = 'Nama layanan wajib diisi.';
-    if (!form.description.trim()) e.description = 'Deskripsi wajib diisi.';
+    else if (form.title.trim().length > 120) e.title = 'Nama layanan maksimal 120 karakter.';
+    if (!form.description.trim()) e.description = 'Deskripsi layanan wajib diisi.';
     const price = parseInt(form.price_amount, 10);
-    if (!price || price < 1000) e.price_amount = 'Tarif minimal Rp 1.000.';
+    if (!form.price_amount || Number.isNaN(price)) e.price_amount = 'Tarif wajib diisi.';
+    else if (price < 1000) e.price_amount = 'Tarif minimal Rp 1.000.';
     const dur = parseInt(form.min_duration, 10);
-    if (!dur || dur < 1) e.min_duration = 'Durasi minimum harus positif.';
+    if (!form.min_duration || Number.isNaN(dur) || dur < 1) e.min_duration = 'Durasi minimum minimal 1.';
     return e;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     const errs = validate();
-    if (Object.keys(errs).length) { setErrors(errs); return; }
+    if (Object.keys(errs).length) {
+      setErrors(errs);
+      focusFirstError(errs);
+      return;
+    }
+
     setSaving(true);
     setGeneralErr('');
     try {
@@ -161,15 +355,18 @@ function ServiceForm({ initial, types = [], defaultTypeName, onSave, onCancel })
         price_unit: form.price_unit,
         min_duration: parseInt(form.min_duration, 10),
         area: form.area.trim() || undefined,
-        ...(!initial ? { service_type_id: Number(form.service_type_id) } : {}),
       };
-      await onSave(payload);
+      await onSave(payload, pendingPhotos.map((p) => p.file));
     } catch (err) {
       const se = err.response?.data?.errors;
       if (se) {
         const m = {};
-        for (const [k, v] of Object.entries(se)) m[k] = Array.isArray(v) ? v[0] : v;
+        for (const [k, v] of Object.entries(se)) {
+          const baseKey = k.startsWith('photos') ? 'photos' : k;
+          m[baseKey] = Array.isArray(v) ? v[0] : v;
+        }
         setErrors(m);
+        focusFirstError(m);
       } else {
         setGeneralErr(err.response?.data?.message ?? 'Gagal menyimpan. Coba lagi.');
       }
@@ -178,53 +375,72 @@ function ServiceForm({ initial, types = [], defaultTypeName, onSave, onCancel })
     }
   };
 
-  return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4 py-4">
-      {generalErr && <p className="rounded-btn bg-brand-light px-3 py-2 text-sm text-danger">{generalErr}</p>}
+  const serviceTypeLabel = initial?.service_type?.name ?? registeredServiceType?.name ?? '-';
+  const categoryLabel = registeredServiceType?.category;
 
-      {initial ? (
-        <Field label="Jenis layanan">
-          <p className="flex h-11 items-center rounded-btn bg-surface px-3 text-sm font-semibold text-ink-700">
-            {initial.service_type?.name ?? '-'}
-          </p>
-        </Field>
-      ) : (
-        <Field label="Jenis layanan *" error={errors.service_type_id}>
-          <div className="flex flex-wrap gap-2">
-            {types.map((t) => {
-              const active = Number(form.service_type_id) === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => { setForm((p) => ({ ...p, service_type_id: t.id })); setErrors((p) => ({ ...p, service_type_id: undefined })); }}
-                  className={[
-                    'h-9 rounded-full px-3.5 text-sm font-semibold transition-colors active:scale-95',
-                    active ? 'bg-link text-white' : 'bg-surface text-ink-700 hover:bg-line',
-                  ].join(' ')}
-                >
-                  {t.name}
-                </button>
-              );
-            })}
-            {types.length === 0 && <p className="text-sm text-ink-500">Memuat jenis layanan...</p>}
-          </div>
-        </Field>
+  return (
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4 py-4">
+      {generalErr && (
+        <p role="alert" className="flex items-start gap-2 rounded-btn bg-brand-light px-3 py-2 text-sm font-medium text-danger">
+          <AlertCircle size={16} strokeWidth={2} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{generalErr}</span>
+        </p>
       )}
 
-      <Field label="Nama layanan *" error={errors.title}>
-        <input value={form.title} onChange={set('title')} placeholder="Contoh: Servis AC rumah" className={inputCls(errors.title)} />
+      {/* Keterangan jenis layanan (hanya-baca, otomatis dari pendaftaran Mitra — Butir 4) */}
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-semibold text-ink-700">Jenis layanan (sesuai pendaftaran)</span>
+        <div className="flex min-h-[44px] items-center justify-between gap-2 rounded-btn bg-surface px-3 py-2">
+          <span className="text-sm font-bold text-ink-900">{serviceTypeLabel}</span>
+          {categoryLabel && (
+            <span className="rounded-full bg-link-light px-2.5 py-0.5 text-xs font-semibold text-link-dark">
+              {categoryLabel}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <Field id="svc-title" label="Nama layanan *" error={errors.title}>
+        <input
+          id="svc-title"
+          ref={fieldRefs.title}
+          value={form.title}
+          onChange={set('title')}
+          aria-invalid={errors.title ? 'true' : undefined}
+          placeholder="Contoh: Servis AC rumah"
+          className={inputCls(errors.title)}
+        />
       </Field>
 
-      <Field label="Deskripsi *" error={errors.description}>
-        <textarea value={form.description} onChange={set('description')} rows={3} placeholder="Jelaskan layanan kamu..." className={inputCls(errors.description) + ' py-2'} />
+      <Field id="svc-desc" label="Deskripsi *" error={errors.description}>
+        <textarea
+          id="svc-desc"
+          ref={fieldRefs.description}
+          value={form.description}
+          onChange={set('description')}
+          aria-invalid={errors.description ? 'true' : undefined}
+          rows={3}
+          placeholder="Jelaskan ruang lingkup dan keunggulan layanan kamu..."
+          className={inputCls(errors.description) + ' h-auto py-2.5'}
+        />
       </Field>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Tarif *" error={errors.price_amount}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field id="svc-price" label="Tarif *" error={errors.price_amount}>
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-ink-500">Rp</span>
-            <input type="number" min="1000" step="500" value={form.price_amount} onChange={set('price_amount')} placeholder="50000" className={inputCls(errors.price_amount) + ' pl-9'} />
+            <input
+              id="svc-price"
+              ref={fieldRefs.price_amount}
+              type="number"
+              min="1000"
+              step="500"
+              value={form.price_amount}
+              onChange={set('price_amount')}
+              aria-invalid={errors.price_amount ? 'true' : undefined}
+              placeholder="50000"
+              className={inputCls(errors.price_amount) + ' pl-9'}
+            />
           </div>
         </Field>
 
@@ -247,33 +463,135 @@ function ServiceForm({ initial, types = [], defaultTypeName, onSave, onCancel })
         </Field>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Durasi minimum *" error={errors.min_duration}>
-          <input type="number" min="1" value={form.min_duration} onChange={set('min_duration')} className={inputCls(errors.min_duration)} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field id="svc-min-dur" label="Durasi minimum *" error={errors.min_duration}>
+          <input
+            id="svc-min-dur"
+            ref={fieldRefs.min_duration}
+            type="number"
+            min="1"
+            value={form.min_duration}
+            onChange={set('min_duration')}
+            aria-invalid={errors.min_duration ? 'true' : undefined}
+            className={inputCls(errors.min_duration)}
+          />
         </Field>
-        <Field label="Area layanan">
-          <input value={form.area} onChange={set('area')} placeholder="Yogyakarta, Sleman..." className={inputCls(false)} />
+        <Field id="svc-area" label="Area layanan" error={errors.area}>
+          <input
+            id="svc-area"
+            ref={fieldRefs.area}
+            value={form.area}
+            onChange={set('area')}
+            placeholder="Yogyakarta, Sleman..."
+            className={inputCls(errors.area)}
+          />
         </Field>
       </div>
+
+      {/* Unggah banyak foto sekaligus sebelum submit (mode buat layanan baru — Butir 5) */}
+      {!isEdit && (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold text-ink-700">Foto layanan</span>
+            <span className="text-xs font-semibold tabular-nums text-ink-500">
+              {pendingPhotos.length}/{MAX_PHOTOS}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+            {pendingPhotos.map((item, idx) => (
+              <div key={item.id} className="relative aspect-square overflow-hidden rounded-xl bg-surface ring-1 ring-line">
+                <img src={item.preview} alt={`Pratinjau foto ${idx + 1}`} className="h-full w-full object-cover" />
+                {idx === 0 ? (
+                  <span className="absolute left-1 top-1 rounded-full bg-ink-900/80 px-2 py-0.5 text-[10px] font-bold text-white">
+                    Sampul
+                  </span>
+                ) : (
+                  <div className="absolute bottom-1 left-1 flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => movePendingPhotoLeft(idx)}
+                      aria-label={`Geser foto ${idx + 1} ke kiri`}
+                      className="flex h-6 w-6 items-center justify-center rounded-full bg-ink-900/75 text-white hover:bg-ink-900"
+                    >
+                      <ArrowLeft size={11} strokeWidth={2.25} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => makePendingCover(idx)}
+                      aria-label={`Jadikan foto ${idx + 1} sebagai sampul`}
+                      className="flex h-6 items-center gap-0.5 rounded-full bg-ink-900/75 px-1.5 text-[10px] font-semibold text-white hover:bg-ink-900"
+                    >
+                      <Star size={10} strokeWidth={2} />
+                    </button>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => removePendingPhoto(idx)}
+                  aria-label={`Hapus foto ${idx + 1}`}
+                  className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-ink-900/75 text-white hover:bg-danger active:scale-95"
+                >
+                  <X size={14} strokeWidth={2.25} />
+                </button>
+              </div>
+            ))}
+
+            {pendingPhotos.length < MAX_PHOTOS && (
+              <button
+                type="button"
+                onClick={() => photoInputRef.current?.click()}
+                className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-link/40 bg-link-light text-xs font-semibold text-link-dark transition-colors hover:bg-link-soft active:scale-95"
+              >
+                <ImagePlus size={20} strokeWidth={1.75} aria-hidden="true" />
+                Pilih foto
+              </button>
+            )}
+          </div>
+
+          <input
+            ref={photoInputRef}
+            type="file"
+            multiple
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={handlePickPendingPhotos}
+          />
+          <p className="text-xs text-ink-500">
+            Bisa pilih banyak foto sekaligus (JPG, PNG, WebP, maks. 2 MB/foto). Foto pertama jadi sampul. Layanan baru langsung tayang di katalog.
+          </p>
+          {errors.photos && (
+            <p role="alert" className="flex items-center gap-1.5 text-xs font-medium text-danger">
+              <AlertCircle size={14} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+              <span>{errors.photos}</span>
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="flex gap-2.5 pt-1">
         <button type="button" onClick={onCancel} disabled={saving} className="h-11 flex-1 rounded-btn bg-surface text-sm font-semibold text-ink-700 hover:bg-line disabled:opacity-50">
           Batal
         </button>
-        <button type="submit" disabled={saving} className="h-11 flex-[2] rounded-btn bg-brand text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50 active:scale-[0.98]">
-          {saving ? 'Menyimpan...' : initial ? 'Simpan perubahan' : 'Tambah layanan'}
+        <button type="submit" disabled={saving} className="h-11 flex-[2] rounded-btn bg-brand text-sm font-semibold text-white hover:bg-brand-hover active:scale-[0.98] disabled:opacity-50">
+          {saving ? 'Menyimpan...' : isEdit ? 'Simpan perubahan' : 'Simpan & tayangkan'}
         </button>
       </div>
     </form>
   );
 }
 
-function Field({ label, error, children }) {
+function Field({ id, label, error, children }) {
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-sm font-semibold text-ink-700">{label}</label>
+      <label htmlFor={id} className="text-sm font-semibold text-ink-700">{label}</label>
       {children}
-      {error && <p className="text-xs text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="flex items-start gap-1 text-xs font-medium text-danger">
+          <AlertCircle size={14} strokeWidth={2} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </p>
+      )}
     </div>
   );
 }
@@ -281,15 +599,14 @@ function Field({ label, error, children }) {
 function inputCls(hasError) {
   return [
     'h-11 w-full rounded-btn border px-3 text-sm text-ink-900 bg-canvas focus:outline-none focus:ring-2 focus:ring-link transition-colors',
-    hasError ? 'border-danger' : 'border-line',
+    hasError ? 'border-danger bg-brand-light/40' : 'border-line',
   ].join(' ');
 }
-
-// ─── Halaman Utama ────────────────────────────────────────────────────────────
 
 export default function ServicesPage() {
   const [services, setServices] = useState([]);
   const [total, setTotal] = useState(0);
+  const [registeredType, setRegisteredType] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
   const [toast, setToast] = useState('');
@@ -298,36 +615,37 @@ export default function ServicesPage() {
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [togglingId, setTogglingId] = useState(null);
   const [deleteMsg, setDeleteMsg] = useState('');
-  const [types, setTypes] = useState([]);
-  const [defaultTypeName, setDefaultTypeName] = useState('');
 
-  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 4000); };
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 4000);
+  };
 
   const load = useCallback((silent = false) => {
     if (!silent) setLoading(true);
     getPartnerServicesRequest()
-      .then((res) => { setServices(res.data); setTotal(res.total); })
+      .then((res) => {
+        setServices(res.data ?? []);
+        setTotal(res.total ?? 0);
+        if (res.registered_service_type) {
+          setRegisteredType(res.registered_service_type);
+        }
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => { load(); }, [load]);
-
   useEffect(() => {
-    getPartnerServiceTypesRequest()
-      .then((res) => { setTypes(res.data ?? []); setDefaultTypeName(res.default_service_type ?? ''); })
-      .catch(() => {});
-  }, []);
+    load();
+  }, [load]);
 
   const displayed = showAll ? services : services.slice(0, PREVIEW_LIMIT);
   const hiddenCount = total - PREVIEW_LIMIT;
 
-  const handleCreate = async (payload) => {
-    const res = await createPartnerServiceRequest(payload);
+  const handleCreate = async (payload, photoFiles) => {
+    await createPartnerServiceRequest(payload, photoFiles);
     setCreating(false);
-    showToast('Layanan dibuat. Tambahkan foto lalu tayangkan.');
-    // Buka panel edit agar Mitra langsung bisa mengunggah foto
-    setEditingId(res.service?.id ?? null);
+    showToast('Layanan berhasil dibuat dan langsung tayang di katalog.');
     load();
   };
 
@@ -346,8 +664,7 @@ export default function ServicesPage() {
       showToast('Layanan berhasil dihapus.');
       load();
     } catch (err) {
-      const msg = err.response?.data?.message ?? 'Gagal menghapus.';
-      setDeleteMsg(msg);
+      setDeleteMsg(err.response?.data?.message ?? 'Gagal menghapus.');
     }
   };
 
@@ -357,7 +674,7 @@ export default function ServicesPage() {
     try {
       await togglePartnerServiceRequest(svc.id);
       showToast(svc.is_published ? 'Layanan dinonaktifkan.' : 'Layanan sekarang tayang.');
-      load();
+      load(true);
     } catch {
       showToast('Gagal mengubah status layanan.');
     } finally {
@@ -384,8 +701,7 @@ export default function ServicesPage() {
         <div className="mx-4 mb-4 rounded-2xl border border-line bg-canvas p-4 shadow-sm">
           <p className="text-base font-bold text-ink-900">Layanan baru</p>
           <ServiceForm
-            types={types}
-            defaultTypeName={defaultTypeName}
+            registeredServiceType={registeredType}
             onSave={handleCreate}
             onCancel={() => setCreating(false)}
           />
@@ -397,25 +713,31 @@ export default function ServicesPage() {
           {[1, 2, 3].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-surface" />)}
         </div>
       ) : services.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 py-16 px-4 text-center">
+        <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
           <p className="text-sm font-semibold text-ink-700">Belum ada layanan</p>
-          <p className="text-xs text-ink-500">Tambah layanan pertamamu agar tampil di katalog.</p>
+          <p className="text-xs text-ink-500">Tambah layanan pertamamu agar langsung tampil di katalog.</p>
         </div>
       ) : (
         <div className="flex flex-col gap-3 px-4">
           {displayed.map((svc) => (
-            <div key={svc.id} className="rounded-2xl bg-canvas shadow-sm overflow-hidden">
+            <div key={svc.id} className="overflow-hidden rounded-2xl bg-canvas shadow-sm">
               {/* Kartu layanan */}
               <div className="flex items-start gap-3 p-4">
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-surface ring-1 ring-line">
+                  <SafePhoto src={svc.photos?.[0]} alt={svc.title} className="h-full w-full" />
+                </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${svc.is_published ? 'bg-success/10 text-success' : 'bg-surface text-ink-500'}`}>
                       {svc.is_published ? 'Tayang' : 'Nonaktif'}
                     </span>
                     <span className="text-xs text-ink-500">{svc.reviews_count} ulasan</span>
+                    {svc.photos?.length > 0 && (
+                      <span className="text-xs text-ink-500">{svc.photos.length} foto</span>
+                    )}
                   </div>
-                  <p className="mt-1 text-sm font-bold text-ink-900 truncate">{svc.title}</p>
-                  <p className="text-sm font-semibold text-brand tabular-nums">
+                  <p className="mt-1 truncate text-sm font-bold text-ink-900">{svc.title}</p>
+                  <p className="text-sm font-semibold tabular-nums text-brand">
                     {formatRupiah(svc.price_amount)}
                     <span className="text-xs font-normal text-ink-500"> / {svc.price_unit === 'minute' ? 'menit' : svc.price_unit === 'day' ? 'hari' : 'jam'}</span>
                   </p>
@@ -456,7 +778,7 @@ export default function ServicesPage() {
                 <div className="border-t border-line px-4">
                   <ServiceForm
                     initial={svc}
-                    types={types}
+                    registeredServiceType={registeredType}
                     onSave={(payload) => handleUpdate(svc.id, payload)}
                     onCancel={() => setEditingId(null)}
                   />

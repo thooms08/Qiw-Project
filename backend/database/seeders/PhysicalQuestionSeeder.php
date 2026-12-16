@@ -67,17 +67,11 @@ class PhysicalQuestionSeeder extends Seeder
                 ['key' => 'infectious_disease', 'label' => 'Ada riwayat penyakit menular yang relevan?', 'type' => 'boolean'],
                 ['key' => 'available_schedule', 'label' => 'Ketersediaan jadwal kerja', 'type' => 'select', 'options' => ['Pagi', 'Siang', 'Sore', 'Malam', 'Fleksibel']],
             ],
-            'teknologi-pemrograman' => [
+            'teknologi-manufaktur' => [
                 ['key' => 'skills', 'label' => 'Bidang keahlian', 'type' => 'multiselect', 'options' => ['Perakitan & fabrikasi', 'Servis mesin produksi', 'Las & kelistrikan industri', 'Servis laptop/komputer', 'Servis handphone', 'Instalasi CCTV', 'Jaringan/server']],
                 ['key' => 'experience_years', 'label' => 'Pengalaman', 'type' => 'number', 'unit' => 'tahun'],
                 ['key' => 'has_equipment', 'label' => 'Peralatan yang dimiliki (toolkit, mesin ukur, laptop, dsb)', 'type' => 'text', 'required' => false],
                 ['key' => 'work_mode', 'label' => 'Kesediaan bekerja', 'type' => 'select', 'options' => ['Datang ke lokasi', 'Jarak jauh', 'Keduanya']],
-            ],
-            'manajemen-akuntansi' => [
-                ['key' => 'skills', 'label' => 'Bidang keahlian', 'type' => 'multiselect', 'options' => ['Pencatatan transaksi', 'Laporan keuangan', 'Pajak/SPT', 'Konsultan bisnis', 'Perizinan', 'HR/kepegawaian']],
-                ['key' => 'experience_years', 'label' => 'Pengalaman', 'type' => 'number', 'unit' => 'tahun'],
-                ['key' => 'software', 'label' => 'Perangkat lunak yang dikuasai', 'type' => 'multiselect', 'options' => ['Excel', 'Accurate', 'Zahir', 'Xero', 'SAP', 'Pajak online DJP'], 'required' => false],
-                ['key' => 'part_time', 'label' => 'Ketersediaan waktu paruh waktu', 'type' => 'select', 'options' => ['Harian', 'Mingguan', 'Bulanan', 'Fleksibel']],
             ],
         ];
 

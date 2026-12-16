@@ -11,7 +11,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Data dummy untuk fitur saldo dan penarikan Mitra.
- * Tidak bergantung pada OrderSeeder — saldo diisi lewat entri ledger mandiri.
+ * Tidak bergantung pada OrderSeeder; saldo diisi lewat entri ledger mandiri.
  * Idempoten: pakai firstOrCreate / try-catch pada addEntry.
  */
 class WithdrawalSeeder extends Seeder
@@ -21,7 +21,6 @@ class WithdrawalSeeder extends Seeder
     public function run(): void
     {
         $slamet = User::where('email', 'slamet@qiw.test')->first();
-        $bambang = User::where('email', 'bambang@qiw.test')->first();
         $dewi = User::where('email', 'dewi@qiw.test')->first();
 
         if (! $slamet) {
@@ -38,11 +37,7 @@ class WithdrawalSeeder extends Seeder
         PartnerBankAccount::where('user_id', $slamet->id)->update(['is_default' => false]);
         PartnerBankAccount::where('user_id', $slamet->id)->where('channel_code', 'BCA')->update(['is_default' => true]);
 
-        if ($bambang) {
-            $this->upsertAccount($bambang->id, 'MANDIRI', 'bank', '0987654321', '4321', 'Bambang Kurniawan', true);
-        }
-
-        // --- Saldo Mitra via ledger (order_id = null — tidak terikat pesanan dummy) ---
+        // --- Saldo Mitra via ledger (order_id = null, tidak terikat pesanan dummy) ---
 
         // Slamet: saldo 450.000 (di atas minimum 50.000)
         $this->addLedger($slamet->id, 'dp_net_credit', 300000, 'DP bersih order (data uji)', 'seed_slamet_earn_1');
@@ -52,12 +47,7 @@ class WithdrawalSeeder extends Seeder
         $this->addLedger($slamet->id, 'withdrawal_reversal', 200000, 'Pembalikan penarikan gagal', 'seed_slamet_rev_1');
         // Saldo akhir Slamet: 450.000
 
-        // Bambang: saldo 20.000 (di bawah minimum Rp 50.000)
-        if ($bambang) {
-            $this->addLedger($bambang->id, 'dp_net_credit', 20000, 'DP bersih order (data uji)', 'seed_bambang_earn_1');
-        }
-
-        // Dewi: saldo 150.000 tetapi ada tagihan komisi tunai 80.000 → can_withdraw=false
+        // Dewi: saldo 150.000 tetapi ada tagihan komisi tunai 80.000 (can_withdraw=false)
         if ($dewi) {
             $this->addLedger($dewi->id, 'dp_net_credit', 150000, 'DP bersih order (data uji)', 'seed_dewi_earn_1');
             $this->addLedger($dewi->id, 'cash_commission', -80000, 'Komisi tunai belum dilunasi (data uji)', 'seed_dewi_cash_1');

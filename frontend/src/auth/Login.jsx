@@ -56,6 +56,7 @@ export default function Login() {
   const [form, setForm] = useState({ identifier: '', password: '' });
   const [remember, setRemember] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [credentialInvalid, setCredentialInvalid] = useState(false);
   const [generalError, setGeneralError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -72,12 +73,17 @@ export default function Login() {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
     setFieldErrors((prev) => ({ ...prev, [name]: undefined }));
+    setCredentialInvalid(false);
     setGeneralError('');
   };
 
   const validateField = (name, value) => {
     if (name === 'identifier') {
-      if (!value.trim()) return 'Email atau username wajib diisi.';
+      const trimmed = value.trim();
+      if (!trimmed) return 'Email atau username wajib diisi.';
+      if (trimmed.includes('@') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+        return 'Format email belum benar. Contoh: nama@email.com';
+      }
     }
     if (name === 'password') {
       if (!value) return 'Password wajib diisi.';
@@ -100,6 +106,7 @@ export default function Login() {
     e.preventDefault();
     setGeneralError('');
     setFieldErrors({});
+    setCredentialInvalid(false);
 
     // Blokir submit jika sedang dalam masa tunggu
     if (isLocked) return;
@@ -141,23 +148,31 @@ export default function Login() {
       const status = err.response?.status;
       const serverErrors = err.response?.data?.errors;
 
-      if (status === 422 && serverErrors) {
-        // Credential salah — catat percobaan gagal
+      if (status === 422 && err.response?.data?.credential_error) {
+        // Kredensial salah: satu pesan umum pada form dan tandai kedua kolom tanpa membocorkan mana yang salah
         recordFailure();
+        setCredentialInvalid(true);
+        setGeneralError(
+          err.response?.data?.message ||
+            'Email/username atau password salah. Periksa kembali dan coba lagi.',
+        );
+        triggerShake();
+        identifierRef.current?.focus();
+      } else if (status === 422 && serverErrors) {
         const mapped = {};
         for (const [key, messages] of Object.entries(serverErrors)) {
           mapped[key] = Array.isArray(messages) ? messages[0] : messages;
         }
         setFieldErrors(mapped);
-        if (mapped.identifier || mapped.password) {
-          setGeneralError(
-            err.response?.data?.message ||
-              'Email/username atau password salah. Periksa kembali dan coba lagi.',
-          );
-        }
         triggerShake();
         if (mapped.identifier) identifierRef.current?.focus();
         else if (mapped.password) passwordRef.current?.focus();
+      } else if (status === 429) {
+        setGeneralError(
+          err.response?.data?.message ||
+            'Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.',
+        );
+        triggerShake();
       } else if (status === 403) {
         setGeneralError(err.response?.data?.message || 'Akun kamu tidak dapat masuk saat ini.');
       } else if (!err.response) {
@@ -329,6 +344,7 @@ export default function Login() {
               value={form.identifier}
               focused={focusedField === 'identifier'}
               error={fieldErrors.identifier}
+              invalid={credentialInvalid}
               onFocus={() => setFocusedField('identifier')}
               onBlur={handleBlur}
               onChange={handleChange}
@@ -347,6 +363,7 @@ export default function Login() {
               value={form.password}
               focused={focusedField === 'password'}
               error={fieldErrors.password}
+              invalid={credentialInvalid}
               onFocus={() => setFocusedField('password')}
               onBlur={handleBlur}
               onChange={handleChange}

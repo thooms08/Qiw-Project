@@ -136,6 +136,30 @@ export async function getAdminWithdrawalsRequest(params = {}) {
   return data;
 }
 
+// ─── Pengajuan Ubah Alamat Mitra (Butir 8) ──────────────────────────────────
+
+export async function getAdminAddressChangesRequest(params = {}) {
+  const { data } = await api.get('/admin/address-changes', { params });
+  return data;
+}
+
+export async function getAdminAddressChangeDetailRequest(id) {
+  const { data } = await api.get(`/admin/address-changes/${id}`);
+  return data.request;
+}
+
+export async function approveAdminAddressChangeRequest(id) {
+  const { data } = await api.post(`/admin/address-changes/${id}/approve`);
+  return data;
+}
+
+export async function rejectAdminAddressChangeRequest(id, rejectionReason) {
+  const { data } = await api.post(`/admin/address-changes/${id}/reject`, {
+    rejection_reason: rejectionReason,
+  });
+  return data;
+}
+
 // ─── Berkas Privat (blob) ────────────────────────────────────────────────────
 
 export async function fetchAdminBlobUrl(fileUrl) {

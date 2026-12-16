@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import Input from '../../../components/ui/Input';
 import Alert from '../../../components/ui/Alert';
 import { registerPartnerRequest } from '../api';
 import { useAuth } from '../../auth/AuthContext';
+import { focusFirstInvalidField, mapValidationErrors } from '../../../lib/form';
 
 /**
  * Langkah 2: Buat akun (email + password).
@@ -16,6 +17,7 @@ export default function Step2Account({ onNext }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [generalError, setGeneralError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const formRef = useRef(null);
   const [showPass, setShowPass] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -39,7 +41,11 @@ export default function Step2Account({ onNext }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const errs = validate();
-    if (Object.keys(errs).length) { setFieldErrors(errs); return; }
+    if (Object.keys(errs).length) {
+      setFieldErrors(errs);
+      focusFirstInvalidField(formRef);
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -55,13 +61,10 @@ export default function Step2Account({ onNext }) {
       onNext(data.registration);
     } catch (err) {
       const status = err.response?.status;
-      const serverErrors = err.response?.data?.errors;
-      if (status === 422 && serverErrors) {
-        const mapped = {};
-        for (const [key, msgs] of Object.entries(serverErrors)) {
-          mapped[key] = Array.isArray(msgs) ? msgs[0] : msgs;
-        }
+      const mapped = status === 422 ? mapValidationErrors(err) : null;
+      if (mapped) {
         setFieldErrors(mapped);
+        focusFirstInvalidField(formRef);
       } else if (!err.response) {
         setGeneralError('Tidak bisa terhubung ke server. Periksa koneksi internet kamu.');
       } else if (status === 429) {
@@ -75,7 +78,7 @@ export default function Step2Account({ onNext }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
+    <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
       <div>
         <h2 className="text-xl font-extrabold tracking-tight text-ink-900 sm:text-2xl">
           Buat akun Mitra

@@ -1267,3 +1267,111 @@ Rincian teknis dan langkah Google Cloud Console ada di `API.md` bagian 1.
 5. Tombol hapus foto profil dan pengunggahan foto layanan belum memakai kompresi di sisi klien.
 
 *Laporan lanjutan ditulis 15 Desember 2026.*
+
+---
+
+# PERBAIKAN LANJUTAN QIW (15 BUTIR - INSTRUCTURE.md)
+
+Branch: `instructure` (tanpa push atau merge ke `main`). Tanggal selesai: 16 Desember 2026.
+
+## P15.1 Status 15 Butir dan Hash Commit Per Tahap
+
+| Tahap | Commit | Butir | Deskripsi | Status |
+|---|---|---|---|---|
+| 1 | `2bd8572` | 3 | Preview berkas di Step Kirim/Tinjau register Mitra (satu sumber data) | Selesai |
+| 1 | `2bd8572` | 4 | Hapus pilihan jenis layanan di buat/ubah layanan Mitra (otomatis dari register) | Selesai |
+| 1 | `2bd8572` | 5 | Pemisahan penyimpanan foto privat vs publik tanpa symlink + multi-upload & pratinjau | Selesai |
+| 1 | `2bd8572` | 6 | Layanan baru Mitra otomatis tayang di katalog | Selesai |
+| 1 | `2bd8572` | 7 | Indikator angka pesanan realtime di navigasi Mitra | Selesai |
+| 1 | `2bd8572` | 9 | Indikator angka pesanan realtime di navigasi Customer | Selesai |
+| 1 | `2bd8572` | 10 | Hapus tab "Cari" dari navigasi atas & bawah Customer | Selesai |
+| 1 | `2bd8572` | 11 | Notifikasi Customer diperbaiki dan tampil sebagai modal detail di kedua sisi | Selesai |
+| 1 | `2bd8572` | 12 | Pemulihan pesan validasi per kolom di semua form + pesan umum login | Selesai |
+| 2 | `62b9a54` | 1 | Ganti "Teknologi dan Pemrograman" menjadi "Teknologi dan Manufaktur" + alias slug lama | Selesai |
+| 2 | `62b9a54` | 2 | Nonaktifkan/hapus "Manajemen dan Akuntansi" secara aman tanpa merusak data lama | Selesai |
+| 2 | `62b9a54` | 13 | Sidebar Admin tetap diam (scroll mandiri), Pengaturan Sistem tetap ada dan berfungsi | Selesai |
+| 2 | `62b9a54` | 14 | Foto bukti Customer, Mitra, dan klaim di modal detail Pemantauan Order Admin | Selesai |
+| 2 | `62b9a54` | 15 | Dialog konfirmasi saat Admin logout | Selesai |
+| 3 | `bd9ed80` | 8 | Pengajuan ubah alamat domisili Mitra dengan persetujuan Admin, policy, dan audit log | Selesai |
+
+## P15.2 Akar Masalah Setiap Bug (Butir 3, 5, 11, 12)
+
+1. **Butir 3 (Preview berkas di Step 7 menampilkan "Belum ada berkas"):**
+   - `Step6Files.jsx` menyimpan daftar berkas yang baru diunggah hanya di state lokal komponen (`useState`), tidak pernah menyinkronkannya ke state `registration` milik induk `RegisterPartner.jsx`.
+   - `handleStep6` di `RegisterPartner.jsx` langsung memanggil `goNext()` tanpa memuat ulang draft dari server, sehingga `Step7Review.jsx` membaca `registration.files` yang masih kosong dari respons Step 5.
+   - Selain itu, route `partner.registration.file` memakai middleware `auth:sanctum` di samping `signed`, padahal tag `<img>` tidak mengirim header `Authorization: Bearer`, sehingga pratinjau thumbnail gagal (401). Diperbaiki dengan satu sumber data (`registration.files`) yang langsung disinkronkan saat unggah/hapus serta dimuat ulang saat lanjut ke Step 7, dan route signed mengikat `uid` pemilik di dalam tanda tangan sementara.
+2. **Butir 5 (Foto layanan gagal tampil / tersimpan):**
+   - `PartnerServiceController::uploadPhoto()` menyimpan foto ke disk `public` (`storage/app/public/service-photos/...`) dan menyimpan URL absolut `Storage::disk('public')->url($path)` (`/storage/...`) yang bergantung pada symlink `public/storage`. Symlink tersebut tidak tersedia di lingkungan lokal/Windows dan URL absolut gagal saat diakses dari origin berbeda (mis. ngrok).
+   - Selain itu, form tambah layanan belum mendukung pemilihan banyak foto sebelum submit. Diperbaiki dengan helper `MediaStorage` yang menulis foto layanan langsung ke `backend/public/uploads/services/{id}/` (WebP, nama acak, maks 2 MB) dengan URL relatif `/uploads/...`, dilengkapi `.htaccess` anti-eksekusi skrip dan proxy `/uploads` di `vite.config.js`.
+3. **Butir 11 (Notifikasi Customer tidak bisa dibuka):**
+   - Tombol lonceng di `HomePage.jsx` Customer bukan komponen `NotificationBell`, melainkan `<button>` statis dengan `onClick={() => navigate('/pesanan')}` (rute tidak valid karena area Customer berada di `/beranda/...`) dan tidak pernah membuka daftar notifikasi.
+   - `CustomerLayout.jsx` desktop tidak memasang `NotificationBell` sama sekali, dan `NotificationBell.jsx` sebelumnya hanya menandai baca saat diklik tanpa membuka modal detail. Diperbaiki dengan memasang `NotificationBell` di header desktop Customer dan header beranda Customer (`variant="hero"`), memperkaya `NotificationController` dengan `order_summary`, serta menambahkan modal detail aksesibel (tutup lewat tombol, ESC, dan klik backdrop).
+4. **Butir 12 (Validasi form dan keamanan pesan login):**
+   - `AuthController::login()` sebelumnya membedakan pesan error `password` ketika akun ditemukan dibanding error `identifier` ketika akun tidak terdaftar, sehingga membocorkan apakah email/username terdaftar. Diperbaiki agar gagal kredensial selalu mengembalikan satu pesan umum (`credential_error: true`) sambil menandai kedua kolom di UI, sedangkan validasi kosong dan format email tetap mengembalikan error per kolom.
+   - `Step4Domicile.jsx` mengabaikan peta error 422 dari server; `Step2Account.jsx`, `Step3Identity.jsx`, `Step4Domicile.jsx`, dan `ServicesPage.jsx` tidak memindahkan fokus ke kolom bermasalah pertama; form ulasan di `CustomerOrderDetailPage.jsx` hanya melempar toast atau diam saat rating kosong. Seluruhnya diperbaiki dengan pemetaan error 422 per kolom dan utilitas `focusFirstInvalidField`.
+
+## P15.3 Lokasi Penyimpanan Akhir Setiap Jenis Foto dan Data Lama
+
+| Jenis Berkas | Sifat Akses | Lokasi Penyimpanan Akhir | Cara Penyajian |
+|---|---|---|---|
+| Foto KTP Mitra | Privat | `backend/storage/app/private/assets/ktp/{reg_id}/{acak}.webp` | Endpoint terautentikasi / signed |
+| Foto selfie verifikasi Mitra | Privat | `backend/storage/app/private/assets/selfie/{reg_id}/{acak}.webp` | Endpoint terautentikasi / signed |
+| Foto profil Customer & Mitra | Privat | `backend/storage/app/private/assets/profiles/{acak}.webp` | Endpoint signed sementara |
+| Bukti sertifikasi (gambar/PDF) | Privat | `backend/storage/app/private/assets/certificates/{owner_id}/{acak}.{webp\|pdf}` | Endpoint terautentikasi / signed |
+| Video bukti pekerjaan Mitra | Privat | `backend/storage/app/private/assets/proof-videos/{owner_id}/{acak}.{ext}` | Endpoint terautentikasi / signed |
+| Foto bukti order (Customer, Mitra, klaim) | Privat | `backend/storage/app/private/assets/order-proofs/{order_id}/{pihak}/{acak}.webp` | Endpoint signed peserta & endpoint khusus Admin |
+| Foto layanan katalog | Publik | `backend/public/uploads/services/{service_id}/{acak}.webp` | URL publik `/uploads/services/...` (tanpa symlink) |
+| Foto bukti pekerjaan Mitra (`proof_photo`) | Publik | `backend/public/uploads/partner-proofs/{user_id}/{acak}.webp` | URL publik `/uploads/partner-proofs/...` (tanpa symlink) |
+
+- Keamanan folder publik: `backend/public/uploads/.htaccess` menonaktifkan directory listing, CGI, dan eksekusi skrip (`.php`, `.phtml`, `.phar`, `.sh`, dll.). Seluruh gambar divalidasi MIME dari isi file (`finfo`), dikonversi ke WebP (EXIF dibuang), nama file 40 karakter acak, dan ukuran maksimal 2 MB.
+- Penanganan data lama: tersedia perintah Artisan `php artisan qiw:migrate-media` (mendukung `--dry-run`) untuk memindahkan berkas lama dari `storage/app/private/{profile-photos,registrations,profile-proofs,order-proofs}` dan `storage/app/public/service-photos` ke struktur baru sekaligus memperbarui path di database. Path lama yang berkas fisiknya tidak ada tidak akan memicu error karena `ServiceImage`, `SafePhoto`, dan `FileThumb` menampilkan gambar cadangan.
+
+## P15.4 Definisi Angka Badge Pesanan Realtime (Butir 7 & 9)
+
+- **Mitra:** jumlah pesanan baru yang menunggu konfirmasi (`status = waiting_confirmation`, sesuai tab `new` dari `GET /api/partner/orders?tab=new`).
+- **Customer:** jumlah pesanan pada tab `pending` (`status IN ('waiting_payment', 'waiting_confirmation')`, sesuai definisi yang berlaku pada `GET /api/orders?tab=pending`).
+- **Mekanisme realtime:** `useOrderUnread.js` mengambil nilai awal saat aplikasi dibuka, berlangganan private channel `user.{id}` melalui Laravel Echo untuk event `.NewOrderReceived` dan `.OrderStatusChanged` (payload hanya berisi `order_code`, `status`, `payment_status`, `service_title`, `total`, tanpa data sensitif), serta melakukan sinkronisasi ulang saat koneksi Pusher tersambung kembali (`connected`), browser `online`, tab aktif kembali (`visibilitychange`), dan aksi lokal (`qiw:order-changed`).
+
+## P15.5 Penanganan Data Jenis Layanan yang Dihapus (Butir 1 & 2)
+
+- **Butir 1:** Migrasi `2026_12_16_100000_update_service_types_for_manufaktur_and_remove_akuntansi` mengubah nama jenis `teknologi-pemrograman` menjadi `Teknologi dan Manufaktur` (slug `teknologi-manufaktur`) tanpa mengubah `id` sehingga seluruh relasi tetap utuh. `CatalogController` memetakan alias slug lama `teknologi-pemrograman` ke `teknologi-manufaktur` agar tautan lama tidak rusak. Contoh layanan dummy tidak relevan ("Pembuatan Website Company Profile") diganti menjadi "Perakitan Panel & Fabrikasi Ringan".
+- **Butir 2:** Kolom `is_active` ditambahkan pada `service_types`. Jenis `manajemen-akuntansi` diset `is_active = false` dan layanannya dinonaktifkan (`is_published = false`) sehingga **tidak ada penghapusan berantai** pada pesanan, ulasan, atau transaksi lama. Jenis nonaktif otomatis disembunyikan dari register Mitra (`GET /api/partner/service-types`), ditolak pada validasi Step 1, dan disembunyikan dari katalog. Pada `CatalogSeeder`, layanan dummy yang tidak memiliki pesanan atau ulasan ikut dibersihkan.
+
+## P15.6 Daftar File Baru dan yang Diubah
+
+**File baru:**
+- `backend/app/Support/MediaStorage.php`
+- `backend/app/Console/Commands/MigrateMediaStorageCommand.php`
+- `backend/public/uploads/.htaccess`
+- `backend/database/migrations/2026_12_16_100000_update_service_types_for_manufaktur_and_remove_akuntansi.php`
+- `backend/database/migrations/2026_12_16_110000_create_partner_address_change_requests_table.php`
+- `backend/app/Models/PartnerAddressChangeRequest.php`
+- `backend/app/Policies/PartnerAddressChangePolicy.php`
+- `backend/app/Http/Controllers/Partner/PartnerAddressChangeController.php`
+- `backend/app/Http/Controllers/Admin/AdminAddressChangeController.php`
+- `backend/tests/Feature/Stage1FixesTest.php`
+- `backend/tests/Feature/Stage2CategoriesAndAdminTest.php`
+- `backend/tests/Feature/PartnerAddressChangeTest.php`
+- `frontend/public/images/services/teknologi-manufaktur.svg`
+- `frontend/src/lib/form.js`
+- `frontend/src/features/profile/components/PartnerAddressChangeSection.jsx`
+- `frontend/src/features/admin/pages/AdminAddressChangesPage.jsx`
+
+**File utama yang diubah:**
+- Backend: `AuthController.php`, `NotificationController.php`, `OrderController.php`, `OrderProofController.php`, `ProfilePhotoController.php`, `AdditionalProofController.php`, `GoogleAuthController.php`, `CatalogController.php`, `Partner/PartnerServiceController.php`, `Partner/RegistrationController.php`, `Admin/AdminOrderController.php`, `Admin/AdminRegistrationController.php`, `Admin/AdminAdditionalProofController.php`, `Services/OrderStateService.php`, `Models/ServiceType.php`, `Models/OrderProof.php`, `Support/AdminPermissions.php`, `Providers/AppServiceProvider.php`, `routes/api.php`, seeders (`CatalogSeeder`, `PartnerSeeder`, `ServiceSeeder`, `PhysicalQuestionSeeder`, `ReviewPhotoSeeder`), serta tes `AuthLoginValidationTest` dan `PartnerServiceCrudTest`.
+- Frontend: `App.jsx`, `vite.config.js`, `auth/Login.jsx`, `auth/RegisterPartner.jsx`, `components/ui/NotificationBell.jsx`, `customer/CustomerLayout.jsx`, `customer/pages/HomePage.jsx`, `pages/LandingPage.jsx`, `partner/pages/ServicesPage.jsx`, `hooks/useOrderUnread.js`, `features/auth/components/HoverInputField.jsx`, `features/register/components/FileUploadSlot.jsx`, `features/register/steps/{Step2Account,Step3Identity,Step4Domicile,Step6Files,Step7Review}.jsx`, `features/orders/{api.js,pages/OrderCheckoutPage.jsx,pages/CustomerOrderDetailPage.jsx}`, `features/partner/api.js`, `features/profile/pages/PartnerProfilePage.jsx`, `features/admin/{AdminLayout.jsx,api.js,pages/AdminOrdersPage.jsx}`.
+
+## P15.7 Hasil Pengujian dan Regresi
+
+- **PHPUnit penuh:** 63/63 tes lulus (330 assertions, 3,25 detik), mencakup seluruh tes regresi lama (`OrderCheckoutAndXenditTest`, `ReviewTest`, `GoogleAuthTest`, `AuthCustomerRegisterTest`) dan tes baru (`AuthLoginValidationTest`, `PartnerServiceCrudTest`, `Stage1FixesTest`, `Stage2CategoriesAndAdminTest`, `PartnerAddressChangeTest`).
+- **Build frontend:** `npm.cmd run build` di `frontend/` bersih (1,91 detik) dan bundel SPA sudah disalin ke `backend/public/`.
+
+## P15.8 Keterbatasan dan Langkah Pasca-Pull di Mesin Lokal
+
+1. Layanan MySQL Laragon sedang tidak aktif saat eksekusi perintah ini, sehingga migrasi otomatis baru teruji pada SQLite memory di PHPUnit. Saat Laragon aktif, jalankan di folder `backend/`:
+   - `php artisan migrate` (menjalankan migrasi kategori dan tabel `partner_address_change_requests`)
+   - `php artisan qiw:migrate-media` (memindahkan berkas lama yang mungkin ada di disk lokal)
+2. Uji realtime lintas tab/perangkat membutuhkan kredensial Pusher aktif di `.env` dan `frontend/.env.local`; saat Pusher tidak terhubung, fallback polling 60 detik + event lokal `qiw:order-changed` tetap menjaga badge sinkron.
+3. Bundel JavaScript frontend belum dipecah dengan code-splitting (`React.lazy`), sehingga ukuran chunk utama masih di atas 500 kB (hanya peringatan build Vite, tidak memengaruhi fungsi).
+
+*Laporan 15 butir ditulis 16 Desember 2026.*

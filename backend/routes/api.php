@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdditionalProofController;
 use App\Http\Controllers\Admin\AdminAdditionalProofController;
+use App\Http\Controllers\Admin\AdminAddressChangeController;
 use App\Http\Controllers\Admin\AdminAuditController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminOrderController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderProofController;
 use App\Http\Controllers\Partner\AuthPartnerController;
 use App\Http\Controllers\Partner\DashboardController;
+use App\Http\Controllers\Partner\PartnerAddressChangeController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\Partner\PartnerServiceController;
 use App\Http\Controllers\Partner\RegistrationController;
@@ -136,9 +138,9 @@ Route::get('/regions/districts/{code}', [RegionController::class, 'districts'])-
 Route::get('/regions/villages/{code}', [RegionController::class, 'villages'])->where('code', '[0-9.]+')->name('regions.villages');
 Route::get('/partner/service-types', [RegistrationController::class, 'serviceTypes'])->name('partner.registration.serviceTypes');
 
-// Penyajian berkas pendaftaran: URL signed + auth (pemilik saja)
+// Penyajian berkas pendaftaran privat: URL signed sementara (uid terikat di tanda tangan)
 Route::get('/partner/registration/files/{fileId}', [RegistrationController::class, 'serveFile'])
-    ->middleware(['signed', 'auth:sanctum'])
+    ->middleware('signed')
     ->whereNumber('fileId')
     ->name('partner.registration.file');
 
@@ -162,6 +164,13 @@ Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(fu
     Route::delete('/my-services/{id}', [PartnerServiceController::class, 'destroy'])->whereNumber('id')->name('partner.my-services.destroy');
     Route::post('/my-services/{id}/photos', [PartnerServiceController::class, 'uploadPhoto'])->whereNumber('id')->name('partner.my-services.upload-photo');
     Route::delete('/my-services/{id}/photos', [PartnerServiceController::class, 'deletePhoto'])->whereNumber('id')->name('partner.my-services.delete-photo');
+
+    // Pengajuan ubah alamat domisili Mitra (persetujuan Admin — Butir 8)
+    Route::get('/address-changes', [PartnerAddressChangeController::class, 'index'])->name('partner.address-changes.index');
+    Route::post('/address-changes', [PartnerAddressChangeController::class, 'store'])->name('partner.address-changes.store');
+    Route::post('/address-changes/{id}/cancel', [PartnerAddressChangeController::class, 'cancel'])
+        ->whereNumber('id')
+        ->name('partner.address-changes.cancel');
 
     Route::get('/registration', [RegistrationController::class, 'show'])->name('partner.registration.show');
     Route::post('/registration/step1', [RegistrationController::class, 'saveStep1'])->name('partner.registration.step1');
@@ -423,6 +432,12 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
     Route::post('/proofs/{id}/approve', [AdminAdditionalProofController::class, 'approve'])->whereNumber('id')->name('admin.proofs.approve');
     Route::post('/proofs/{id}/reject', [AdminAdditionalProofController::class, 'reject'])->whereNumber('id')->name('admin.proofs.reject');
 
+    // Pengajuan ubah alamat domisili Mitra (Butir 8)
+    Route::get('/address-changes', [AdminAddressChangeController::class, 'index'])->name('admin.address-changes.index');
+    Route::get('/address-changes/{id}', [AdminAddressChangeController::class, 'show'])->whereNumber('id')->name('admin.address-changes.show');
+    Route::post('/address-changes/{id}/approve', [AdminAddressChangeController::class, 'approve'])->whereNumber('id')->name('admin.address-changes.approve');
+    Route::post('/address-changes/{id}/reject', [AdminAddressChangeController::class, 'reject'])->whereNumber('id')->name('admin.address-changes.reject');
+
     // Kelola pengguna
     Route::get('/users', [AdminUserController::class, 'index'])->name('admin.users.index');
     Route::get('/users/{id}', [AdminUserController::class, 'show'])->whereNumber('id')->name('admin.users.show');
@@ -432,6 +447,9 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
     // Pemantauan order (hanya-baca)
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('admin.orders.index');
     Route::get('/orders/{id}', [AdminOrderController::class, 'show'])->whereNumber('id')->name('admin.orders.show');
+    Route::get('/orders/{id}/proofs/{proofId}', [AdminOrderController::class, 'serveProof'])
+        ->whereNumber(['id', 'proofId'])
+        ->name('admin.orders.proof');
 
     // Refund manual
     Route::get('/refunds', [AdminRefundController::class, 'index'])->name('admin.refunds.index');

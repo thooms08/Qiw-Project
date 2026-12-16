@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AdditionalProof;
 use App\Models\PartnerProfile;
+use App\Support\MediaStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -28,6 +29,7 @@ class AdditionalProofController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
+        /** @var \Illuminate\Database\Eloquent\Collection<int, AdditionalProof> $proofs */
         $proofs = AdditionalProof::where('user_id', $user->id)->latest()->get();
 
         return response()->json([
@@ -76,11 +78,17 @@ class AdditionalProofController extends Controller
             return response()->json(['message' => 'Video harus berformat MP4, WebM, MOV, atau AVI.'], 422);
         }
 
-        $maxBytes = $kind === 'proof_video'
-            ? self::MAX_VIDEO_MB * 1024 * 1024
-            : self::MAX_PHOTO_MB * 1024 * 1024;
+        $maxBytes = match ($kind) {
+            'proof_video' => self::MAX_VIDEO_MB * 1024 * 1024,
+            'proof_photo' => MediaStorage::MAX_PUBLIC_PHOTO_BYTES,
+            default => self::MAX_PHOTO_MB * 1024 * 1024,
+        };
         if ($file->getSize() > $maxBytes) {
-            $limitMb = $kind === 'proof_video' ? self::MAX_VIDEO_MB : self::MAX_PHOTO_MB;
+            $limitMb = match ($kind) {
+                'proof_video' => self::MAX_VIDEO_MB,
+                'proof_photo' => 2,
+                default => self::MAX_PHOTO_MB,
+            };
 
             return response()->json(['message' => "Ukuran file maksimal {$limitMb} MB."], 422);
         }
@@ -93,16 +101,19 @@ class AdditionalProofController extends Controller
             }
         }
 
-        // Simpan ke storage privat
-        $ext = $isImage ? 'webp' : ($isPdf ? 'pdf' : ($file->getClientOriginalExtension() ?: 'bin'));
-        $folder = "profile-proofs/{$user->id}/{$kind}";
-        $filename = Str::random(40).".{$ext}";
-        $storagePath = "{$folder}/{$filename}";
-
-        if ($isImage) {
-            $this->saveAsWebp($file->getRealPath(), $mime, $storagePath);
+        // Aturan lokasi (Butir 5):
+        // - proof_photo (foto bukti pekerjaan Mitra): PUBLIK di backend/public/uploads/partner-proofs/{user_id}/
+        // - certificate & proof_video: PRIVAT di backend/storage/app/private/assets/...
+        if ($kind === 'proof_photo') {
+            $storagePath = MediaStorage::savePublicWebp($file->getRealPath(), $mime, "partner-proofs/{$user->id}");
         } else {
-            Storage::disk('local')->put($storagePath, file_get_contents($file->getRealPath()));
+            $sub = $kind === 'certificate' ? "certificates/{$user->id}" : "proof-videos/{$user->id}";
+            if ($isImage) {
+                $storagePath = MediaStorage::savePrivateWebp($file->getRealPath(), $mime, $sub);
+            } else {
+                $ext = $isPdf ? 'pdf' : ($file->getClientOriginalExtension() ?: 'bin');
+                $storagePath = MediaStorage::savePrivateRaw($file->getRealPath(), $sub, $ext);
+            }
         }
 
         $proof = AdditionalProof::create([
@@ -152,7 +163,11 @@ class AdditionalProofController extends Controller
             }
         }
 
-        Storage::disk('local')->delete($proof->path);
+        if (MediaStorage::isPublicUpload($proof->path)) {
+            MediaStorage::deletePublic($proof->path);
+        } else {
+            MediaStorage::deletePrivate($proof->path);
+        }
         $proof->delete();
 
         return response()->json(['message' => 'Bukti berhasil dihapus.']);
@@ -166,6 +181,15 @@ class AdditionalProofController extends Controller
         abort_unless($request->hasValidSignature(), 403);
 
         $proof = AdditionalProof::findOrFail($proofId);
+
+        if (MediaStorage::isPublicUpload($proof->path)) {
+            $publicFile = MediaStorage::resolvePublicFilePath($proof->path);
+            if (! $publicFile) {
+                abort(404, 'Berkas tidak ditemukan.');
+            }
+
+            return response()->file($publicFile, ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=86400']);
+        }
 
         // Hanya pemilik (via signed URL yang diterbitkan API)
         if (! Storage::disk('local')->exists($proof->path)) {
@@ -206,7 +230,9 @@ class AdditionalProofController extends Controller
             'rejection_reason' => $proof->rejection_reason,
             'reviewed_at' => $proof->reviewed_at?->toISOString(),
             'created_at' => $proof->created_at->toISOString(),
-            'url' => URL::temporarySignedRoute('profile.proof.serve', now()->addMinutes(10), ['proofId' => $proof->id]),
+            'url' => MediaStorage::isPublicUpload($proof->path)
+                ? MediaStorage::publicUrl($proof->path)
+                : URL::temporarySignedRoute('profile.proof.serve', now()->addMinutes(10), ['proofId' => $proof->id]),
             'is_deletable' => $proof->isDeletable(),
         ];
     }
@@ -228,41 +254,5 @@ class AdditionalProofController extends Controller
         ));
 
         return ($out && is_numeric(trim($out))) ? (int) floor((float) trim($out)) : null;
-    }
-
-    private function saveAsWebp(string $realPath, string $mime, string $storagePath): void
-    {
-        $image = match ($mime) {
-            'image/jpeg' => @imagecreatefromjpeg($realPath),
-            'image/png' => @imagecreatefrompng($realPath),
-            'image/webp' => @imagecreatefromwebp($realPath),
-            default => null,
-        };
-
-        if (! $image) {
-            Storage::disk('local')->put($storagePath, file_get_contents($realPath));
-
-            return;
-        }
-
-        $maxDim = 1280;
-        $w = imagesx($image);
-        $h = imagesy($image);
-        if ($w > $maxDim || $h > $maxDim) {
-            $scale = min($maxDim / $w, $maxDim / $h);
-            $resized = imagescale($image, (int) round($w * $scale), (int) round($h * $scale));
-            if ($resized) {
-                imagedestroy($image);
-                $image = $resized;
-            }
-        }
-
-        $fullPath = Storage::disk('local')->path($storagePath);
-        $dir = dirname($fullPath);
-        if (! is_dir($dir)) {
-            mkdir($dir, 0755, true);
-        }
-        imagewebp($image, $fullPath, 82);
-        imagedestroy($image);
     }
 }

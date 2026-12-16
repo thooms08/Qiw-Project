@@ -142,7 +142,21 @@ export default function RegisterPartner() {
     goNext();
   };
 
+  const handleFilesChange = (nextFiles, nextCounts) => {
+    setRegistration((prev) => ({
+      ...(prev ?? {}),
+      files: nextFiles,
+      file_counts: nextCounts,
+    }));
+  };
+
   const handleStep6 = async () => {
+    try {
+      const fresh = await getRegistrationRequest();
+      if (fresh) updateReg(fresh);
+    } catch {
+      // Tetap lanjut menggunakan state registration yang sudah tersinkron dari Step6Files
+    }
     goNext();
   };
 
@@ -259,6 +273,7 @@ export default function RegisterPartner() {
                 {step === 6 && (
                   <Step6Files
                     registration={registration}
+                    onFilesChange={handleFilesChange}
                     onNext={handleStep6}
                     onBack={goBack}
                   />

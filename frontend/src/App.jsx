@@ -38,6 +38,7 @@ import AdminDashboardPage from './features/admin/pages/AdminDashboardPage';
 import AdminRegistrationsPage from './features/admin/pages/AdminRegistrationsPage';
 import AdminRegistrationDetailPage from './features/admin/pages/AdminRegistrationDetailPage';
 import AdminProofsPage from './features/admin/pages/AdminProofsPage';
+import AdminAddressChangesPage from './features/admin/pages/AdminAddressChangesPage';
 import AdminUsersPage from './features/admin/pages/AdminUsersPage';
 import AdminOrdersPage from './features/admin/pages/AdminOrdersPage';
 import AdminRefundsPage from './features/admin/pages/AdminRefundsPage';
@@ -150,6 +151,7 @@ export default function App() {
             <Route path="verifikasi-mitra" element={<AdminRegistrationsPage />} />
             <Route path="verifikasi-mitra/:id" element={<AdminRegistrationDetailPage />} />
             <Route path="bukti-tambahan" element={<AdminProofsPage />} />
+            <Route path="ubah-alamat" element={<AdminAddressChangesPage />} />
             <Route path="pengguna" element={<AdminUsersPage />} />
             <Route path="order" element={<AdminOrdersPage />} />
             <Route path="refund" element={<AdminRefundsPage />} />

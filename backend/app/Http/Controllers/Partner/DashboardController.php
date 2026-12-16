@@ -20,6 +20,7 @@ class DashboardController extends Controller
         $user = $request->user()->load('partnerProfile');
         $profile = $user->partnerProfile;
 
+        /** @var \Illuminate\Database\Eloquent\Collection<int, Service> $services */
         $services = Service::query()
             ->with('serviceType')
             ->where('user_id', $user->id)
@@ -70,7 +71,7 @@ class DashboardController extends Controller
                 'conversations_count' => $conversationsCount,
                 'completed_jobs' => (int) ($profile?->completed_jobs ?? 0),
             ],
-            'services' => $services->map(fn (Service $service) => [
+            'services' => $services->map(fn ($service) => [
                 'id' => $service->id,
                 'slug' => $service->slug,
                 'title' => $service->title,

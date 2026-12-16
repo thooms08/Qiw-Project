@@ -40,7 +40,18 @@ class AuthLoginValidationTest extends TestCase
             ->assertJsonMissingValidationErrors(['password']);
     }
 
-    public function test_unregistered_email_returns_identifier_error(): void
+    public function test_invalid_email_format_returns_identifier_validation_error(): void
+    {
+        $response = $this->postJson('/api/auth/login', [
+            'identifier' => 'bukan-email@salah',
+            'password' => 'password',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['identifier']);
+    }
+
+    public function test_unregistered_email_returns_generic_credential_error_without_leaking(): void
     {
         $response = $this->postJson('/api/auth/login', [
             'identifier' => 'tidakterdaftar@qiw.test',
@@ -48,21 +59,12 @@ class AuthLoginValidationTest extends TestCase
         ]);
 
         $response->assertStatus(422)
-            ->assertJsonValidationErrors(['identifier']);
+            ->assertJsonPath('credential_error', true)
+            ->assertJsonMissingPath('errors.identifier')
+            ->assertJsonMissingPath('errors.password');
     }
 
-    public function test_unregistered_username_returns_identifier_error(): void
-    {
-        $response = $this->postJson('/api/auth/login', [
-            'identifier' => 'username_tidak_ada',
-            'password' => 'password',
-        ]);
-
-        $response->assertStatus(422)
-            ->assertJsonValidationErrors(['identifier']);
-    }
-
-    public function test_wrong_password_for_registered_email_returns_password_error_only(): void
+    public function test_wrong_password_returns_same_generic_credential_error_without_leaking(): void
     {
         $response = $this->postJson('/api/auth/login', [
             'identifier' => 'customer@qiw.test',
@@ -70,11 +72,12 @@ class AuthLoginValidationTest extends TestCase
         ]);
 
         $response->assertStatus(422)
-            ->assertJsonValidationErrors(['password'])
-            ->assertJsonMissingValidationErrors(['identifier']);
+            ->assertJsonPath('credential_error', true)
+            ->assertJsonMissingPath('errors.identifier')
+            ->assertJsonMissingPath('errors.password');
     }
 
-    public function test_wrong_password_for_registered_username_returns_password_error_only(): void
+    public function test_wrong_password_for_username_returns_generic_credential_error(): void
     {
         $response = $this->postJson('/api/auth/login', [
             'identifier' => 'budi_santoso',
@@ -82,8 +85,8 @@ class AuthLoginValidationTest extends TestCase
         ]);
 
         $response->assertStatus(422)
-            ->assertJsonValidationErrors(['password'])
-            ->assertJsonMissingValidationErrors(['identifier']);
+            ->assertJsonPath('credential_error', true)
+            ->assertJsonMissingPath('errors.password');
     }
 
     public function test_valid_email_login_returns_user_and_token(): void

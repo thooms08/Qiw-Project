@@ -294,7 +294,7 @@ class GoogleAuthController extends Controller
                 return;
             }
 
-            $filename = 'profile-photos/'.Str::random(40).'.webp';
+            $filename = 'assets/profiles/'.Str::random(40).'.webp';
             $fullPath = Storage::disk('local')->path($filename);
             if (! is_dir(dirname($fullPath))) {
                 mkdir(dirname($fullPath), 0755, true);

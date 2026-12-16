@@ -4,12 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\ProfileChangeLog;
 use App\Models\User;
+use App\Support\MediaStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Str;
 
 /**
  * Unggah, ganti, dan hapus foto profil.
@@ -43,16 +42,11 @@ class ProfilePhotoController extends Controller
 
         $user = $request->user();
 
-        // Konversi ke WebP, hapus EXIF, batasi 800px
-        $webpPath = $this->convertToWebp($file->getRealPath(), $mime);
-        if (! $webpPath) {
-            return response()->json(['message' => 'Gagal memproses foto. Coba file lain.'], 422);
-        }
+        // Simpan di lokasi privat assets/profiles/ (WebP, hapus EXIF, maks 800px)
+        $webpPath = MediaStorage::savePrivateWebp($file->getRealPath(), $mime, 'profiles', 800, 82);
 
         // Hapus foto lama
-        if ($user->photo_path && Storage::disk('local')->exists($user->photo_path)) {
-            Storage::disk('local')->delete($user->photo_path);
-        }
+        MediaStorage::deletePrivate($user->photo_path);
 
         $oldPath = $user->photo_path;
         $user->update(['photo_path' => $webpPath]);
@@ -105,44 +99,5 @@ class ProfilePhotoController extends Controller
             Storage::disk('local')->path($user->photo_path),
             ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, max-age=600']
         );
-    }
-
-    private function convertToWebp(string $realPath, string $mime): ?string
-    {
-        $image = match ($mime) {
-            'image/jpeg' => @imagecreatefromjpeg($realPath),
-            'image/png' => @imagecreatefrompng($realPath),
-            'image/webp' => @imagecreatefromwebp($realPath),
-            default => null,
-        };
-
-        if (! $image) {
-            return null;
-        }
-
-        // Batasi 800px (cukup untuk foto profil)
-        $maxDim = 800;
-        $w = imagesx($image);
-        $h = imagesy($image);
-        if ($w > $maxDim || $h > $maxDim) {
-            $scale = min($maxDim / $w, $maxDim / $h);
-            $resized = imagescale($image, (int) round($w * $scale), (int) round($h * $scale));
-            if ($resized) {
-                imagedestroy($image);
-                $image = $resized;
-            }
-        }
-
-        $filename = 'profile-photos/'.Str::random(40).'.webp';
-        $fullPath = Storage::disk('local')->path($filename);
-        $dir = dirname($fullPath);
-        if (! is_dir($dir)) {
-            mkdir($dir, 0755, true);
-        }
-
-        $ok = imagewebp($image, $fullPath, 82);
-        imagedestroy($image);
-
-        return $ok ? $filename : null;
     }
 }

@@ -318,11 +318,12 @@ class OrderController extends Controller
                     dispatch(new ExpireOrderJob($order->id))->delay(now()->addMinutes($paymentTimeout + 2));
                 }
 
-                // Beri tahu Mitra tentang order baru (jangan batalkan order jika broadcast gagal)
+                // Beri tahu Mitra & Customer tentang order baru (jangan batalkan order jika broadcast gagal)
                 try {
                     broadcast(new NewOrderReceived($order));
+                    broadcast(new \App\Events\OrderStatusChanged($order));
                 } catch (\Throwable $e) {
-                    Log::warning('NewOrderReceived broadcast failed', ['order_code' => $order->code, 'error' => $e->getMessage()]);
+                    Log::warning('Order create broadcast failed', ['order_code' => $order->code, 'error' => $e->getMessage()]);
                 }
 
                 dispatch(new ExpireOrderJob($order->id))->delay(now()->addMinutes($responseTimeout + 2));
@@ -667,7 +668,7 @@ class OrderController extends Controller
             ] : null,
             'can_review' => $order->customer_id === Auth::id()
                 && $order->status === 'completed'
-                && $order->review === null,
+                && ! $order->review,
         ];
     }
 

@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\PartnerRegistration;
 use App\Models\PhysicalQuestion;
 use App\Models\RegistrationFile;
+use App\Support\MediaStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,7 +72,7 @@ class RegistrationController extends Controller
     public function saveStep1(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'service_type_id' => ['required', 'integer', 'exists:service_types,id'],
+            'service_type_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('service_types', 'id')->where('is_active', true)],
         ]);
 
         $registration = $this->getOrCreateRegistration($request->user()->id);
@@ -261,12 +262,18 @@ class RegistrationController extends Controller
             ], 422);
         }
 
-        // Validasi ukuran
-        $maxBytes = $kind === 'proof_video'
-            ? self::MAX_VIDEO_MB * 1024 * 1024
-            : self::MAX_PHOTO_MB * 1024 * 1024;
+        // Validasi ukuran (foto bukti pekerjaan publik maks 2 MB sesuai aturan Butir 5)
+        $maxBytes = match ($kind) {
+            'proof_video' => self::MAX_VIDEO_MB * 1024 * 1024,
+            'proof_photo' => MediaStorage::MAX_PUBLIC_PHOTO_BYTES,
+            default => self::MAX_PHOTO_MB * 1024 * 1024,
+        };
         if ($file->getSize() > $maxBytes) {
-            $limitMb = $kind === 'proof_video' ? self::MAX_VIDEO_MB : self::MAX_PHOTO_MB;
+            $limitMb = match ($kind) {
+                'proof_video' => self::MAX_VIDEO_MB,
+                'proof_photo' => 2,
+                default => self::MAX_PHOTO_MB,
+            };
 
             return response()->json([
                 'message' => "Ukuran file maksimal {$limitMb} MB.",
@@ -289,44 +296,53 @@ class RegistrationController extends Controller
             }
         }
 
-        // Simpan ke storage privat dengan nama acak
-        $ext = match (true) {
-            $isImage => 'webp',
-            $isPdf => 'pdf',
-            default => $file->getClientOriginalExtension() ?: 'bin',
-        };
-        $folder = "registrations/{$registration->id}/{$kind}";
-        $filename = Str::random(40).".{$ext}";
-        $storagePath = "{$folder}/{$filename}";
-
-        // Konversi gambar ke WebP saat menyimpan (kecuali PDF)
-        if ($isImage) {
-            $this->saveAsWebp($file->getRealPath(), $mime, $storagePath);
+        // Aturan lokasi penyimpanan (Butir 5):
+        // - proof_photo (foto bukti pekerjaan Mitra): PUBLIK di backend/public/uploads/partner-proofs/{user_id}/
+        // - ktp, selfie, certificate, proof_video: PRIVAT di backend/storage/app/private/assets/{jenis}/
+        if ($kind === 'proof_photo') {
+            $storagePath = MediaStorage::savePublicWebp(
+                $file->getRealPath(),
+                $mime,
+                "partner-proofs/{$request->user()->id}",
+            );
         } else {
-            Storage::disk('local')->put($storagePath, file_get_contents($file->getRealPath()));
+            $sub = match ($kind) {
+                'ktp' => "ktp/{$registration->id}",
+                'selfie' => "selfie/{$registration->id}",
+                'certificate' => "certificates/{$registration->id}",
+                'proof_video' => "proof-videos/{$registration->id}",
+                default => "misc/{$registration->id}",
+            };
+
+            if ($isImage) {
+                $storagePath = MediaStorage::savePrivateWebp($file->getRealPath(), $mime, $sub);
+            } else {
+                $ext = $isPdf ? 'pdf' : ($file->getClientOriginalExtension() ?: 'bin');
+                $storagePath = MediaStorage::savePrivateRaw($file->getRealPath(), $sub, $ext);
+            }
         }
 
         // Selfie tersimpan sebagai berkas pendaftaran; foto profil
         // (dipakai chat/katalog) baru dipasang SETELAH akun disetujui admin.
-        // (Tahap peninjauan admin yang memasangnya - lihat REPORT.)
 
         $regFile = RegistrationFile::create([
             'registration_id' => $registration->id,
             'kind' => $kind,
             'path' => $storagePath,
-            'mime' => $mime,
+            'mime' => $isImage ? 'image/webp' : $mime,
             'size' => $file->getSize(),
             'duration_seconds' => $durationSeconds,
         ]);
 
+        if ($registration->current_step < 6) {
+            $registration->update(['current_step' => 6]);
+        }
+
+        $registration->load('files');
+
         return response()->json([
-            'file' => [
-                'id' => $regFile->id,
-                'kind' => $regFile->kind,
-                'size' => $regFile->size,
-                'duration_seconds' => $regFile->duration_seconds,
-                'url' => $this->signedFileUrl($regFile->id),
-            ],
+            'file' => $this->fileItemPayload($regFile, $registration->user_id),
+            'file_counts' => $registration->fileCountByKind(),
         ], 201);
     }
 
@@ -337,10 +353,19 @@ class RegistrationController extends Controller
             ->where('registration_id', $registration->id)
             ->firstOrFail();
 
-        Storage::disk('local')->delete($file->path);
+        if (MediaStorage::isPublicUpload($file->path)) {
+            MediaStorage::deletePublic($file->path);
+        } else {
+            MediaStorage::deletePrivate($file->path);
+        }
         $file->delete();
 
-        return response()->json(['deleted' => true]);
+        $registration->load('files');
+
+        return response()->json([
+            'deleted' => true,
+            'file_counts' => $registration->fileCountByKind(),
+        ]);
     }
 
     // -------------------------------------------------------------------------
@@ -354,8 +379,23 @@ class RegistrationController extends Controller
         $file = RegistrationFile::findOrFail($fileId);
         $registration = $file->registration;
 
-        if ($registration->user_id !== $request->user()->id) {
+        // Pastikan tautan signed milik pengguna yang berhak (via uid di URL signed atau auth user)
+        $signedUid = $request->query('uid');
+        $authUid = $request->user()?->id;
+        if ($authUid !== null && $registration->user_id !== $authUid) {
             abort(403, 'Tidak berhak mengakses berkas ini.');
+        }
+        if ($authUid === null && (string) $signedUid !== (string) $registration->user_id) {
+            abort(403, 'Tidak berhak mengakses berkas ini.');
+        }
+
+        if (MediaStorage::isPublicUpload($file->path)) {
+            $publicFile = MediaStorage::resolvePublicFilePath($file->path);
+            if (! $publicFile) {
+                abort(404, 'Berkas tidak ditemukan.');
+            }
+
+            return response()->file($publicFile, ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=86400']);
         }
 
         if (! Storage::disk('local')->exists($file->path)) {
@@ -459,7 +499,7 @@ class RegistrationController extends Controller
     public function serviceTypes(): JsonResponse
     {
         $categories = Category::query()
-            ->with(['serviceTypes' => fn ($q) => $q->orderBy('sort_order')])
+            ->with(['serviceTypes' => fn ($q) => $q->active()->orderBy('sort_order')])
             ->orderBy('sort_order')
             ->get();
 
@@ -531,9 +571,10 @@ class RegistrationController extends Controller
 
     private function registrationPayload(PartnerRegistration $registration): array
     {
+        $registration->loadMissing(['serviceType.category', 'files']);
         $riskLevel = $registration->serviceType?->category?->risk_level ?? null;
         $req = $riskLevel ? (self::REQUIREMENTS[$riskLevel] ?? self::REQUIREMENTS['low']) : null;
-        $counts = $registration->files->isNotEmpty() ? $registration->fileCountByKind() : null;
+        $counts = $registration->fileCountByKind();
 
         // NIK: tampilkan 4 digit terakhir saja
         $nikMasked = null;
@@ -593,13 +634,9 @@ class RegistrationController extends Controller
                     'risk_level' => $riskLevel,
                 ],
             ] : null,
-            'files' => $registration->files->map(fn ($f) => [
-                'id' => $f->id,
-                'kind' => $f->kind,
-                'size' => $f->size,
-                'duration_seconds' => $f->duration_seconds,
-                'url' => $this->signedFileUrl($f->id),
-            ])->values(),
+            'files' => $registration->files
+                ->map(fn (RegistrationFile $f) => $this->fileItemPayload($f, $registration->user_id))
+                ->values(),
             'requirements' => $req ? array_merge($req, ['ktp' => 1, 'selfie' => 1]) : null,
             'file_counts' => $counts,
             'submitted_at' => $registration->submitted_at?->toISOString(),
@@ -620,9 +657,28 @@ class RegistrationController extends Controller
         ];
     }
 
-    private function signedFileUrl(int $fileId): string
+    private function fileItemPayload(RegistrationFile $file, int $userId): array
     {
-        return URL::temporarySignedRoute('partner.registration.file', now()->addMinutes(10), ['fileId' => $fileId]);
+        $url = MediaStorage::isPublicUpload($file->path)
+            ? MediaStorage::publicUrl($file->path)
+            : $this->signedFileUrl($file->id, $userId);
+
+        return [
+            'id' => $file->id,
+            'kind' => $file->kind,
+            'mime' => $file->mime,
+            'size' => $file->size,
+            'duration_seconds' => $file->duration_seconds,
+            'url' => $url,
+        ];
+    }
+
+    private function signedFileUrl(int $fileId, int $userId): string
+    {
+        return URL::temporarySignedRoute('partner.registration.file', now()->addMinutes(30), [
+            'fileId' => $fileId,
+            'uid' => $userId,
+        ]);
     }
 
     /** Konversi gambar ke WebP (GD, buang EXIF, max 1280px). */

@@ -10,6 +10,7 @@ use App\Models\PhysicalQuestion;
 use App\Models\RegistrationFile;
 use App\Models\User;
 use App\Models\UserNotification;
+use App\Support\MediaStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -226,6 +227,15 @@ class AdminRegistrationController extends Controller
             ->where('registration_id', $id)
             ->firstOrFail();
 
+        if (MediaStorage::isPublicUpload($file->path)) {
+            $publicFile = MediaStorage::resolvePublicFilePath($file->path);
+            if (! $publicFile) {
+                abort(404, 'Berkas tidak ditemukan.');
+            }
+
+            return response()->file($publicFile, ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=86400']);
+        }
+
         if (! Storage::disk('local')->exists($file->path)) {
             abort(404, 'Berkas tidak ditemukan.');
         }
@@ -343,12 +353,12 @@ class AdminRegistrationController extends Controller
                     'display_name' => $user->display_name ?: $registration->full_name,
                 ];
 
-                // Pasang foto profil dari selfie pendaftaran bila belum punya foto profil
+                // Pasang foto profil dari selfie pendaftaran bila belum punya foto profil (privat assets/profiles)
                 if (! $user->photo_path && $selfieFile && Storage::disk('local')->exists($selfieFile->path)) {
-                    $ext = pathinfo($selfieFile->path, PATHINFO_EXTENSION) ?: 'webp';
-                    $profilePhotoPath = 'profile-photos/'.Str::random(40).'.'.$ext;
-                    Storage::disk('local')->copy($selfieFile->path, $profilePhotoPath);
-                    $userUpdates['photo_path'] = $profilePhotoPath;
+                    $profilePhotoPath = MediaStorage::copyPrivate($selfieFile->path, 'profiles');
+                    if ($profilePhotoPath) {
+                        $userUpdates['photo_path'] = $profilePhotoPath;
+                    }
                 }
 
                 $user->update($userUpdates);

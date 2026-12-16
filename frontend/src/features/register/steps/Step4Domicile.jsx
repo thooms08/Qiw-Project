@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { focusFirstInvalidField, mapValidationErrors } from '../../../lib/form';
 import { motion } from 'motion/react';
 import { Crosshair, MapPin } from 'lucide-react';
 import Input from '../../../components/ui/Input';
@@ -56,6 +57,7 @@ export default function Step4Domicile({ registration, onNext, onBack }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [generalError, setGeneralError] = useState('');
   const [saving, setSaving] = useState(false);
+  const formRef = useRef(null);
 
   const activeAddress = same ? (registration?.ktp?.address_detail ?? '') : addressDetail;
   const activePostal = same ? (registration?.ktp?.postal_code ?? '') : postalCode;
@@ -95,7 +97,11 @@ export default function Step4Domicile({ registration, onNext, onBack }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const errs = validate();
-    if (Object.keys(errs).length) { setFieldErrors(errs); return; }
+    if (Object.keys(errs).length) {
+      setFieldErrors(errs);
+      focusFirstInvalidField(formRef);
+      return;
+    }
     setSaving(true);
     setGeneralError('');
     try {
@@ -115,14 +121,20 @@ export default function Step4Domicile({ registration, onNext, onBack }) {
         longitude: coords?.lng ?? null,
       });
     } catch (err) {
-      setGeneralError(err.response?.data?.message ?? 'Gagal menyimpan. Coba lagi.');
+      const mapped = mapValidationErrors(err);
+      if (mapped) {
+        setFieldErrors(mapped);
+        focusFirstInvalidField(formRef);
+      } else {
+        setGeneralError(err.response?.data?.message ?? 'Gagal menyimpan. Coba lagi.');
+      }
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
+    <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
       <div>
         <h2 className="text-xl font-extrabold tracking-tight text-ink-900 sm:text-2xl">
           Alamat domisili
