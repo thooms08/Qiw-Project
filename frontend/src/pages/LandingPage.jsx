@@ -75,7 +75,7 @@ const SERVICE_TIERS = [
     color: 'bg-link-light',
     textColor: 'text-link-dark',
     badgeClass: 'bg-link text-white',
-    items: ['Kesehatan dan pelayanan', 'Teknologi dan pemrograman', 'Manajemen dan akuntansi'],
+    items: ['Kesehatan dan pelayanan', 'Teknologi dan manufaktur'],
   },
 ];
 

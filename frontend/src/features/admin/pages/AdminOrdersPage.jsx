@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Eye, Flag } from 'lucide-react';
+import { Camera, Eye, Flag } from 'lucide-react';
 import { getAdminOrderDetailRequest, getAdminOrdersRequest } from '../api';
 import AdminStatusBadge from '../components/AdminStatusBadge';
+import AdminMediaViewer from '../components/AdminMediaViewer';
 import Alert from '../../../components/ui/Alert';
 import Button from '../../../components/ui/Button';
 import { formatRupiah, formatWibDateTime } from '../../../lib/format';
@@ -316,6 +317,83 @@ function OrderDetailContent({ order }) {
           </div>
         </section>
       )}
+
+      {/* Foto Bukti Pelaksanaan (Customer, Mitra, dan Klaim — Butir 14) */}
+      <section>
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <p className="flex items-center gap-1.5 text-xs font-bold text-ink-700">
+            <Camera size={14} strokeWidth={2} className="text-link" aria-hidden="true" />
+            Foto Bukti Pelaksanaan
+          </p>
+          {order.proofs?.length > 0 && (
+            <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-bold text-ink-700">
+              {order.proofs.length} foto
+            </span>
+          )}
+        </div>
+
+        {!order.proofs?.length ? (
+          <div className="rounded-2xl bg-surface p-4 text-center text-xs font-medium text-ink-500">
+            Belum ada foto bukti
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {[
+              {
+                key: 'customer',
+                title: 'Foto Bukti dari Customer',
+                badgeClass: 'bg-link-light text-link-dark',
+                items: order.proofs.filter((p) => p.kind === 'customer_work'),
+              },
+              {
+                key: 'partner',
+                title: 'Foto Bukti dari Mitra',
+                badgeClass: 'bg-success/10 text-success',
+                items: order.proofs.filter((p) => p.kind === 'partner_completion'),
+              },
+              {
+                key: 'claim',
+                title: 'Foto Bukti Klaim',
+                badgeClass: 'bg-brand-light text-danger',
+                items: order.proofs.filter((p) => p.kind !== 'customer_work' && p.kind !== 'partner_completion'),
+              },
+            ]
+              .filter((group) => group.items.length > 0)
+              .map((group) => (
+                <div key={group.key} className="rounded-2xl bg-surface p-3.5">
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${group.badgeClass}`}>
+                      {group.title}
+                    </span>
+                    <span className="text-xs font-semibold tabular-nums text-ink-500">
+                      {group.items.length} berkas
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {group.items.map((proof, idx) => (
+                      <div key={proof.id} className="flex flex-col gap-1.5 rounded-xl bg-canvas p-2 shadow-sm">
+                        <AdminMediaViewer
+                          fileUrl={proof.file_url}
+                          mime={proof.mime || 'image/webp'}
+                          label={`${group.title} #${idx + 1}`}
+                          compact
+                        />
+                        <div className="px-1">
+                          <p className="truncate text-xs font-semibold text-ink-900">
+                            Diunggah oleh {proof.uploader_name ?? (proof.uploader_role === 'customer' ? 'Customer' : 'Mitra')}
+                          </p>
+                          <p className="text-[11px] text-ink-500">
+                            {formatWibDateTime(proof.created_at)}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
+      </section>
 
       {order.status_history?.length > 0 && (
         <section>

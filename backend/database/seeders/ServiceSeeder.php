@@ -124,7 +124,7 @@ class ServiceSeeder extends Seeder
             ],
         ],
         [
-            'partner' => 'rizky@qiw.test', 'type' => 'teknologi-pemrograman',
+            'partner' => 'rizky@qiw.test', 'type' => 'teknologi-manufaktur',
             'items' => [
                 ['title' => 'Servis CCTV Pasang & Perbaikan', 'price' => 85000, 'unit' => 'hour', 'min' => 2, 'featured' => true, 'views' => 3320,
                     'desc' => 'Pasang CCTV baru, perbaikan kamera mati, dan setting remote akses lewat HP. Untuk rumah, toko, dan gudang.'],
@@ -135,21 +135,10 @@ class ServiceSeeder extends Seeder
             ],
         ],
         [
-            'partner' => 'andi@qiw.test', 'type' => 'teknologi-pemrograman',
+            'partner' => 'andi@qiw.test', 'type' => 'teknologi-manufaktur',
             'items' => [
-                ['title' => 'Pembuatan Website Company Profile', 'price' => 950000, 'unit' => 'day', 'min' => 3, 'featured' => false, 'views' => 90,
-                    'desc' => 'Jasa pembuatan website profil perusahaan. Masih menunggu verifikasi admin.'],
-            ],
-        ],
-        [
-            'partner' => 'hartono@qiw.test', 'type' => 'manajemen-akuntansi',
-            'items' => [
-                ['title' => 'Akuntan Paruh Waktu UMKM', 'price' => 3500, 'unit' => 'minute', 'min' => 120, 'featured' => true, 'views' => 1780,
-                    'desc' => 'Pencatatan transaksi, rekonsiliasi bank, dan laporan keuangan bulanan untuk UMKM. Laporan rapi siap pajak.'],
-                ['title' => 'Penyusunan Berkas Pajak UMKM', 'price' => 260000, 'unit' => 'hour', 'min' => 3, 'featured' => false, 'views' => 830,
-                    'desc' => 'Susun SPT tahunan, laporan rugi laba, dan konsultasi kewajiban pajak usaha kecil.'],
-                ['title' => 'Konsultan Bisnis & Perizinan', 'price' => 1200000, 'unit' => 'day', 'min' => 1, 'featured' => false, 'views' => 640,
-                    'desc' => 'Pendampingan pengurusan NIB, izin usaha, dan penyusunan rencana bisnis untuk usaha baru.'],
+                ['title' => 'Perakitan Panel & Fabrikasi Ringan', 'price' => 250000, 'unit' => 'day', 'min' => 1, 'featured' => false, 'views' => 90,
+                    'desc' => 'Jasa perakitan komponen elektronik, panel kelistrikan, dan fabrikasi bengkel ringan. Masih menunggu verifikasi admin.'],
             ],
         ],
         [

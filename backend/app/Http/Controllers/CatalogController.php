@@ -33,13 +33,14 @@ class CatalogController extends Controller
         $hasCoords = $request->has('lat') && $request->has('lng');
 
         $categories = Category::query()
-            ->with(['serviceTypes' => fn ($q) => $q->orderBy('name')])
+            ->with(['serviceTypes' => fn ($q) => $q->active()->orderBy('sort_order')->orderBy('name')])
             ->orderBy('sort_order')
             ->get();
 
         $baseQuery = fn () => Service::query()
             ->published()
             ->verifiedPartner()
+            ->whereHas('serviceType', fn ($q) => $q->active())
             ->with(['partner.profile', 'serviceType.category']);
 
         $featured = (clone $baseQuery())
@@ -114,6 +115,7 @@ class CatalogController extends Controller
         $query = Service::query()
             ->published()
             ->verifiedPartner()
+            ->whereHas('serviceType', fn ($q) => $q->active())
             ->with(['partner.profile', 'serviceType.category']);
 
         // Pencarian kata kunci di banyak kolom yang relevan
@@ -139,7 +141,11 @@ class CatalogController extends Controller
         }
 
         if (! empty($validated['type'])) {
-            $query->whereHas('serviceType', fn ($t) => $t->where('slug', $validated['type']));
+            // Kompatibilitas slug lama agar tautan/bookmark lama tetap berjalan (Butir 1)
+            $typeSlug = $validated['type'] === 'teknologi-pemrograman'
+                ? 'teknologi-manufaktur'
+                : $validated['type'];
+            $query->whereHas('serviceType', fn ($t) => $t->active()->where('slug', $typeSlug));
         }
 
         // Tarif disamakan ke setara per jam agar filter harga adil antar satuan

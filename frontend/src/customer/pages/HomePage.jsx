@@ -106,7 +106,7 @@ const NEED_FILTERS = [
   { slug: 'kuli-angkut', label: 'Angkut & Pindahan' },
   { slug: 'supir-kendaraan', label: 'Supir Harian' },
   { slug: 'perawatan-pelayanan', label: 'Rias & Acara' },
-  { slug: 'teknologi-pemrograman', label: 'Servis Laptop & CCTV' },
+  { slug: 'teknologi-manufaktur', label: 'Teknologi & Manufaktur' },
 ];
 
 /** Satuan tarif untuk grid Populer (Per jam & Per hari). */

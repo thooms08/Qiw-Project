@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\OrderProof;
 use App\Models\Payment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Pemantauan order dan transaksi oleh Admin (hanya-baca).
@@ -98,10 +101,38 @@ class AdminOrderController extends Controller
             'statusHistories',
             'payments',
             'refund',
-            'proofs',
+            'proofs.uploader',
         ])->findOrFail($id);
 
         return response()->json(['order' => $this->formatOrderDetail($order)]);
+    }
+
+    /**
+     * Sajikan foto bukti pelaksanaan order secara privat khusus Admin (Butir 14).
+     */
+    public function serveProof(int $id, int $proofId): Response
+    {
+        Gate::authorize('admin.orders.view');
+
+        $proof = OrderProof::where('id', $proofId)
+            ->where('order_id', $id)
+            ->firstOrFail();
+
+        if (! Storage::disk('local')->exists($proof->path)) {
+            abort(404, 'Foto bukti tidak ditemukan.');
+        }
+
+        $contentType = match (true) {
+            str_ends_with($proof->path, '.webp') => 'image/webp',
+            str_ends_with($proof->path, '.png') => 'image/png',
+            str_ends_with($proof->path, '.jpg'), str_ends_with($proof->path, '.jpeg') => 'image/jpeg',
+            default => $proof->mime ?: 'image/webp',
+        };
+
+        return response()->file(
+            Storage::disk('local')->path($proof->path),
+            ['Content-Type' => $contentType, 'Cache-Control' => 'private, max-age=300']
+        );
     }
 
     /**
@@ -246,6 +277,23 @@ class AdminOrderController extends Controller
                 'failure_reason' => $order->refund->failure_reason,
                 'processed_at' => $order->refund->processed_at?->toISOString(),
             ] : null,
+            'proofs' => $order->proofs->map(fn (OrderProof $p): array => [
+                'id' => $p->id,
+                'kind' => $p->kind,
+                'uploader_role' => $p->uploaded_by === $order->customer_id
+                    ? 'customer'
+                    : ($p->uploaded_by === $order->partner_id ? 'partner' : 'other'),
+                'uploader_name' => $p->uploader?->displayName()
+                    ?? ($p->uploaded_by === $order->customer_id ? $order->customer?->displayName() : $order->partner?->displayName()),
+                'mime' => $p->mime ?: 'image/webp',
+                'latitude' => $p->latitude,
+                'longitude' => $p->longitude,
+                'created_at' => $p->created_at?->toISOString(),
+                'file_url' => route('admin.orders.proof', [
+                    'id' => $order->id,
+                    'proofId' => $p->id,
+                ], false),
+            ])->values(),
             'status_history' => $order->statusHistories->map(fn ($h): array => [
                 'status' => $h->status,
                 'actor_type' => $h->actor_type ?? null,

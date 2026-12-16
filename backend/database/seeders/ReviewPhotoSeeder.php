@@ -22,8 +22,7 @@ class ReviewPhotoSeeder extends Seeder
         'supir-kendaraan' => '/images/services/supir-kendaraan.jpg',
         'servis-elektronik-mesin' => '/images/services/servis-elektronik-mesin.jpg',
         'kesehatan-pelayanan' => '/images/services/kesehatan-pelayanan.jpg',
-        'teknologi-pemrograman' => '/images/services/teknologi-pemrograman.svg',
-        'manajemen-akuntansi' => '/images/services/manajemen-akuntansi.svg',
+        'teknologi-manufaktur' => '/images/services/teknologi-manufaktur.svg',
     ];
 
     public function run(): void

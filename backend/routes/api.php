@@ -432,6 +432,9 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
     // Pemantauan order (hanya-baca)
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('admin.orders.index');
     Route::get('/orders/{id}', [AdminOrderController::class, 'show'])->whereNumber('id')->name('admin.orders.show');
+    Route::get('/orders/{id}/proofs/{proofId}', [AdminOrderController::class, 'serveProof'])
+        ->whereNumber(['id', 'proofId'])
+        ->name('admin.orders.proof');
 
     // Refund manual
     Route::get('/refunds', [AdminRefundController::class, 'index'])->name('admin.refunds.index');

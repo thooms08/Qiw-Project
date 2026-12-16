@@ -72,7 +72,7 @@ class RegistrationController extends Controller
     public function saveStep1(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'service_type_id' => ['required', 'integer', 'exists:service_types,id'],
+            'service_type_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('service_types', 'id')->where('is_active', true)],
         ]);
 
         $registration = $this->getOrCreateRegistration($request->user()->id);
@@ -499,7 +499,7 @@ class RegistrationController extends Controller
     public function serviceTypes(): JsonResponse
     {
         $categories = Category::query()
-            ->with(['serviceTypes' => fn ($q) => $q->orderBy('sort_order')])
+            ->with(['serviceTypes' => fn ($q) => $q->active()->orderBy('sort_order')])
             ->orderBy('sort_order')
             ->get();
 

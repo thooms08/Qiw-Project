@@ -60,7 +60,7 @@ class CatalogSeeder extends Seeder
             'category' => [
                 'name' => 'Kategori Berisiko Tinggi',
                 'slug' => 'berisiko-tinggi',
-                'description' => 'Jasa dengan risiko tinggi yang menyangkut kesehatan, teknologi, dan keuangan. Mitra tervalidasi admin.',
+                'description' => 'Jasa dengan risiko tinggi yang menyangkut kesehatan dan teknologi manufaktur. Mitra tervalidasi admin.',
                 'risk_level' => 'high',
                 'requires_admin_verification' => true,
                 'min_photos' => 5,
@@ -70,8 +70,7 @@ class CatalogSeeder extends Seeder
             ],
             'types' => [
                 ['slug' => 'kesehatan-pelayanan', 'name' => 'Kesehatan & Pelayanan', 'icon' => 'heart-pulse'],
-                ['slug' => 'teknologi-pemrograman', 'name' => 'Teknologi Manufaktur', 'icon' => 'laptop'],
-                ['slug' => 'manajemen-akuntansi', 'name' => 'Manajemen & Akuntansi', 'icon' => 'briefcase'],
+                ['slug' => 'teknologi-manufaktur', 'name' => 'Teknologi dan Manufaktur', 'icon' => 'laptop'],
             ],
         ],
     ];
@@ -93,9 +92,20 @@ class CatalogSeeder extends Seeder
                         'icon' => $type['icon'],
                         'description' => "Jasa {$type['name']} profesional dan tervalidasi.",
                         'sort_order' => $index,
+                        'is_active' => true,
                     ]
                 );
             }
+        }
+
+        // Butir 2: pastikan jenis Manajemen & Akuntansi nonaktif dan bersihkan layanan dummy yang tidak punya order
+        $removed = ServiceType::where('slug', 'manajemen-akuntansi')->first();
+        if ($removed) {
+            $removed->update(['is_active' => false]);
+            \App\Models\Service::where('service_type_id', $removed->id)
+                ->whereDoesntHave('reviews')
+                ->whereNotIn('id', \App\Models\Order::select('service_id')->whereNotNull('service_id'))
+                ->delete();
         }
 
         $this->command?->info('Kategori & jenis layanan: seed selesai.');
