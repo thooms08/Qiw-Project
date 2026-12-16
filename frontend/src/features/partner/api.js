@@ -84,3 +84,20 @@ export async function deleteServicePhotoRequest(id, index) {
   const { data } = await api.delete(`/partner/my-services/${id}/photos`, { data: { index } });
   return data;
 }
+
+// ─── Pengajuan Ubah Alamat Domisili (Butir 8) ───────────────────────────────
+
+export async function getPartnerAddressChangesRequest() {
+  const { data } = await api.get('/partner/address-changes');
+  return data;
+}
+
+export async function submitPartnerAddressChangeRequest(payload) {
+  const { data } = await api.post('/partner/address-changes', payload);
+  return data;
+}
+
+export async function cancelPartnerAddressChangeRequest(id) {
+  const { data } = await api.post(`/partner/address-changes/${id}/cancel`);
+  return data;
+}

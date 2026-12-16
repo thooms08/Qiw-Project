@@ -10,6 +10,7 @@ import PhotoUpload from '../components/PhotoUpload';
 import PasswordForm from '../components/PasswordForm';
 import UsernameField from '../components/UsernameField';
 import RegionSelect from '../components/RegionSelect';
+import PartnerAddressChangeSection from '../components/PartnerAddressChangeSection';
 import ProofManager from '../components/ProofManager';
 import Input from '../../../components/ui/Input';
 import Alert from '../../../components/ui/Alert';
@@ -235,24 +236,13 @@ export default function PartnerProfilePage() {
           </div>
         </ProfileSection>
 
-        {/* Alamat domisili */}
-        <ProfileSection title="Alamat domisili" onSave={async () => { const m = await saveDomicile(); if (m) showToast(m); return m; }} saving={savingDomicile}>
-          <div className="flex flex-col gap-4">
-            <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-surface p-4">
-              <input type="checkbox" checked={domicileSame} onChange={(e) => setDomicileSame(e.target.checked)}
-                className="mt-0.5 h-5 w-5 shrink-0 accent-brand" />
-              <span className="text-sm font-semibold text-ink-900">Sama dengan alamat KTP</span>
-            </label>
-            {!domicileSame && (
-              <>
-                <RegionSelect value={domicileRegion} onChange={setDomicileRegion} />
-                <Input id="dom_det" label="Alamat detail" required value={domicileDetail}
-                  onChange={(e) => setDomicileDetail(e.target.value)} placeholder="Jl. Contoh No. 1 RT 001/002" />
-                <Input id="dom_pos" label="Kode pos (opsional)" value={domicilePostal}
-                  onChange={(e) => setDomicilePostal(e.target.value)} placeholder="12345" />
-              </>
-            )}
-          </div>
+        {/* Alamat domisili — pengajuan ubah alamat dengan persetujuan Admin (Butir 8) */}
+        <ProfileSection title="Alamat domisili" hideFooter>
+          <PartnerAddressChangeSection
+            canSubmit={isApproved}
+            onToast={showToast}
+            onApprovedRefresh={load}
+          />
         </ProfileSection>
 
         {/* Data identitas terkunci */}

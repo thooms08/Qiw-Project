@@ -18,6 +18,8 @@ class AdminPermissions
         'admin.registrations.review',
         'admin.proofs.view',
         'admin.proofs.review',
+        'admin.address_changes.view',
+        'admin.address_changes.review',
         'admin.users.view',
         'admin.users.manage',
         'admin.orders.view',
