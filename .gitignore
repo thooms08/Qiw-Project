@@ -6,8 +6,11 @@
 /XENDIT.md
 /BUILD-GUIDE.md
 /API.md
-composer.json
-composer.lock
+/LAPORAN_PERUBAHAN_DURASI_ORDER.md
+/INSTRUCTION-CONTINUE.md
+/SECURITY_AUDIT_REPORT.md
+/composer.json
+/composer.lock
 skills-lock.json
 /.kode
 /.kiro
