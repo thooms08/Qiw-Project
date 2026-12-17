@@ -80,9 +80,10 @@ Di Xendit Dashboard, daftarkan callback:
 |---|---|
 | Invoice Paid / Expired | `https://qiw.biz.id/api/xendit/webhook/invoice` |
 | Refund | `https://qiw.biz.id/api/xendit/webhook/refund` |
-| Disbursement | `https://qiw.biz.id/api/xendit/webhook/disbursement` |
 
-Set `XENDIT_CALLBACK_TOKEN` di backend dan gunakan token callback yang sama di pengaturan webhook Xendit. Alamat API Xendit tetap `https://api.xendit.co`; bukan `https://qiw.biz.id`.
+Untuk penarikan, alur aplikasi saat ini adalah transfer manual oleh Admin di Xendit, lalu Admin mencatat transaksi sebagai selesai di QIW. Karena itu, **jangan daftarkan callback payout untuk alur ini**. Opsi seperti `Payouts v2` atau `Remittance Payout succeeded/failed` pada dashboard adalah event payout, bukan event bernama `Disbursement`, dan belum digunakan sebagai callback pada alur manual QIW.
+
+Set `XENDIT_CALLBACK_TOKEN` di backend dan gunakan token callback yang sama untuk webhook invoice/refund yang didaftarkan. Alamat API Xendit tetap `https://api.xendit.co`; bukan `https://qiw.biz.id`.
 
 ## 5. Migrasi dan cache
 
