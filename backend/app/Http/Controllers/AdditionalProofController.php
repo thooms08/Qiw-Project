@@ -19,7 +19,6 @@ use Illuminate\Support\Str;
  */
 class AdditionalProofController extends Controller
 {
-    // Batas ukuran (sama dengan proses register)
     private const MAX_PHOTO_MB = 5;
 
     private const MAX_VIDEO_MB = 60;
