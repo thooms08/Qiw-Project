@@ -58,7 +58,7 @@ npm run build
 cp -a dist/. ../backend/public/
 ```
 
-Untuk produksi satu-origin, API dapat menggunakan path relatif bawaan `/api`. Jika menentukan variabel eksplisit sebelum build:
+`frontend/.env.production` menetapkan URL API yang akan ditanam ke bundle frontend produksi. Jangan memakai URL ngrok dari `frontend/.env.local` untuk build produksi. Jika mengatur file tersebut di server/CI, gunakan:
 
 ```dotenv
 VITE_API_URL=https://qiw.biz.id/api
@@ -66,7 +66,7 @@ VITE_PUSHER_APP_KEY=<pusher-key-produksi>
 VITE_PUSHER_APP_CLUSTER=<pusher-cluster-produksi>
 ```
 
-Gunakan variabel Pusher produksi yang sama dengan konfigurasi backend.
+Gunakan variabel Pusher produksi yang sama dengan konfigurasi backend. Setelah mengubah variabel frontend, build ulang dan deploy isi `frontend/dist/` ke `backend/public/`; perubahan `.env` backend saja tidak mengubah URL API yang sudah tertanam di bundle.
 
 ## 3. Proxy dan HTTPS
 

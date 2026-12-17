@@ -260,9 +260,6 @@ export default function Login() {
             <h2 className="text-2xl font-extrabold tracking-tight text-ink-900">
               Masuk ke akunmu
             </h2>
-            <p className="mt-1 text-sm text-ink-500">
-              Masukkan email atau username beserta password kamu
-            </p>
           </div>
 
           {/* Alert error umum */}
@@ -400,8 +397,7 @@ export default function Login() {
                   />
                 </div>
                 <div>
-                  <span className="text-sm font-semibold text-ink-900">Ingat saya selama 30 hari</span>
-                  <p className="text-xs text-ink-500">Jika tidak dicentang, sesi berakhir dalam 24 jam.</p>
+                  <span className="text-sm font-semibold text-ink-900">Ingat saya</span>
                 </div>
               </label>
 
