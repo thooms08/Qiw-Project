@@ -49,10 +49,10 @@ class PartnerSeeder extends Seeder
      */
     private array $partners = [
         // Kategori umum
-        ['name' => 'Slamet Riyadi', 'email' => 'slamet@qiw.test', 'phone' => '6281227000101', 'gender' => 'L', 'birth_date' => '1988-05-12', 'type' => 'kuli-bangunan', 'img' => 12, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.7956, 'lng' => 110.3695, 'exp' => 8, 'jobs' => 126, 'status' => 'verified'],
+        ['name' => 'Slamet Riyadi', 'username' => 'slamet_riyadi', 'email' => 'slamet@qiw.test', 'phone' => '6281227000101', 'gender' => 'L', 'birth_date' => '1988-05-12', 'type' => 'kuli-bangunan', 'img' => 12, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.7956, 'lng' => 110.3695, 'exp' => 8, 'jobs' => 126, 'status' => 'verified'],
 
         // Kategori menengah
-        ['name' => 'Dewi Lestari', 'email' => 'dewi@qiw.test', 'phone' => '6281227000105', 'gender' => 'P', 'birth_date' => '1992-07-19', 'type' => 'perawatan-pelayanan', 'img' => 44, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.7812, 'lng' => 110.3634, 'exp' => 6, 'jobs' => 203, 'status' => 'verified'],
+        ['name' => 'Dewi Lestari', 'username' => 'dewi_lestari', 'email' => 'dewi@qiw.test', 'phone' => '6281227000105', 'gender' => 'P', 'birth_date' => '1992-07-19', 'type' => 'perawatan-pelayanan', 'img' => 44, 'city' => 'Kota Yogyakarta', 'regency_code' => '34.71', 'lat' => -7.7812, 'lng' => 110.3634, 'exp' => 6, 'jobs' => 203, 'status' => 'verified'],
     ];
 
     public function run(): void
@@ -74,6 +74,7 @@ class PartnerSeeder extends Seeder
                 [
                     'name' => $data['name'],
                     'display_name' => $data['name'],
+                    'username' => $data['username'],
                     'phone_whatsapp' => $data['phone'],
                     'password' => Hash::make('password'),
                     'role' => Role::Partner,

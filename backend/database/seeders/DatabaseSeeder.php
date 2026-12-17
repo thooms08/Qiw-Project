@@ -6,9 +6,9 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 /**
- * Seeder utama: katalog, pertanyaan fisik, Admin, Mitra, layanan, chat, profil, dan penarikan.
+ * Seeder utama untuk data katalog, pertanyaan pendaftaran, Admin, dua Mitra, dan layanan mereka.
  * Total akun default: 2 Mitra terverifikasi, 0 Customer, 1 Admin.
- * Pesanan TIDAK di-seed; pengujian order dilakukan lewat alur aplikasi sungguhan.
+ * Tidak membuat data dummy chat, ulasan, pesanan, saldo, atau penarikan.
  */
 class DatabaseSeeder extends Seeder
 {
@@ -22,10 +22,6 @@ class DatabaseSeeder extends Seeder
             AdminSeeder::class,
             PartnerSeeder::class,
             ServiceSeeder::class,
-            ReviewPhotoSeeder::class,
-            ChatSeeder::class,
-            ProfileSeeder::class,
-            WithdrawalSeeder::class,
         ]);
     }
 }
