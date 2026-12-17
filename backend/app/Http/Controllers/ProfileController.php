@@ -203,10 +203,16 @@ class ProfileController extends Controller
 
         $validated = $request->validate([
             'physical_answers' => ['present', 'array'],
+            'physical_answers.experience_years' => ['sometimes', 'integer', 'min:0', 'max:65535'],
         ]);
 
         $profile = PartnerProfile::firstOrCreate(['user_id' => $user->id]);
-        $profile->update(['physical_answers' => $validated['physical_answers']]);
+        $physicalAnswers = $request->input('physical_answers');
+        $updates = ['physical_answers' => $physicalAnswers];
+        if (array_key_exists('experience_years', $physicalAnswers)) {
+            $updates['experience_years'] = (int) $physicalAnswers['experience_years'];
+        }
+        $profile->update($updates);
 
         ProfileChangeLog::record($user->id, 'physical_data', null, null, $request->ip());
 

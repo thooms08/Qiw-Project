@@ -66,6 +66,9 @@ class OrderCheckoutAndXenditTest extends TestCase
             'user_id' => $this->partner->id,
             'verification_status' => 'verified',
             'verified_at' => now(),
+            'domicile_address_detail' => 'Alamat rumah rahasia 123',
+            'latitude' => -7.7956,
+            'longitude' => 110.3695,
         ]);
 
         $category = Category::create([
@@ -100,22 +103,22 @@ class OrderCheckoutAndXenditTest extends TestCase
         return array_merge([
             'service_id' => $this->service->id,
             'payment_method' => 'xendit',
-            'duration' => 1,
-            'price_unit' => 'day',
             'schedule_type' => 'asap',
             'tos_agreed' => true,
             // Lokasi diambil dari profil Customer — tidak perlu kirim dari frontend lagi
         ], $overrides);
     }
 
-    public function test_quote_endpoint_matches_exact_backend_dp_for_day_hour_minute(): void
+    public function test_quote_endpoint_uses_partner_defined_duration_and_calculates_dp(): void
     {
         Sanctum::actingAs($this->customer);
 
         // Contoh gambar: Rp 180.000 / hari, 1 hari -> total 180.000, DP 72.000, sisa 108.000
-        $resDay = $this->getJson("/api/orders/quote?service_id={$this->service->id}&price_unit=day&duration=1&payment_method=xendit");
+        $resDay = $this->getJson("/api/orders/quote?service_id={$this->service->id}&payment_method=xendit");
         $resDay->assertOk()->assertJson([
             'rate' => 180000,
+            'price_unit' => 'day',
+            'duration' => 1,
             'total' => 180000,
             'dp_amount' => 72000,
             'remaining_amount' => 108000,
@@ -123,23 +126,29 @@ class OrderCheckoutAndXenditTest extends TestCase
             'is_dp_valid' => true,
         ]);
 
-        // Satuan jam & menit: DP + sisa selalu = total
-        foreach ([['hour', 2], ['minute', 60]] as [$unit, $duration]) {
-            $res = $this->getJson("/api/orders/quote?service_id={$this->service->id}&price_unit={$unit}&duration={$duration}&payment_method=xendit");
-            $res->assertOk();
-            $data = $res->json();
-            $this->assertSame($data['total'], $data['dp_amount'] + $data['remaining_amount']);
-            $this->assertSame((int) floor($data['total'] * 0.4), $data['dp_amount']);
-        }
-
         // Metode tunai -> DP 0
-        $resCash = $this->getJson("/api/orders/quote?service_id={$this->service->id}&price_unit=day&duration=1&payment_method=cash");
+        $resCash = $this->getJson("/api/orders/quote?service_id={$this->service->id}&payment_method=cash");
         $resCash->assertOk()->assertJson([
             'total' => 180000,
             'dp_amount' => 0,
             'remaining_amount' => 180000,
             'is_dp_valid' => true,
         ]);
+    }
+
+    public function test_customer_cannot_override_partner_defined_duration_or_unit(): void
+    {
+        Sanctum::actingAs($this->customer);
+
+        $this->getJson("/api/orders/quote?service_id={$this->service->id}&payment_method=cash&duration=2&price_unit=hour")
+            ->assertUnprocessable();
+
+        $this->postJson('/api/orders', $this->validOrderPayload([
+            'duration' => 2,
+            'price_unit' => 'hour',
+        ]))->assertUnprocessable();
+
+        $this->assertSame(0, Order::count());
     }
 
     public function test_xendit_order_creation_succeeds_with_exact_40_percent_dp_and_no_active_limit(): void
@@ -176,13 +185,22 @@ class OrderCheckoutAndXenditTest extends TestCase
                 'invoice_url' => 'https://checkout-staging.xendit.co/web/inv_xendit_123',
             ]);
 
-        Http::assertSent(function (HttpRequest $request) {
+        $order = Order::where('code', $response->json('order_code'))->firstOrFail();
+
+        Http::assertSent(function (HttpRequest $request) use ($order) {
             return $request->url() === 'https://api.xendit.co/v2/invoices'
                 && $request['amount'] === 72000
-                && $request['currency'] === 'IDR';
+                && $request['currency'] === 'IDR'
+                && str_ends_with(
+                    $request['success_redirect_url'],
+                    "/beranda/pesanan/{$order->code}?payment=success",
+                )
+                && str_ends_with(
+                    $request['failure_redirect_url'],
+                    "/beranda/pesanan/{$order->code}?payment=failed",
+                );
         });
 
-        $order = Order::where('code', $response->json('order_code'))->firstOrFail();
         $this->assertSame(72000, $order->dp_amount);
         $this->assertSame(108000, $order->remaining_amount);
 
@@ -192,6 +210,33 @@ class OrderCheckoutAndXenditTest extends TestCase
         ]));
         $duplicate->assertCreated()->assertJson(['order_code' => $order->code]);
         $this->assertSame(5, Order::where('customer_id', $this->customer->id)->count());
+    }
+
+    public function test_customer_order_list_repairs_paid_orders_left_waiting_for_payment(): void
+    {
+        Http::fake([
+            'https://api.xendit.co/v2/invoices' => Http::response([
+                'id' => 'inv_paid_but_stale',
+                'invoice_url' => 'https://checkout-staging.xendit.co/web/inv_paid_but_stale',
+            ], 200),
+        ]);
+        Sanctum::actingAs($this->customer);
+
+        $created = $this->postJson('/api/orders', $this->validOrderPayload())->assertCreated();
+        $order = Order::where('code', $created->json('order_code'))->firstOrFail();
+        $order->update(['payment_status' => 'paid']);
+        $order->payments()->firstOrFail()->update(['status' => 'paid', 'paid_at' => now()]);
+
+        $this->getJson('/api/orders?tab=pending')
+            ->assertOk()
+            ->assertJsonPath('data.0.status', 'waiting_confirmation')
+            ->assertJsonPath('data.0.payment_status', 'paid');
+
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $order->id,
+            'from_status' => 'waiting_payment',
+            'to_status' => 'waiting_confirmation',
+        ]);
     }
 
     public function test_rejects_dp_below_minimum_without_calling_xendit(): void
@@ -456,5 +501,14 @@ class OrderCheckoutAndXenditTest extends TestCase
         // Detail & batalkan pesanan tunai
         $this->getJson("/api/orders/{$code}")->assertOk();
         $this->postJson("/api/orders/{$code}/cancel", ['reason_code' => 'reschedule'])->assertOk();
+    }
+
+    public function test_public_service_detail_does_not_expose_partner_domicile_or_precise_coordinates(): void
+    {
+        $this->getJson("/api/services/{$this->service->slug}")
+            ->assertOk()
+            ->assertJsonMissingPath('service.partner.latitude')
+            ->assertJsonMissingPath('service.partner.longitude')
+            ->assertJsonMissingPath('partner.address');
     }
 }

@@ -141,6 +141,21 @@ export async function customerAtLocationRequest(code) {
   return data;
 }
 
+export async function respondToDurationChangeRequest(code, decision) {
+  const { data } = await api.post(`/orders/${code}/duration-change/respond`, { decision });
+  emitOrderChanged();
+  return data;
+}
+
+/** Mitra meminta persetujuan Customer untuk tambahan durasi. */
+export async function requestDurationChangeRequest(code, extraDuration) {
+  const { data } = await api.post(`/partner/orders/${code}/duration-change`, {
+    extra_duration: extraDuration,
+  });
+  emitOrderChanged();
+  return data;
+}
+
 /** Mitra membuka / membuat percakapan dengan Customer dari order. */
 export async function openChatWithCustomerRequest(code) {
   const { data } = await api.post(`/partner/orders/${code}/open-chat`);

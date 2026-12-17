@@ -3,6 +3,7 @@ const STATUS_CONFIG = {
   waiting_confirmation:{ label: 'Menunggu Konfirmasi',  color: 'bg-link-light text-link-dark' },
   on_the_way:         { label: 'Dalam Perjalanan',     color: 'bg-link-light text-link-dark' },
   partner_arrived:    { label: 'Mitra Sudah Tiba',     color: 'bg-accent-light text-accent-dark' },
+  waiting_duration_approval: { label: 'Menunggu Persetujuan Durasi', color: 'bg-accent-light text-accent-dark' },
   in_progress:        { label: 'Sedang Dikerjakan',    color: 'bg-link text-white' },
   pending_customer_confirm: { label: 'Menunggu Konfirmasi Customer', color: 'bg-link-light text-link-dark' },
   completed:          { label: 'Selesai',              color: 'bg-success/10 text-success' },

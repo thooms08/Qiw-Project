@@ -1,21 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, Clock, ExternalLink, Info, MapPin } from 'lucide-react';
 import { getServiceRequest } from '../../catalog/api';
 import { createOrderRequest, getOrderQuoteRequest } from '../api';
 import { getProfileRequest } from '../../profile/api';
 import PriceSummary from '../components/PriceSummary';
-import SegmentedControl from '../../../components/ui/SegmentedControl';
 import Input from '../../../components/ui/Input';
 import Alert from '../../../components/ui/Alert';
 import MapPicker from '../../../components/ui/MapPicker';
 import { formatRupiah, UNIT_LABELS } from '../../../lib/format';
-
-const UNIT_OPTIONS = [
-  { value: 'minute', label: 'Menit' },
-  { value: 'hour', label: 'Jam' },
-  { value: 'day', label: 'Hari' },
-];
 
 const DEFAULT_MIN_DP = 10000;
 
@@ -58,13 +51,7 @@ function buildQuoteFromService(service, unit, duration, paymentMethod, minDp = D
 
 export default function OrderCheckoutPage() {
   const { slug } = useParams();
-  const [sp] = useSearchParams();
   const navigate = useNavigate();
-
-  const paramUnit = sp.get('unit');
-  const initialUnit = ['minute', 'hour', 'day'].includes(paramUnit) ? paramUnit : 'hour';
-  const paramDuration = Number(sp.get('duration'));
-  const initialDuration = Number.isInteger(paramDuration) && paramDuration >= 1 ? paramDuration : 1;
 
   const [service, setService] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -72,8 +59,8 @@ export default function OrderCheckoutPage() {
   const [locationLoading, setLocationLoading] = useState(true);
 
   // Form state (hanya yang masih relevan — alamat sudah dari profil)
-  const [unit, setUnit] = useState(initialUnit);
-  const [duration, setDuration] = useState(initialDuration);
+  const unit = service?.price.base_unit ?? 'hour';
+  const duration = Math.max(1, Number(service?.price.min_duration ?? 1));
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [scheduleType, setScheduleType] = useState('asap');
   const [scheduledAt, setScheduledAt] = useState('');
@@ -93,17 +80,11 @@ export default function OrderCheckoutPage() {
   // Load layanan
   useEffect(() => {
     let active = true;
-    const requestedUnit = sp.get('unit');
-    const requestedDuration = Number(sp.get('duration'));
 
     getServiceRequest(slug)
       .then(({ service: s }) => {
         if (!active) return;
         setService(s);
-        const hasValidUnit = ['minute', 'hour', 'day'].includes(requestedUnit);
-        const hasValidDuration = Number.isInteger(requestedDuration) && requestedDuration >= 1;
-        setUnit(hasValidUnit ? requestedUnit : s.price.base_unit);
-        setDuration(hasValidDuration ? requestedDuration : Math.max(1, s.price.min_duration));
       })
       .catch(() => {
         if (active) setError('Layanan tidak ditemukan.');
@@ -113,7 +94,7 @@ export default function OrderCheckoutPage() {
       });
 
     return () => { active = false; };
-  }, [slug, sp]);
+  }, [slug]);
 
   // Load lokasi Customer dari profil
   useEffect(() => {
@@ -133,8 +114,6 @@ export default function OrderCheckoutPage() {
     getOrderQuoteRequest(
       {
         service_id: service.id,
-        price_unit: unit,
-        duration,
         payment_method: paymentMethod,
       },
       controller.signal,
@@ -176,7 +155,7 @@ export default function OrderCheckoutPage() {
     }
 
     if (paymentMethod === 'xendit' && !quote.is_dp_valid) {
-      setError(`Minimal DP Rp ${quote.minimum_dp.toLocaleString('id-ID')} untuk pembayaran online. Tambah durasi atau pilih Tunai.`);
+      setError(`Minimal DP Rp ${quote.minimum_dp.toLocaleString('id-ID')} untuk pembayaran online. Pilih Tunai atau hubungi Mitra terkait biaya awal.`);
       scrollToTarget(errorAlertRef);
       return;
     }
@@ -214,8 +193,6 @@ export default function OrderCheckoutPage() {
       const payload = {
         service_id: service.id,
         payment_method: paymentMethod,
-        duration,
-        price_unit: unit,
         schedule_type: scheduleType,
         scheduled_at: scheduleType === 'scheduled' ? scheduledAt : null,
         // Lokasi diambil dari profil Customer di backend — hanya kirim catatan opsional
@@ -277,7 +254,6 @@ export default function OrderCheckoutPage() {
     );
   }
 
-  const minDuration = Math.max(1, service.price.min_duration);
   const locationReady = !locationLoading && customerLocation?.is_complete;
   const priceReady = Boolean(quote && quote.is_total_valid);
   const dpValid = Boolean(quote && quote.is_dp_valid);
@@ -289,7 +265,7 @@ export default function OrderCheckoutPage() {
   } else if (!priceReady) {
     disabledHint = 'Menunggu perhitungan biaya layanan.';
   } else if (paymentMethod === 'xendit' && !dpValid) {
-    disabledHint = `Minimal DP Rp ${quote.minimum_dp.toLocaleString('id-ID')} untuk pembayaran online. Tambah durasi atau pilih Tunai.`;
+    disabledHint = `Minimal DP Rp ${quote.minimum_dp.toLocaleString('id-ID')} untuk pembayaran online. Pilih Tunai atau hubungi Mitra terkait biaya awal.`;
   } else if (!tosAgreed) {
     disabledHint = 'Setujui Syarat dan Ketentuan untuk melanjutkan.';
   }
@@ -338,39 +314,15 @@ export default function OrderCheckoutPage() {
           )}
         </div>
 
-        {/* Durasi & satuan */}
+        {/* Durasi awal yang ditetapkan Mitra */}
         <div className="mb-4 rounded-2xl bg-canvas p-4 shadow-sm">
-          <p className="mb-3 text-sm font-bold text-ink-900">Durasi layanan</p>
-          <SegmentedControl
-            options={UNIT_OPTIONS}
-            value={unit}
-            onChange={(nextUnit) => {
-              clientRequestIdRef.current = null;
-              setUnit(nextUnit);
-            }}
-            layoutId="checkout-unit"
-          />
-          <div className="mt-3 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => { clientRequestIdRef.current = null; setDuration((d) => Math.max(minDuration, d - 1)); }}
-              className="h-11 w-11 rounded-btn bg-surface text-xl font-bold text-ink-700 hover:bg-line active:scale-95"
-              aria-label="Kurangi durasi"
-            >
-              -
-            </button>
-            <span className="flex-1 text-center text-lg font-bold tabular-nums text-ink-900">
-              {duration} {UNIT_LABELS[unit]}
-            </span>
-            <button
-              type="button"
-              onClick={() => { clientRequestIdRef.current = null; setDuration((d) => Math.min(1440, d + 1)); }}
-              className="h-11 w-11 rounded-btn bg-surface text-xl font-bold text-ink-700 hover:bg-line active:scale-95"
-              aria-label="Tambah durasi"
-            >
-              +
-            </button>
-          </div>
+          <p className="text-sm font-bold text-ink-900">Durasi awal pengerjaan</p>
+          <p className="mt-1 text-lg font-bold tabular-nums text-ink-900">
+            {duration} {UNIT_LABELS[unit]}
+          </p>
+          <p className="mt-2 text-xs leading-relaxed text-ink-500">
+            Durasi dan tarif awal ditetapkan Mitra. Jika perlu tambahan waktu, Mitra akan mengajukan biaya melalui aplikasi dan kamu dapat menyetujui atau menolaknya.
+          </p>
         </div>
 
         {/* Rincian biaya */}
@@ -534,7 +486,10 @@ export default function OrderCheckoutPage() {
         {/* Pengingat */}
         <div className="mb-4 flex items-start gap-2 rounded-2xl bg-link-light p-4 text-sm text-link-dark">
           <Info size={16} strokeWidth={2} className="mt-0.5 shrink-0" aria-hidden="true" />
-          <p>Jangan bertransaksi di luar aplikasi. Saat Mitra bekerja, kamu wajib memotret minimal 3 foto sebagai bukti.</p>
+          <p>
+            Jangan bertransaksi di luar aplikasi. Biaya tambahan hanya berlaku setelah kamu menyetujui permintaan di aplikasi.
+            Saat Mitra bekerja, kamu wajib memotret minimal 3 foto sebagai bukti.
+          </p>
         </div>
 
         {/* Ruang kosong agar konten terakhir tidak tertutup bilah aksi fixed */}

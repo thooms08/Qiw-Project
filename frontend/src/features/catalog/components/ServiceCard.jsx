@@ -128,7 +128,7 @@ export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }
       className={isRow ? 'shrink-0 py-1' : 'h-full'}
     >
       <Link
-        to={`/katalog/${service.slug}`}
+        to={`/beranda/katalog/${service.slug}`}
         className={[
           'group flex flex-col overflow-hidden rounded-2xl bg-canvas shadow-sm ring-1 ring-line transition-all duration-200 hover:shadow-float hover:ring-link-soft',
           isRow ? 'w-64 sm:w-72' : 'h-full w-full',

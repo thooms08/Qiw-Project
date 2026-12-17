@@ -46,6 +46,10 @@ class AutoCancelNoShowOrderJob implements ShouldQueue
             return;
         }
 
+        if ($order->customer_at_location) {
+            return;
+        }
+
         // Pastikan batas waktu auto-cancel benar-benar sudah lewat
         if ($order->waiting_timeout_at && $order->waiting_timeout_at->isFuture()) {
             Log::info('AutoCancelNoShowOrderJob: waiting_timeout_at masih di masa depan', ['order_id' => $this->orderId]);
@@ -56,7 +60,7 @@ class AutoCancelNoShowOrderJob implements ShouldQueue
         DB::transaction(function () use ($order, $stateService) {
             $locked = Order::lockForUpdate()->find($order->id);
 
-            if (! $locked || $locked->status !== 'partner_arrived' || $locked->customer_absent_claimed_at !== null) {
+            if (! $locked || $locked->status !== 'partner_arrived' || $locked->customer_absent_claimed_at !== null || $locked->customer_at_location) {
                 return;
             }
 

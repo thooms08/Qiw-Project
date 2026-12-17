@@ -17,6 +17,7 @@ const ORDER_STATUS_LABEL = {
   waiting_confirmation: 'Menunggu konfirmasi Mitra',
   on_the_way: 'Mitra dalam perjalanan',
   partner_arrived: 'Mitra sudah tiba',
+  waiting_duration_approval: 'Menunggu persetujuan durasi',
   in_progress: 'Sedang dikerjakan',
   completed: 'Selesai',
   cancelled: 'Dibatalkan',
@@ -152,6 +153,12 @@ export default function NotificationBell({ className = '', variant = 'default' }
       return {
         label: 'Lihat pesanan',
         to: isPartner ? `/partner/pesanan/${orderCode}` : `/beranda/pesanan/${orderCode}`,
+      };
+    }
+    if (item.type?.includes('withdrawal')) {
+      return {
+        label: isPartner ? 'Lihat saldo' : 'Tinjau penarikan',
+        to: isPartner ? '/partner/saldo' : '/admin/penarikan',
       };
     }
     if (item.type?.includes('address') || item.type?.includes('proof') || item.type?.includes('profile')) {

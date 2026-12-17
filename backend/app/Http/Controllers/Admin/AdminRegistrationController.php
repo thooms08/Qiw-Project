@@ -338,6 +338,7 @@ class AdminRegistrationController extends Controller
                     'latitude' => $registration->latitude,
                     'longitude' => $registration->longitude,
                     'physical_answers' => $registration->physical_answers,
+                    'experience_years' => (int) ($registration->physical_answers['experience_years'] ?? 0),
                     'service_type' => $registration->serviceType?->name,
                     'service_category' => $registration->serviceType?->category?->name,
                     'service_category_risk' => $registration->serviceType?->category?->risk_level,

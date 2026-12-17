@@ -62,8 +62,6 @@ class ServiceResource extends JsonResource
                 'completed_jobs' => $profile?->completed_jobs ?? 0,
                 'experience_years' => $profile?->experience_years ?? 0,
                 'city' => $profile?->city,
-                'latitude' => $profile?->latitude,
-                'longitude' => $profile?->longitude,
             ],
             'distance_km' => isset($this->distance_km) ? round((float) $this->distance_km, 1) : null,
         ];

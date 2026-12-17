@@ -276,12 +276,14 @@ function AnimatedQMark({ reduceMotion }) {
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
+        {/* Tile putih — sama seperti logo.svg, supaya biru/merah tetap kontras di atas background hero */}
+        <rect x="1" y="1" width="118" height="118" rx="30" fill="#FFFFFF" stroke="#E8E6E3" strokeWidth="2" />
         {/* Lingkaran luar — biru */}
         <polyline
           ref={outerRef}
           data-len="220"
           points="47.2,23.2 50.1,22.5 53.0,22.1 56.0,22.0 59.0,22.1 61.9,22.5 64.8,23.2 67.6,24.1 70.4,25.2 73.0,26.6 75.5,28.1 77.9,30.0 80.0,32.0 82.0,34.1 83.9,36.5 85.4,39.0 86.8,41.6 87.9,44.4 88.8,47.2 89.5,50.1 89.9,53.0 90.0,56.0 89.9,59.0 89.5,61.9 88.8,64.8 87.9,67.6 86.8,70.4 85.4,73.0 83.9,75.5 82.0,77.9 80.0,80.0 77.9,82.0 75.5,83.9 73.0,85.4 70.4,86.8 67.6,87.9 64.8,88.8"
-          stroke="rgba(255,255,255,0.9)"
+          stroke="#1F5FD6"
           strokeWidth="15"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -291,7 +293,7 @@ function AnimatedQMark({ reduceMotion }) {
           ref={innerRef}
           data-len="220"
           points="64.8,23.2 61.9,22.5 59.0,22.1 56.0,22.0 53.0,22.1 50.1,22.5 47.2,23.2 44.4,24.1 41.6,25.2 39.0,26.6 36.5,28.1 34.1,30.0 32.0,32.0 30.0,34.1 28.1,36.5 26.6,39.0 25.2,41.6 24.1,44.4 23.2,47.2 22.5,50.1 22.1,53.0 22.0,56.0 22.1,59.0 22.5,61.9 23.2,64.8 24.1,67.6 25.2,70.4 26.6,73.0 28.1,75.5 30.0,77.9 32.0,80.0 34.1,82.0 36.5,83.9 39.0,85.4 41.6,86.8 44.4,87.9 47.2,88.8"
-          stroke="rgba(255,255,255,0.7)"
+          stroke="#E5322D"
           strokeWidth="15"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -616,9 +618,6 @@ function TrustSection({ reduceMotion }) {
               <h3 className="mt-3 text-xl font-extrabold leading-tight tracking-tight text-white md:text-2xl">
                 Punya keahlian? Mulai terima orderan hari ini.
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-white/75">
-                Daftar gratis, unggah KTP dan bukti keahlian, tunggu verifikasi admin, lalu terima pesanan dari Customer di sekitar kamu.
-              </p>
             </div>
             <Link
               to="/daftar-mitra"
@@ -644,9 +643,6 @@ function TrustSection({ reduceMotion }) {
               <h3 className="mt-3 text-xl font-extrabold leading-tight tracking-tight text-ink-900 md:text-2xl">
                 Buka QIW langsung dari layar utama.
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-ink-500">
-                Pasang sebagai PWA untuk pengalaman seperti aplikasi native. Buka lebih cepat, bekerja lancar, tanpa perlu App Store.
-              </p>
             </div>
             <div className="flex flex-col gap-3">
               {showInstallBtn ? (
@@ -665,10 +661,6 @@ function TrustSection({ reduceMotion }) {
                   Buka di Chrome (Android) atau Safari (iOS) untuk memasang aplikasi.
                 </p>
               )}
-              <div className="flex items-center gap-2 text-xs text-ink-400">
-                <ShieldCheck size={12} strokeWidth={2} aria-hidden="true" />
-                Tidak membutuhkan App Store. Gratis.
-              </div>
             </div>
           </motion.div>
         </div>
@@ -701,11 +693,6 @@ function LandingFooter() {
             <Link to="/daftar-mitra" className="text-sm text-ink-500 hover:text-ink-900">Daftar Mitra</Link>
             <Link to="/syarat-ketentuan" className="text-sm text-ink-500 hover:text-ink-900">Syarat dan Ketentuan</Link>
           </nav>
-        </div>
-        <div className="mt-8 border-t border-line pt-6">
-          <p className="text-xs text-ink-300">
-            Platform ini menghubungkan Customer dengan Mitra tenaga harian. QIW tidak mempekerjakan Mitra secara langsung.
-          </p>
         </div>
       </div>
     </footer>

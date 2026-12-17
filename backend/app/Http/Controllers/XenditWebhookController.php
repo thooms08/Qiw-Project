@@ -95,6 +95,7 @@ class XenditWebhookController extends Controller
                 if ($payment->status === 'paid') {
                     // Sudah diproses
                     $payment->update(['webhook_event_id' => $eventId]);
+                    $stateService->reconcilePaidPayment($order);
 
                     return response()->json(['message' => 'Already paid.'], 200);
                 }
@@ -110,15 +111,7 @@ class XenditWebhookController extends Controller
                 ]);
 
                 $order->update(['payment_status' => 'paid']);
-
-                // Pindahkan status ke waiting_confirmation (broadcast ditunda setelah respons terkirim)
-                if ($order->status === 'waiting_payment') {
-                    try {
-                        $stateService->transition($order, 'waiting_confirmation', null, 'payment_received', null, true);
-                    } catch (\Throwable $e) {
-                        Log::error('Xendit webhook: state transition failed', ['error' => $e->getMessage()]);
-                    }
-                }
+                $stateService->reconcilePaidPayment($order);
             } elseif ($status === 'expired') {
                 if (! in_array($order->status, ['waiting_payment'], true)) {
                     return response()->json(['message' => 'Order not in waiting_payment.'], 200);

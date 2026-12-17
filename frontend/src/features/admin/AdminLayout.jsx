@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowDownToLine,
@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import ConfirmActionDialog from './components/ConfirmActionDialog';
+import { getAdminDashboardRequest } from './api';
+import { getEcho } from '../../lib/echo';
 
 export const ADMIN_NAV_ITEMS = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -26,11 +28,31 @@ export const ADMIN_NAV_ITEMS = [
   { to: '/admin/ubah-alamat', label: 'Ubah Alamat Mitra', icon: MapPin },
   { to: '/admin/pengguna', label: 'Kelola Pengguna', icon: Users },
   { to: '/admin/order', label: 'Pemantauan Order', icon: ClipboardList },
-  { to: '/admin/refund', label: 'Refund Manual', icon: RefreshCcw },
-  { to: '/admin/penarikan', label: 'Pantau Penarikan', icon: ArrowDownToLine },
+  { to: '/admin/refund', label: 'Refund Manual', icon: RefreshCcw, countKey: 'refunds' },
+  { to: '/admin/penarikan', label: 'Persetujuan Penarikan', icon: ArrowDownToLine, countKey: 'withdrawals' },
   { to: '/admin/pengaturan', label: 'Pengaturan Sistem', icon: Settings2 },
   { to: '/admin/audit', label: 'Jejak Audit', icon: History },
 ];
+
+function AdminNavItemContent({ item, pendingCounts }) {
+  const Icon = item.icon;
+  const count = item.countKey ? pendingCounts?.[item.countKey] ?? 0 : 0;
+
+  return (
+    <>
+      <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {count > 0 && (
+        <span
+          aria-label={`${count} pengajuan menunggu`}
+          className="inline-flex min-w-5 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white"
+        >
+          {count > 99 ? '99+' : count}
+        </span>
+      )}
+    </>
+  );
+}
 
 export default function AdminLayout() {
   const { user, logout } = useAuth();
@@ -40,6 +62,48 @@ export default function AdminLayout() {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [pendingCounts, setPendingCounts] = useState(null);
+  const [pendingCountsError, setPendingCountsError] = useState('');
+
+  const refreshPendingCounts = useCallback(() => getAdminDashboardRequest()
+    .then((summary) => {
+      setPendingCounts({
+        refunds: Number(summary.pending_manual_refunds_count ?? 0),
+        withdrawals: Number(summary.pending_withdrawals_count ?? 0),
+      });
+      setPendingCountsError('');
+    })
+    .catch((error) => {
+      console.error('Gagal memuat indikator antrean Admin.', error);
+      setPendingCountsError('Angka antrean belum dapat dimuat.');
+    }), []);
+
+  useEffect(() => {
+    refreshPendingCounts();
+    const timer = window.setInterval(refreshPendingCounts, 30_000);
+    if (!user?.id) {
+      return () => window.clearInterval(timer);
+    }
+
+    const echo = getEcho();
+    const channel = echo.private(`user.${user.id}`);
+    const onPendingRequest = (notification) => {
+      if (['refund_manual_pending', 'withdrawal_submitted'].includes(notification.type)) {
+        refreshPendingCounts();
+      }
+    };
+    channel.listen('.UserNotificationCreated', onPendingRequest);
+
+    const connection = echo.connector?.pusher?.connection;
+    const onConnected = () => refreshPendingCounts();
+    connection?.bind('connected', onConnected);
+
+    return () => {
+      window.clearInterval(timer);
+      channel.stopListening('.UserNotificationCreated', onPendingRequest);
+      connection?.unbind('connected', onConnected);
+    };
+  }, [refreshPendingCounts, user?.id]);
 
   const currentNav = ADMIN_NAV_ITEMS.find((item) =>
     item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
@@ -71,8 +135,12 @@ export default function AdminLayout() {
         </div>
 
         <nav aria-label="Navigasi panel admin" className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2.5">
+          {pendingCountsError && (
+            <p role="status" className="px-3 py-2 text-[10px] font-medium text-danger">
+              {pendingCountsError}
+            </p>
+          )}
           {ADMIN_NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
             return (
               <NavLink
                 key={item.to}
@@ -87,8 +155,7 @@ export default function AdminLayout() {
                   ].join(' ')
                 }
               >
-                <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
-                {item.label}
+                <AdminNavItemContent item={item} pendingCounts={pendingCounts} />
               </NavLink>
             );
           })}
@@ -153,7 +220,7 @@ export default function AdminLayout() {
 
         <main className="flex-1 px-4 pb-24 pt-5 md:px-6 lg:px-8 lg:pb-10 lg:pt-7">
           <div className="mx-auto max-w-6xl">
-            <Outlet />
+            <Outlet context={{ refreshPendingCounts }} />
           </div>
         </main>
 
@@ -214,8 +281,12 @@ export default function AdminLayout() {
               </button>
             </div>
             <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-3">
+              {pendingCountsError && (
+                <p role="status" className="px-3 py-2 text-xs font-medium text-danger">
+                  {pendingCountsError}
+                </p>
+              )}
               {ADMIN_NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
                 return (
                   <NavLink
                     key={item.to}
@@ -231,8 +302,7 @@ export default function AdminLayout() {
                       ].join(' ')
                     }
                   >
-                    <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
-                    {item.label}
+                    <AdminNavItemContent item={item} pendingCounts={pendingCounts} />
                   </NavLink>
                 );
               })}

@@ -6,6 +6,7 @@ use App\Events\OrderStatusChanged;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\PartnerLedger;
+use App\Models\PartnerProfile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -16,7 +17,9 @@ use Illuminate\Support\Facades\Log;
  * Transisi yang diizinkan:
  * waiting_payment → waiting_confirmation | expired | cancelled
  * waiting_confirmation → on_the_way | rejected | cancelled | expired
- * on_the_way → in_progress | cancelled
+ * on_the_way → partner_arrived | cancelled
+ * partner_arrived → waiting_duration_approval | in_progress | cancelled
+ * waiting_duration_approval → partner_arrived | in_progress
  * in_progress → completed
  */
 class OrderStateService
@@ -25,9 +28,41 @@ class OrderStateService
         'waiting_payment' => ['waiting_confirmation', 'expired', 'cancelled'],
         'waiting_confirmation' => ['on_the_way', 'rejected', 'cancelled', 'expired'],
         'on_the_way' => ['partner_arrived', 'cancelled'],
-        'partner_arrived' => ['in_progress', 'cancelled'],
+        'partner_arrived' => ['in_progress', 'waiting_duration_approval', 'cancelled'],
+        'waiting_duration_approval' => ['partner_arrived', 'in_progress'],
         'in_progress' => ['completed'],
     ];
+
+    /**
+     * Repair an order whose payment was recorded as paid but whose workflow
+     * status was not advanced, such as after a transient state transition error.
+     */
+    public function reconcilePaidPayment(Order $order): Order
+    {
+        $relations = $order->getRelations();
+        $reconciled = DB::transaction(function () use ($order) {
+            $locked = Order::where('id', $order->id)->lockForUpdate()->first();
+
+            if (! $locked) {
+                throw new \RuntimeException('Order tidak ditemukan.');
+            }
+
+            if (
+                $locked->payment_method === 'xendit'
+                && $locked->payment_status === 'paid'
+                && $locked->status === 'waiting_payment'
+            ) {
+                return $this->transition($locked, 'waiting_confirmation', deferBroadcast: true);
+            }
+
+            return $locked;
+        });
+
+        $order->setRawAttributes($reconciled->getAttributes(), true);
+        $order->setRelations($relations);
+
+        return $order;
+    }
 
     /**
      * Pindahkan status order dengan penguncian dan validasi.
@@ -72,6 +107,10 @@ class OrderStateService
             }
 
             $locked->update($update);
+
+            if ($toStatus === 'completed') {
+                PartnerProfile::where('user_id', $locked->partner_id)->increment('completed_jobs');
+            }
 
             OrderStatusHistory::create([
                 'order_id' => $locked->id,

@@ -257,6 +257,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders/{code}/customer-at-location', [OrderController::class, 'customerAtLocation'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('orders.customerAtLocation');
+    Route::post('/orders/{code}/duration-change/respond', [OrderController::class, 'respondToDurationChange'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('orders.duration-change.respond');
     Route::post('/orders/{code}/verify-payment', [OrderController::class, 'verifyPayment'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('orders.verifyPayment');
@@ -314,6 +317,9 @@ Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(fu
     Route::post('/orders/{code}/start-work', [PartnerOrderController::class, 'startWork'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('partner.orders.start-work');
+    Route::post('/orders/{code}/duration-change', [PartnerOrderController::class, 'requestDurationChange'])
+        ->where('code', 'QIW-[0-9A-Z-]+')
+        ->name('partner.orders.duration-change');
     Route::post('/orders/{code}/confirm-complete', [PartnerOrderController::class, 'confirmComplete'])
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('partner.orders.confirm-complete');
@@ -455,6 +461,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
     Route::get('/refunds', [AdminRefundController::class, 'index'])->name('admin.refunds.index');
     Route::get('/refunds/{id}', [AdminRefundController::class, 'show'])->whereNumber('id')->name('admin.refunds.show');
     Route::post('/refunds/{id}/mark-done', [AdminRefundController::class, 'markDone'])->whereNumber('id')->name('admin.refunds.markDone');
+    Route::post('/refunds/{id}/reject', [AdminRefundController::class, 'reject'])->whereNumber('id')->name('admin.refunds.reject');
 
     // Pengaturan sistem
     Route::get('/settings', [AdminSettingController::class, 'index'])->name('admin.settings.index');
@@ -464,6 +471,9 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
     Route::get('/audit-logs', [AdminAuditController::class, 'index'])->name('admin.audit.index');
     Route::get('/audit-logs/{id}', [AdminAuditController::class, 'show'])->whereNumber('id')->name('admin.audit.show');
 
-    // Pantau penarikan saldo (hanya-baca)
+    // Tinjau dan pantau penarikan saldo
     Route::get('/withdrawals', [AdminWithdrawalController::class, 'index'])->name('admin.withdrawals.index');
+    Route::post('/withdrawals/{id}/approve', [AdminWithdrawalController::class, 'approve'])->whereNumber('id')->name('admin.withdrawals.approve');
+    Route::post('/withdrawals/{id}/complete', [AdminWithdrawalController::class, 'complete'])->whereNumber('id')->name('admin.withdrawals.complete');
+    Route::post('/withdrawals/{id}/reject', [AdminWithdrawalController::class, 'reject'])->whereNumber('id')->name('admin.withdrawals.reject');
 });

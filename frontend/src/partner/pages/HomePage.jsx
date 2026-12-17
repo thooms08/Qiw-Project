@@ -12,6 +12,7 @@ import {
   Star,
   UserCog,
 } from 'lucide-react';
+import NotificationBell from '../../components/ui/NotificationBell';
 import { useAuth } from '../../features/auth/AuthContext';
 import {
   getPartnerDashboardRequest,
@@ -176,6 +177,7 @@ export default function HomePage() {
             </div>
 
             <div className="flex items-center gap-2">
+              <NotificationBell variant="hero" />
               <Link
                 to="/partner/chat"
                 className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-btn bg-canvas px-4 text-sm font-bold text-brand shadow-sm transition-transform hover:-translate-y-0.5 active:scale-95 sm:flex-none"

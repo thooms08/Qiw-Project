@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\OrderProofUploaded;
 use App\Models\Order;
 use App\Models\OrderProof;
 use App\Services\OrderStateService;
@@ -9,8 +10,10 @@ use App\Support\MediaStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /** Unggah foto bukti (Customer & Mitra) + konfirmasi selesai Mitra. */
 class OrderProofController extends Controller
@@ -55,13 +58,22 @@ class OrderProofController extends Controller
             'longitude' => $request->input('longitude'),
         ]);
 
-        $newCount = $order->customerProofs->count() + 1;
+        $newCount = $order->customerProofs()->count();
 
         if ($newCount >= 3) {
             $order->update(['customer_proofs_uploaded' => true]);
         }
 
         RateLimiter::hit('proof-upload:'.$request->user()->id, 300);
+
+        try {
+            broadcast(new OrderProofUploaded($order->fresh(), $newCount));
+        } catch (Throwable $e) {
+            Log::warning('OrderProofUploaded broadcast failed', [
+                'order_code' => $order->code,
+                'error' => $e->getMessage(),
+            ]);
+        }
 
         // Jika Mitra sudah konfirmasi, cek apakah order bisa diselesaikan
         if ($order->fresh()->isBothSidesConfirmed()) {

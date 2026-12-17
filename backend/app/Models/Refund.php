@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'xendit_refund_id', 'xendit_reference_id',
     'failure_reason', 'xendit_response', 'processed_at',
     'admin_reference', 'admin_note', 'marked_done_by', 'marked_done_at',
+    'rejection_reason', 'reviewed_by', 'reviewed_at',
 ])]
 class Refund extends Model
 {
@@ -21,6 +22,7 @@ class Refund extends Model
             'amount' => 'integer',
             'processed_at' => 'datetime',
             'marked_done_at' => 'datetime',
+            'reviewed_at' => 'datetime',
             'xendit_response' => 'array',
         ];
     }
@@ -35,6 +37,12 @@ class Refund extends Model
     public function payment(): BelongsTo
     {
         return $this->belongsTo(Payment::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 
     public function isSucceeded(): bool

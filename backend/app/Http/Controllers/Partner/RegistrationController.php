@@ -196,14 +196,16 @@ class RegistrationController extends Controller
     {
         $validated = $request->validate([
             'physical_answers' => ['present', 'array'],
+            'physical_answers.experience_years' => ['required', 'integer', 'min:0', 'max:65535'],
         ]);
 
         $registration = $this->getOrCreateRegistration($request->user()->id);
 
         // Buang kunci pertanyaan yang sudah dihapus dari form
-        $answers = collect($validated['physical_answers'])
+        $answers = collect($request->input('physical_answers'))
             ->reject(fn ($v, $k) => in_array($k, self::REMOVED_PHYSICAL_KEYS, true))
             ->all();
+        $answers['experience_years'] = (int) $validated['physical_answers']['experience_years'];
 
         $registration->update([
             'physical_answers' => $answers,

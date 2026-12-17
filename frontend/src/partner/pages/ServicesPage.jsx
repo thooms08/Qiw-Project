@@ -344,7 +344,7 @@ function ServiceForm({ initial, registeredServiceType, onSave, onCancel }) {
     if (!form.price_amount || Number.isNaN(price)) e.price_amount = 'Tarif wajib diisi.';
     else if (price < 1000) e.price_amount = 'Tarif minimal Rp 1.000.';
     const dur = parseInt(form.min_duration, 10);
-    if (!form.min_duration || Number.isNaN(dur) || dur < 1) e.min_duration = 'Durasi minimum minimal 1.';
+    if (!form.min_duration || Number.isNaN(dur) || dur < 1) e.min_duration = 'Durasi awal pengerjaan minimal 1.';
     return e;
   };
 
@@ -476,7 +476,7 @@ function ServiceForm({ initial, registeredServiceType, onSave, onCancel }) {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field id="svc-min-dur" label="Durasi minimum *" error={errors.min_duration}>
+        <Field id="svc-min-dur" label="Durasi awal pengerjaan *" error={errors.min_duration}>
           <input
             id="svc-min-dur"
             ref={fieldRefs.min_duration}
@@ -487,6 +487,9 @@ function ServiceForm({ initial, registeredServiceType, onSave, onCancel }) {
             aria-invalid={errors.min_duration ? 'true' : undefined}
             className={inputCls(errors.min_duration)}
           />
+          <p className="mt-1 text-xs text-ink-500">
+            Durasi awal dan tarif ini menjadi dasar biaya pesanan Customer.
+          </p>
         </Field>
         <Field id="svc-area" label="Area layanan" error={errors.area}>
           <input

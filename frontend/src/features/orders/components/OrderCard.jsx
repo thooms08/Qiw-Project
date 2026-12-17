@@ -5,7 +5,7 @@ import OrderStatusBadge from './OrderStatusBadge';
 import { formatRupiah } from '../../../lib/format';
 
 /** Kartu ringkasan order untuk daftar Customer atau Mitra. */
-export default function OrderCard({ order, basePath = '/pesanan', isPartner = false }) {
+export default function OrderCard({ order, basePath = '/beranda/pesanan', isPartner = false }) {
   const displayName = isPartner
     ? (order.customer?.name ?? 'Customer')
     : (order.partner?.name ?? 'Mitra');

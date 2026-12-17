@@ -105,6 +105,11 @@ export async function markRefundDoneRequest(id, adminReference, adminNote) {
   return data;
 }
 
+export async function rejectAdminRefundRequest(id, reason) {
+  const { data } = await api.post(`/admin/refunds/${id}/reject`, { reason });
+  return data;
+}
+
 // ─── Pengaturan Sistem ───────────────────────────────────────────────────────
 
 export async function getAdminSettingsRequest() {
@@ -133,6 +138,23 @@ export async function getAdminAuditLogDetailRequest(id) {
 
 export async function getAdminWithdrawalsRequest(params = {}) {
   const { data } = await api.get('/admin/withdrawals', { params });
+  return data;
+}
+
+export async function approveAdminWithdrawalRequest(id) {
+  const { data } = await api.post(`/admin/withdrawals/${id}/approve`);
+  return data;
+}
+
+export async function completeAdminWithdrawalRequest(id, transactionReference) {
+  const { data } = await api.post(`/admin/withdrawals/${id}/complete`, {
+    transaction_reference: transactionReference,
+  });
+  return data;
+}
+
+export async function rejectAdminWithdrawalRequest(id, reason) {
+  const { data } = await api.post(`/admin/withdrawals/${id}/reject`, { reason });
   return data;
 }
 

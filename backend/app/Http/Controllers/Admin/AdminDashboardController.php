@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\PartnerRegistration;
 use App\Models\Refund;
 use App\Models\User;
+use App\Models\Withdrawal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -42,11 +43,14 @@ class AdminDashboardController extends Controller
             'waiting_payment',
             'waiting_confirmation',
             'on_the_way',
+            'partner_arrived',
+            'waiting_duration_approval',
             'in_progress',
         ])->count();
 
         $completedOrders = Order::where('status', 'completed')->count();
         $pendingManualRefunds = Refund::where('status', 'manual')->count();
+        $pendingWithdrawals = Withdrawal::where('status', 'submitted')->count();
         $totalCommission = (int) Order::where('status', 'completed')->sum('commission_amount');
 
         return response()->json([
@@ -58,6 +62,7 @@ class AdminDashboardController extends Controller
                 'active_orders_count' => $activeOrders,
                 'completed_orders_count' => $completedOrders,
                 'pending_manual_refunds_count' => $pendingManualRefunds,
+                'pending_withdrawals_count' => $pendingWithdrawals,
                 'total_commission_amount' => $totalCommission,
             ],
         ]);

@@ -6,12 +6,15 @@ use App\Events\NewOrderReceived;
 use App\Exceptions\XenditException;
 use App\Jobs\ExpireOrderJob;
 use App\Jobs\ProcessRefundJob;
+use App\Jobs\SettleOrderJob;
 use App\Models\AppSetting;
 use App\Models\Order;
+use App\Models\OrderDurationChangeRequest;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Service;
 use App\Models\UserNotification;
+use App\Services\OrderDurationChangeService;
 use App\Services\OrderStateService;
 use App\Services\XenditService;
 use Illuminate\Http\JsonResponse;
@@ -37,16 +40,16 @@ class OrderController extends Controller
     {
         $validated = $request->validate([
             'service_id' => ['required', 'integer', 'exists:services,id'],
-            'price_unit' => ['required', 'in:minute,hour,day'],
-            'duration' => ['required', 'integer', 'min:1', 'max:1440'],
+            'price_unit' => ['prohibited'],
+            'duration' => ['prohibited'],
             'payment_method' => ['required', 'in:cash,xendit'],
         ]);
 
         $service = Service::with('partner.profile')->findOrFail($validated['service_id']);
         $pricing = $this->calculatePricing(
             $service,
-            $validated['price_unit'],
-            (int) $validated['duration'],
+            $service->price_unit,
+            max(1, $service->min_duration),
             $validated['payment_method']
         );
 
@@ -113,8 +116,8 @@ class OrderController extends Controller
         $validated = $request->validate([
             'service_id' => ['required', 'integer', 'exists:services,id'],
             'payment_method' => ['required', 'in:cash,xendit'],
-            'duration' => ['required', 'integer', 'min:1', 'max:1440'],
-            'price_unit' => ['required', 'in:minute,hour,day'],
+            'duration' => ['prohibited'],
+            'price_unit' => ['prohibited'],
             'schedule_type' => ['required', 'in:asap,scheduled'],
             'scheduled_at' => ['required_if:schedule_type,scheduled', 'nullable', 'date', 'after:now'],
             // Lokasi TIDAK diterima dari frontend — diambil dari profil Customer
@@ -179,8 +182,8 @@ class OrderController extends Controller
         // Hitung biaya (backend sumber kebenaran tunggal)
         $pricing = $this->calculatePricing(
             $service,
-            $validated['price_unit'],
-            (int) $validated['duration'],
+            $service->price_unit,
+            max(1, $service->min_duration),
             $validated['payment_method']
         );
 
@@ -249,8 +252,8 @@ class OrderController extends Controller
                     'service_id' => $service->id,
                     'service_title' => $service->title,
                     'price_amount' => $pricing['rate'],
-                    'price_unit' => $validated['price_unit'],
-                    'duration' => (int) $validated['duration'],
+                    'price_unit' => $pricing['price_unit'],
+                    'duration' => $pricing['duration'],
                     'subtotal' => $subtotal,
                     'total' => $total,
                     'payment_method' => $validated['payment_method'],
@@ -296,8 +299,8 @@ class OrderController extends Controller
                         'description' => "DP 40% - {$service->title} ({$order->code})",
                         'customer_name' => $customer->displayName(),
                         'customer_email' => $customer->email,
-                        'success_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=success",
-                        'failure_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=failed",
+                        'success_redirect_url' => "{$redirectBase}/beranda/pesanan/{$order->code}?payment=success",
+                        'failure_redirect_url' => "{$redirectBase}/beranda/pesanan/{$order->code}?payment=failed",
                         'callback_url' => route('xendit.webhook.invoice'),
                         'expiry_minutes' => $paymentTimeout,
                     ]);
@@ -362,13 +365,20 @@ class OrderController extends Controller
     // Daftar order Customer
     // -------------------------------------------------------------------------
 
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, OrderStateService $stateService): JsonResponse
     {
+        Order::where('customer_id', $request->user()->id)
+            ->where('payment_method', 'xendit')
+            ->where('payment_status', 'paid')
+            ->where('status', 'waiting_payment')
+            ->get()
+            ->each(fn (Order $order) => $stateService->reconcilePaidPayment($order));
+
         $tab = $request->query('tab', 'pending');
 
         $statusMap = [
             'pending' => ['waiting_payment', 'waiting_confirmation'],
-            'traveling' => ['on_the_way', 'partner_arrived'],
+            'traveling' => ['on_the_way', 'partner_arrived', 'waiting_duration_approval'],
             'processing' => ['in_progress'],
             'completed' => ['completed'],
             'history' => ['cancelled', 'rejected', 'expired', 'completed'],
@@ -397,7 +407,7 @@ class OrderController extends Controller
     // Detail order
     // -------------------------------------------------------------------------
 
-    public function show(Request $request, string $code): JsonResponse
+    public function show(Request $request, string $code, OrderStateService $stateService): JsonResponse
     {
         $order = Order::with([
             'service', 'partner.profile', 'customer',
@@ -406,11 +416,14 @@ class OrderController extends Controller
         ])->where('code', $code)->firstOrFail();
 
         $this->authorize('view', $order);
+        $order = $stateService->reconcilePaidPayment($order);
+        app(OrderDurationChangeService::class)->expireDueForOrder($order->id);
+        $order->refresh();
 
         $isPartner = $request->user()->id === $order->partner_id;
 
         // Sembunyikan alamat lengkap dari Mitra sebelum ia menerima dan setelah selesai
-        $showFullAddress = ! $isPartner || in_array($order->status, ['on_the_way', 'partner_arrived', 'in_progress'], true);
+        $showFullAddress = ! $isPartner || in_array($order->status, ['on_the_way', 'partner_arrived', 'waiting_duration_approval', 'in_progress'], true);
 
         $eta = null;
         if ($isPartner && in_array($order->status, ['on_the_way', 'in_progress'], true)) {
@@ -527,8 +540,8 @@ class OrderController extends Controller
                 'description' => "DP 40% - {$order->service_title} ({$order->code})",
                 'customer_name' => $request->user()->displayName(),
                 'customer_email' => $request->user()->email,
-                'success_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=success",
-                'failure_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=failed",
+                'success_redirect_url' => "{$redirectBase}/beranda/pesanan/{$order->code}?payment=success",
+                'failure_redirect_url' => "{$redirectBase}/beranda/pesanan/{$order->code}?payment=failed",
                 'callback_url' => route('xendit.webhook.invoice'),
                 'expiry_minutes' => $paymentTimeout,
             ]);
@@ -569,7 +582,7 @@ class OrderController extends Controller
         $counts = Order::where('customer_id', $customerId)
             ->selectRaw("
                 SUM(CASE WHEN status IN ('waiting_payment','waiting_confirmation') THEN 1 ELSE 0 END) as pending,
-                SUM(CASE WHEN status IN ('on_the_way','partner_arrived') THEN 1 ELSE 0 END) as traveling,
+                SUM(CASE WHEN status IN ('on_the_way','partner_arrived','waiting_duration_approval') THEN 1 ELSE 0 END) as traveling,
                 SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) as processing,
                 SUM(CASE WHEN status IN ('cancelled','rejected','expired','completed') THEN 1 ELSE 0 END) as history
             ")
@@ -652,6 +665,7 @@ class OrderController extends Controller
             'waiting_timeout_at' => $order->waiting_timeout_at?->toISOString(),
             'customer_at_location' => (bool) $order->customer_at_location,
             'customer_absent_claimed' => $order->customer_absent_claimed_at !== null,
+            'duration_change_request' => $this->formatDurationChangeRequest($order),
             // Ulasan
             'review' => $order->review ? [
                 'id' => $order->review->id,
@@ -719,6 +733,8 @@ class OrderController extends Controller
         $order = Order::with(['activePayment'])->where('code', $code)->firstOrFail();
         $this->authorize('view', $order);
 
+        $order = $stateService->reconcilePaidPayment($order);
+
         // Sudah terbayar — tidak perlu re-check
         if ($order->payment_status === 'paid') {
             return response()->json([
@@ -772,12 +788,7 @@ class OrderController extends Controller
                 ]);
                 $locked->update(['payment_status' => 'paid']);
 
-                if ($locked->status === 'waiting_payment') {
-                    try {
-                        $stateService->transition($locked, 'waiting_confirmation', null, 'payment_received');
-                    } catch (\Throwable) {
-                    }
-                }
+                $stateService->reconcilePaidPayment($locked);
             });
 
             $order->refresh();
@@ -824,6 +835,138 @@ class OrderController extends Controller
         }
 
         return response()->json(['message' => 'Konfirmasi diterima. Mitra sedang menuju kamu.']);
+    }
+
+    /**
+     * Customer menyetujui atau menolak durasi tambahan yang diajukan Mitra.
+     */
+    public function respondToDurationChange(
+        Request $request,
+        string $code,
+        OrderStateService $stateService,
+        OrderDurationChangeService $durationChangeService,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'decision' => ['required', 'in:approve,reject'],
+        ]);
+
+        $order = Order::where('code', $code)->firstOrFail();
+        $this->authorize('view', $order);
+
+        if ($request->user()->id !== $order->customer_id) {
+            return response()->json(['message' => 'Aksi ini hanya bisa dilakukan Customer pemilik pesanan.'], 403);
+        }
+
+        $durationChangeService->expireDueForOrder($order->id);
+        $expiredRequestId = null;
+        $result = DB::transaction(function () use ($order, $validated, $request, $stateService, &$expiredRequestId) {
+            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $changeRequest = OrderDurationChangeRequest::where('order_id', $lockedOrder->id)
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->latest('id')
+                ->first();
+
+            if ($lockedOrder->status !== 'waiting_duration_approval' || ! $changeRequest) {
+                return ['error' => 'Tidak ada permintaan durasi tambahan yang menunggu keputusan.'];
+            }
+
+            if ($changeRequest->expires_at->isPast()) {
+                $expiredRequestId = $changeRequest->id;
+
+                return ['error' => 'Waktu persetujuan telah habis. Durasi awal tetap berlaku.'];
+            }
+
+            if ($validated['decision'] === 'approve') {
+                $newTotal = (int) $changeRequest->proposed_total;
+                $newDuration = $lockedOrder->duration + $changeRequest->extra_duration;
+                if ($newDuration > 1440 || $newTotal !== $lockedOrder->total + $changeRequest->extra_amount) {
+                    return ['error' => 'Permintaan durasi tidak valid. Hubungi bantuan jika masalah berlanjut.'];
+                }
+
+                $commissionAmount = (int) round($newTotal * $lockedOrder->commission_rate / 100);
+                $partnerNet = $lockedOrder->payment_method === 'xendit'
+                    ? $lockedOrder->dp_amount - $commissionAmount
+                    : $newTotal - $commissionAmount;
+                $proofTimeout = AppSetting::getInt('customer_proof_timeout_minutes', 60);
+
+                $lockedOrder->update([
+                    'duration' => $newDuration,
+                    'subtotal' => $newTotal,
+                    'total' => $newTotal,
+                    'remaining_amount' => $newTotal - $lockedOrder->dp_amount,
+                    'commission_amount' => $commissionAmount,
+                    'partner_net_amount' => $partnerNet,
+                    'customer_proof_deadline' => now()->addMinutes($proofTimeout),
+                ]);
+                $changeRequest->update([
+                    'status' => 'approved',
+                    'responded_at' => now(),
+                ]);
+            } else {
+                $proofTimeout = null;
+                $changeRequest->update([
+                    'status' => 'rejected',
+                    'responded_at' => now(),
+                ]);
+            }
+
+            $stateService->transition(
+                $lockedOrder,
+                $validated['decision'] === 'approve' ? 'in_progress' : 'partner_arrived',
+                $request->user()->id,
+                deferBroadcast: true,
+            );
+
+            return [
+                'approved' => $validated['decision'] === 'approve',
+                'order_code' => $lockedOrder->code,
+                'order_id' => $lockedOrder->id,
+                'partner_id' => $lockedOrder->partner_id,
+                'proof_timeout' => $proofTimeout,
+                'total' => $lockedOrder->fresh()->total,
+                'remaining_amount' => $lockedOrder->fresh()->remaining_amount,
+            ];
+        });
+
+        if ($expiredRequestId !== null) {
+            $durationChangeService->expireIfDue($expiredRequestId);
+
+            return response()->json(['message' => $result['error']], 422);
+        }
+
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error']], 422);
+        }
+
+        if ($result['approved']) {
+            dispatch(new SettleOrderJob($result['order_id']))
+                ->delay(now()->addMinutes($result['proof_timeout'] + 5));
+        }
+
+        try {
+            UserNotification::sendTo(
+                userId: $result['partner_id'],
+                type: 'duration_change_response',
+                title: $result['approved'] ? 'Durasi tambahan disetujui' : 'Durasi tambahan ditolak',
+                message: $result['approved']
+                    ? 'Customer menyetujui durasi tambahan. Pekerjaan langsung dimulai dengan durasi baru.'
+                    : 'Customer menolak durasi tambahan. Durasi dan harga awal tetap berlaku.',
+                data: ['order_code' => $result['order_code']],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Duration change response notification failed', ['error' => $e->getMessage()]);
+        }
+
+        return response()->json([
+            'message' => $result['approved']
+                ? 'Durasi tambahan disetujui. Pekerjaan langsung dimulai dengan durasi baru.'
+                : 'Durasi tambahan ditolak. Durasi awal tetap berlaku.',
+            'status' => $result['approved'] ? 'approved' : 'rejected',
+            'order_status' => $result['approved'] ? 'in_progress' : 'partner_arrived',
+            'total' => $result['total'],
+            'remaining_amount' => $result['remaining_amount'],
+        ]);
     }
 
     // -------------------------------------------------------------------------
@@ -921,8 +1064,8 @@ class OrderController extends Controller
                     'description' => "DP 40% (ubah metode) - {$order->service_title} ({$order->code})",
                     'customer_name' => $request->user()->displayName(),
                     'customer_email' => $request->user()->email,
-                    'success_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=success",
-                    'failure_redirect_url' => "{$redirectBase}/pesanan/{$order->code}?payment=failed",
+                    'success_redirect_url' => "{$redirectBase}/beranda/pesanan/{$order->code}?payment=success",
+                    'failure_redirect_url' => "{$redirectBase}/beranda/pesanan/{$order->code}?payment=failed",
                     'callback_url' => route('xendit.webhook.invoice'),
                     'expiry_minutes' => $paymentTimeout,
                 ]);
@@ -988,6 +1131,24 @@ class OrderController extends Controller
             'minimum_dp' => $minDp,
             'is_total_valid' => $total > 0,
             'is_dp_valid' => $paymentMethod !== 'xendit' || ($dpAmount > 0 && $dpAmount >= $minDp),
+        ];
+    }
+
+    private function formatDurationChangeRequest(Order $order): ?array
+    {
+        $changeRequest = $order->latestDurationChangeRequest;
+        if (! $changeRequest) {
+            return null;
+        }
+
+        return [
+            'id' => $changeRequest->id,
+            'extra_duration' => $changeRequest->extra_duration,
+            'extra_amount' => $changeRequest->extra_amount,
+            'proposed_total' => $changeRequest->proposed_total,
+            'proposed_remaining_amount' => $changeRequest->proposed_remaining_amount,
+            'status' => $changeRequest->status,
+            'expires_at' => $changeRequest->expires_at?->toISOString(),
         ];
     }
 

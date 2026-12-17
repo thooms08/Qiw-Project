@@ -73,7 +73,7 @@ export default function CustomerOrdersPage() {
             <p className="max-w-xs text-sm text-ink-500">Pesanan kamu di tab ini akan muncul di sini.</p>
           </div>
         ) : (
-          orders.map((order) => <OrderCard key={order.code} order={order} basePath="/pesanan" />)
+          orders.map((order) => <OrderCard key={order.code} order={order} basePath="/beranda/pesanan" />)
         )}
 
         {!loading && page < lastPage && (

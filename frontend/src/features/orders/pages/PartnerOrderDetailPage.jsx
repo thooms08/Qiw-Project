@@ -5,14 +5,15 @@ import { Camera, CheckCircle, ChevronLeft, Clock, ExternalLink, MapPin, MessageC
 import {
   acceptOrderRequest, cancelByPartnerRequest, claimAbsentRequest, confirmCompleteRequest,
   getPartnerOrderRequest, openChatWithCustomerRequest, partnerArriveRequest, rejectOrderRequest,
-  startWorkRequest, uploadPartnerProofRequest,
+  requestDurationChangeRequest, startWorkRequest, uploadPartnerProofRequest,
 } from '../api';
 import { useGeolocation } from '../../../hooks/useGeolocation';
 import { useCountdown } from '../../../hooks/useCountdown';
+import { useOrderRealtime } from '../../../hooks/useOrderRealtime';
 import OrderStatusBadge from '../components/OrderStatusBadge';
 import SlideToConfirm from '../components/SlideToConfirm';
 import CameraCapture from '../components/CameraCapture';
-import { formatRupiah } from '../../../lib/format';
+import { formatRupiah, UNIT_LABELS } from '../../../lib/format';
 
 const REJECT_REASONS = [
   {v:'unavailable',l:'Sedang tidak tersedia'},{v:'too_far',l:'Jarak terlalu jauh'},
@@ -42,6 +43,9 @@ export default function PartnerOrderDetailPage() {
   const [proofUploaded, setProofUploaded] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [durationModalOpen, setDurationModalOpen] = useState(false);
+  const [wantsExtraDuration, setWantsExtraDuration] = useState(false);
+  const [extraDuration, setExtraDuration] = useState('1');
   const [arriving, setArriving] = useState(false);
   const [claiming, setClaiming] = useState(false);
 
@@ -56,6 +60,8 @@ export default function PartnerOrderDetailPage() {
 
   useEffect(() => { load(); const id = setInterval(load, 15000); return () => clearInterval(id); }, [load]);
 
+  useOrderRealtime(code, load);
+
   const handle = async (fn, msg) => {
     try { await fn(); showToast(msg); load(); } catch (err) { showToast(err.response?.data?.message ?? 'Terjadi kesalahan.'); }
   };
@@ -68,6 +74,10 @@ export default function PartnerOrderDetailPage() {
   if (loading) return <div className="flex flex-col gap-4 px-4 py-6">{[1,2,3].map(i=><div key={i} className="h-24 animate-pulse rounded-2xl bg-surface"/>)}</div>;
   if (!order) return <div className="px-4 py-10 text-center text-sm text-ink-500">Pesanan tidak ditemukan.</div>;
 
+  const hasPartnerProof = proofUploaded || order.partner_proof_uploaded;
+  const hasCustomerProofs = (order.customer_proofs_count ?? 0) >= 3;
+  const canConfirmCompletion = hasPartnerProof && hasCustomerProofs;
+
   const handleProofCapture = async (file) => {
     setUploading(true); setCameraOpen(false);
     try { await uploadPartnerProofRequest(code, file, coords); setProofUploaded(true); showToast('Foto konfirmasi berhasil diunggah.'); load(); }
@@ -76,8 +86,13 @@ export default function PartnerOrderDetailPage() {
   };
 
   const handleConfirmComplete = async () => {
-    if (!proofUploaded && !order.partner_confirmed) {
-      showToast('Upload foto konfirmasi terlebih dahulu.'); return;
+    if (!hasPartnerProof) {
+      showToast('Upload foto konfirmasi terlebih dahulu.');
+      return;
+    }
+    if (!hasCustomerProofs) {
+      showToast('Customer harus mengunggah minimal 3 foto bukti terlebih dahulu.');
+      return;
     }
     try {
       const { message } = await confirmCompleteRequest(code);
@@ -118,6 +133,32 @@ export default function PartnerOrderDetailPage() {
     } finally { setClaiming(false); }
   };
 
+  const handleStartOrRequestDuration = async () => {
+    const additional = Number(extraDuration);
+    if (wantsExtraDuration && (!Number.isInteger(additional) || additional < 1 || additional > 1440)) {
+      showToast('Masukkan tambahan durasi antara 1 sampai 1.440 satuan.');
+      return;
+    }
+
+    setStarting(true);
+    try {
+      if (wantsExtraDuration) {
+        await requestDurationChangeRequest(code, additional);
+        showToast('Permintaan tambahan durasi dikirim. Tunggu keputusan Customer.');
+      } else {
+        const result = await startWorkRequest(code, coords);
+        showToast(result.message ?? 'Pekerjaan dimulai.');
+      }
+      setDurationModalOpen(false);
+      setWantsExtraDuration(false);
+      load();
+    } catch (err) {
+      showToast(err.response?.data?.message ?? 'Gagal memproses durasi pekerjaan.');
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const isCashInfo = order.dp_paid
 
   return (
@@ -140,7 +181,7 @@ export default function PartnerOrderDetailPage() {
           </div>
           <div className="mt-3 flex flex-col gap-1 text-sm">
             <div className="flex justify-between"><span className="text-ink-500">Customer</span><span className="font-semibold">{order.customer?.name}</span></div>
-            <div className="flex justify-between"><span className="text-ink-500">Durasi</span><span className="font-semibold">{order.duration} {order.price_unit}</span></div>
+            <div className="flex justify-between"><span className="text-ink-500">Durasi</span><span className="font-semibold">{order.duration} {UNIT_LABELS[order.price_unit] ?? order.price_unit}</span></div>
             <div className="flex justify-between"><span className="text-ink-500">Total</span><span className="font-bold">{formatRupiah(order.total)}</span></div>
             <div className="flex justify-between"><span className="text-ink-500">Pemasukan bersih</span><span className="font-bold text-success">{formatRupiah(order.partner_net)}</span></div>
             {order.eta && <div className="mt-2 rounded-btn bg-surface p-2 text-xs text-ink-700">ETA: {order.eta.label} ({order.eta.distance_km} km) - perkiraan</div>}
@@ -246,6 +287,8 @@ export default function PartnerOrderDetailPage() {
               {order.customer_at_location ? (
                 <div className="rounded-btn bg-green-50 px-3 py-2 text-xs font-semibold text-success">
                   Customer sudah mengonfirmasi keberadaannya. Mulai pekerjaan sekarang!
+                  {order.duration_change_request?.status === 'rejected' && ' Customer menolak tambahan waktu; durasi awal tetap berlaku.'}
+                  {order.duration_change_request?.status === 'expired' && ' Waktu persetujuan habis; durasi awal tetap berlaku.'}
                 </div>
               ) : order.customer_absent_claimed ? (
                 <div className="rounded-btn bg-brand-light px-3 py-2 text-xs font-semibold text-danger">
@@ -313,11 +356,13 @@ export default function PartnerOrderDetailPage() {
               {/* Tombol mulai pekerjaan (bila Customer sudah konfirmasi) */}
               {order.customer_at_location && (
                 <button
-                  onClick={async () => { setStarting(true); await handle(() => startWorkRequest(code, coords), 'Pekerjaan dimulai.'); setStarting(false); }}
-                  disabled={starting}
+                  onClick={() => {
+                    setWantsExtraDuration(false);
+                    setDurationModalOpen(true);
+                  }}
                   className="h-12 w-full rounded-btn bg-link font-semibold text-sm text-white hover:bg-link-hover disabled:opacity-50"
                 >
-                  {starting ? 'Memproses...' : 'Mulai Pekerjaan'}
+                  Mulai pekerjaan
                 </button>
               )}
               <button onClick={() => setCancelOpen(true)} className="h-10 w-full rounded-btn border border-line text-xs font-semibold text-danger hover:bg-brand-light">
@@ -326,23 +371,48 @@ export default function PartnerOrderDetailPage() {
             </div>
           )}
 
+          {order.status === 'waiting_duration_approval' && order.duration_change_request?.status === 'pending' && (
+            <div className="rounded-2xl border-2 border-accent-muted bg-canvas p-4 shadow-sm">
+              <p className="text-sm font-bold text-ink-900">Menunggu persetujuan Customer</p>
+              <p className="mt-1 text-xs text-ink-600">
+                Pekerjaan belum dimulai. Kamu belum dapat memulai sampai Customer menyetujui atau menolak tambahan durasi.
+              </p>
+              <div className="mt-3 rounded-xl bg-surface p-3 text-sm">
+                <div className="flex justify-between gap-3">
+                  <span className="text-ink-500">Tambahan</span>
+                  <span className="font-semibold">{order.duration_change_request.extra_duration} {UNIT_LABELS[order.price_unit] ?? order.price_unit}</span>
+                </div>
+                <div className="mt-1 flex justify-between gap-3">
+                  <span className="text-ink-500">Biaya tambahan</span>
+                  <span className="font-semibold">{formatRupiah(order.duration_change_request.extra_amount)}</span>
+                </div>
+              </div>
+            </div>
+          )}
+
           {order.status === 'in_progress' && (
             <div className="rounded-2xl bg-canvas p-4 shadow-sm space-y-3">
               <p className="text-sm font-bold text-ink-900">Konfirmasi selesai</p>
               <div className="rounded-btn bg-link-light p-3 text-sm text-link-dark">
-                Pastikan kamu menerima <strong>{isCashInfo}</strong> dari Customer, lalu ambil foto dan geser untuk konfirmasi.
+                Pastikan kamu menerima <strong>{isCashInfo}</strong> dari Customer. Konfirmasi selesai aktif setelah Customer mengunggah minimal 3 foto bukti dan Mitra mengunggah foto konfirmasi.
               </div>
-              {!proofUploaded && !order.partner_confirmed && (
+              {!hasPartnerProof && !order.partner_confirmed && (
                 <button onClick={() => setCameraOpen(true)} disabled={uploading}
                   className="flex h-11 w-full items-center justify-center gap-2 rounded-btn bg-brand font-semibold text-white hover:bg-brand-hover active:scale-95 disabled:opacity-50">
                   <Camera size={16} strokeWidth={2} aria-hidden="true"/>
                   {uploading ? 'Mengunggah...' : 'Foto Customer sebagai Konfirmasi'}
                 </button>
               )}
-              {(proofUploaded || order.partner_confirmed === false) && (
-                <SlideToConfirm label="Geser untuk selesai" onConfirm={handleConfirmComplete}
-                  disabled={!proofUploaded && !order.partner_confirmed} />
+              {!hasCustomerProofs && (
+                <p className="text-xs font-medium text-ink-500">
+                  Bukti Customer: {order.customer_proofs_count ?? 0}/3 foto
+                </p>
               )}
+              <SlideToConfirm
+                label="Geser untuk selesai"
+                onConfirm={handleConfirmComplete}
+                disabled={!canConfirmCompletion || order.partner_confirmed}
+              />
             </div>
           )}
 
@@ -352,6 +422,96 @@ export default function PartnerOrderDetailPage() {
           </button>
         </div>
       </div>
+
+      {/* Dialog pengaturan durasi awal atau tambahan */}
+      <AnimatePresence>
+        {durationModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end bg-ink-900/50"
+          >
+            <motion.div
+              initial={{ y: 100 }}
+              animate={{ y: 0 }}
+              exit={{ y: 100 }}
+              className="w-full rounded-t-3xl bg-canvas p-6"
+            >
+              <p className="text-lg font-bold text-ink-900">Pilih durasi sebelum mulai</p>
+              <p className="mt-1 text-sm text-ink-500">
+                Tentukan apakah durasi awal cukup atau perlu mengajukan tambahan waktu kepada Customer.
+              </p>
+              <label className="mt-4 flex items-start gap-3 rounded-xl bg-surface p-3">
+                <input
+                  type="radio"
+                  name="work-duration-choice"
+                  checked={!wantsExtraDuration}
+                  onChange={() => setWantsExtraDuration(false)}
+                  className="mt-0.5 h-4 w-4 accent-brand"
+                />
+                <span className="text-sm text-ink-800">
+                  <strong className="block">Gunakan durasi awal</strong>
+                  {order.duration} {UNIT_LABELS[order.price_unit] ?? order.price_unit} · {formatRupiah(order.total)}
+                </span>
+              </label>
+              <label className="mt-2 flex items-start gap-3 rounded-xl bg-surface p-3">
+                <input
+                  type="radio"
+                  name="work-duration-choice"
+                  checked={wantsExtraDuration}
+                  onChange={() => setWantsExtraDuration(true)}
+                  className="mt-0.5 h-4 w-4 accent-brand"
+                />
+                <span className="text-sm font-semibold text-ink-800">Ajukan tambahan durasi kepada Customer</span>
+              </label>
+              {wantsExtraDuration && (
+                <div className="mt-3">
+                  <label htmlFor="extra-duration" className="mb-1 block text-sm font-semibold text-ink-700">
+                    Tambahan durasi ({UNIT_LABELS[order.price_unit] ?? order.price_unit})
+                  </label>
+                  <input
+                    id="extra-duration"
+                    type="number"
+                    min="1"
+                    max="1440"
+                    step="1"
+                    value={extraDuration}
+                    onChange={(event) => setExtraDuration(event.target.value)}
+                    className="h-11 w-full rounded-btn border border-line bg-canvas px-3 text-sm font-semibold text-ink-900 focus:outline-none focus:ring-2 focus:ring-link"
+                  />
+                  <p className="mt-2 text-sm text-ink-600">
+                    Tambahan biaya: <strong>{formatRupiah(order.price_amount * (Number(extraDuration) || 0))}</strong>
+                  </p>
+                  <p className="mt-1 text-xs text-ink-500">
+                    Pekerjaan hanya dimulai jika Customer menyetujui. Jika ditolak atau permintaan kedaluwarsa, durasi awal tetap berlaku.
+                  </p>
+                </div>
+              )}
+              <div className="mt-5 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDurationModalOpen(false);
+                    setWantsExtraDuration(false);
+                  }}
+                  className="h-11 flex-1 rounded-btn bg-surface text-sm font-semibold text-ink-700"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleStartOrRequestDuration}
+                  disabled={starting}
+                  className="h-11 flex-1 rounded-btn bg-brand text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
+                >
+                  {starting ? 'Memproses...' : wantsExtraDuration ? 'Kirim permintaan ke Customer' : 'Mulai pekerjaan'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Dialog tolak */}
       <AnimatePresence>

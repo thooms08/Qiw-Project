@@ -27,7 +27,7 @@ class AdminRefundController extends Controller
         Gate::authorize('admin.refunds.manage');
 
         $validated = $request->validate([
-            'status' => ['nullable', 'in:manual,succeeded,failed,all'],
+            'status' => ['nullable', 'in:manual,succeeded,failed,rejected,all'],
             'per_page' => ['nullable', 'integer', 'between:1,50'],
         ]);
 
@@ -48,6 +48,7 @@ class AdminRefundController extends Controller
             'manual' => Refund::where('status', 'manual')->count(),
             'succeeded' => Refund::where('status', 'succeeded')->count(),
             'failed' => Refund::where('status', 'failed')->count(),
+            'rejected' => Refund::where('status', 'rejected')->count(),
         ];
 
         return response()->json([
@@ -108,12 +109,17 @@ class AdminRefundController extends Controller
                 'admin_note' => isset($validated['admin_note']) ? trim($validated['admin_note']) : null,
                 'marked_done_by' => $admin->id,
                 'marked_done_at' => now(),
+                'reviewed_by' => $admin->id,
+                'reviewed_at' => now(),
                 'processed_at' => now(),
             ]);
 
-            // Update status order jika masih cancelled (untuk tampilan Customer)
-            if ($refund->order && $refund->order->status === 'cancelled') {
-                $refund->order->update(['status' => 'refunded']);
+            if ($refund->order) {
+                $orderUpdates = ['payment_status' => 'refunded'];
+                if ($refund->order->status === 'cancelled') {
+                    $orderUpdates['status'] = 'refunded';
+                }
+                $refund->order->update($orderUpdates);
             }
 
             AdminAuditLog::record(
@@ -124,7 +130,10 @@ class AdminRefundController extends Controller
                 targetLabel: 'Refund #'.$refund->id.' — '.$refund->order?->code,
                 reason: null,
                 oldValues: ['status' => 'manual'],
-                newValues: ['status' => 'succeeded', 'admin_reference' => $validated['admin_reference']],
+                newValues: [
+                    'status' => 'succeeded',
+                    'admin_reference' => $validated['admin_reference'],
+                ],
                 metadata: ['order_code' => $refund->order?->code, 'amount' => $refund->amount],
                 ipAddress: $request->ip(),
             );
@@ -150,6 +159,80 @@ class AdminRefundController extends Controller
     }
 
     /**
+     * Tolak refund manual dan beri tahu Customer beserta alasannya.
+     */
+    public function reject(Request $request, int $id): JsonResponse
+    {
+        Gate::authorize('admin.refunds.manage');
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+        $admin = $request->user();
+
+        $result = DB::transaction(function () use ($id, $admin, $validated, $request) {
+            $refund = Refund::with(['order.customer'])
+                ->lockForUpdate()
+                ->findOrFail($id);
+
+            if ($refund->status !== 'manual') {
+                return ['error' => 'Refund ini sudah ditinjau atau tidak lagi menunggu keputusan.', 'code' => 409];
+            }
+
+            $reason = trim($validated['reason']);
+            $refund->update([
+                'status' => 'rejected',
+                'rejection_reason' => $reason,
+                'reviewed_by' => $admin->id,
+                'reviewed_at' => now(),
+                'processed_at' => now(),
+            ]);
+
+            if ($refund->order?->payment_status === 'refund_manual') {
+                $refund->order->update(['payment_status' => 'paid']);
+            }
+
+            AdminAuditLog::record(
+                admin: $admin,
+                action: 'refund.manual_rejected',
+                targetType: 'refund',
+                targetId: $refund->id,
+                targetLabel: 'Refund #'.$refund->id.' — '.$refund->order?->code,
+                reason: $reason,
+                oldValues: ['status' => 'manual'],
+                newValues: ['status' => 'rejected', 'rejection_reason' => $reason],
+                metadata: ['order_code' => $refund->order?->code, 'amount' => $refund->amount],
+                ipAddress: $request->ip(),
+            );
+
+            if ($refund->order?->customer_id) {
+                UserNotification::sendTo(
+                    userId: $refund->order->customer_id,
+                    type: 'refund_rejected',
+                    title: 'Pengembalian dana ditolak',
+                    message: 'Pengembalian dana untuk pesanan '.$refund->order->code.' ditolak. Alasan: '.$reason,
+                    data: [
+                        'order_code' => $refund->order->code,
+                        'amount' => $refund->amount,
+                        'reason' => $reason,
+                    ],
+                );
+            }
+
+            return ['refund' => $refund->fresh()];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error']], $result['code']);
+        }
+
+        return response()->json([
+            'message' => 'Refund ditolak dan alasan telah dikirim kepada Customer.',
+            'status' => 'rejected',
+        ]);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function formatRefund(Refund $refund, bool $detail = false): array
@@ -161,6 +244,9 @@ class AdminRefundController extends Controller
             'reason' => $refund->reason,
             'admin_reference' => $refund->admin_reference,
             'admin_note' => $refund->admin_note,
+            'rejection_reason' => $refund->rejection_reason,
+            'failure_reason' => $refund->failure_reason,
+            'reviewed_at' => $refund->reviewed_at?->toISOString(),
             'marked_done_at' => $refund->marked_done_at?->toISOString(),
             'processed_at' => $refund->processed_at?->toISOString(),
             'created_at' => $refund->created_at?->toISOString(),
@@ -177,7 +263,6 @@ class AdminRefundController extends Controller
         if ($detail) {
             $data['payment_channel'] = $refund->order?->payments->last()?->payment_channel;
             $data['partner_name'] = $refund->order?->partner?->displayName();
-            $data['failure_reason'] = $refund->failure_reason;
         }
 
         return $data;

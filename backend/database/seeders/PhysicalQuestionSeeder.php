@@ -48,6 +48,7 @@ class PhysicalQuestionSeeder extends Seeder
                 ['key' => 'has_equipment', 'label' => 'Membawa peralatan sendiri', 'type' => 'boolean'],
             ],
             'supir-kendaraan' => [
+                ['key' => 'experience_years', 'label' => 'Pengalaman kerja', 'type' => 'number', 'unit' => 'tahun'],
                 ['key' => 'license_type', 'label' => 'Jenis dan golongan SIM', 'type' => 'multiselect', 'options' => ['SIM A', 'SIM B1', 'SIM B2', 'SIM C', 'Belum punya']],
                 ['key' => 'license_expiry', 'label' => 'Masa berlaku SIM sampai', 'type' => 'text'],
                 ['key' => 'vehicle_types', 'label' => 'Jenis kendaraan yang dikuasai', 'type' => 'multiselect', 'options' => ['Mobil manual', 'Mobil matic', 'Motor', 'Minibus', 'Truk']],

@@ -5,7 +5,6 @@ import {
   BadgeCheck,
   CalendarClock,
   Camera,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -13,30 +12,24 @@ import {
   Info,
   MapPin,
   MessageCircle,
-  Minus,
   Package,
   PlayCircle,
-  Plus,
+  Share2,
   ShieldCheck,
   Star,
   X,
 } from 'lucide-react';
 import { getServiceRequest, getReviewsRequest } from '../../features/catalog/api';
 import { sendTextRequest, startConversationRequest } from '../../features/chat/api';
+import { useAuth } from '../../features/auth/AuthContext';
 import { useGeolocation } from '../../hooks/useGeolocation';
 import ServiceImage from '../../features/catalog/components/ServiceImage';
 import StarRating from '../../features/catalog/components/StarRating';
 import VerifiedBadge from '../../features/catalog/components/VerifiedBadge';
 import { DetailSkeleton } from '../../features/catalog/components/Skeletons';
 import EmptyState from '../../features/catalog/components/EmptyState';
-import SegmentedControl from '../../components/ui/SegmentedControl';
 import BottomSheet from '../../components/ui/BottomSheet';
 import { formatRupiah, UNIT_LABELS, formatDistance } from '../../lib/format';
-
-const UNITS = [
-  { value: 'hour', label: 'Per jam' },
-  { value: 'day', label: 'Per hari' },
-];
 
 const REVIEW_PREVIEW_COUNT = 3;
 
@@ -56,6 +49,7 @@ const POLICIES = [
 export default function ServiceDetailPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { coords } = useGeolocation();
   const reduceMotion = useReducedMotion();
 
@@ -63,8 +57,6 @@ export default function ServiceDetailPage() {
   const [status, setStatus] = useState('loading');
   const [isOpeningChat, setIsOpeningChat] = useState(false);
 
-  const [unit, setUnit] = useState('hour');
-  const [duration, setDuration] = useState(1);
   const [activePhoto, setActivePhoto] = useState(0);
 
   const [orderSheetOpen, setOrderSheetOpen] = useState(false);
@@ -92,14 +84,6 @@ export default function ServiceDetailPage() {
           if (!active) return;
           setDetail(data);
           setStatus('ready');
-          const baseUnit = data.service.price.base_unit;
-          const initialUnit = baseUnit === 'day' ? 'day' : 'hour';
-          const initialDuration =
-            baseUnit === 'minute'
-              ? Math.max(1, Math.ceil(data.service.price.min_duration / 60))
-              : Math.max(1, data.service.price.min_duration);
-          setUnit(initialUnit);
-          setDuration(initialDuration);
           setReviews(data.reviews.list);
           setReviewsMeta({
             total: data.reviews.total,
@@ -120,14 +104,12 @@ export default function ServiceDetailPage() {
 
   const service = detail?.service;
   const partner = detail?.partner;
+  const unit = service?.price.base_unit ?? 'hour';
+  const duration = Math.max(1, Number(service?.price.min_duration ?? 1));
 
   const estimate = useMemo(() => {
     if (!service) return 0;
-    const rate = unit === 'minute'
-      ? service.price.per_minute
-      : unit === 'day'
-        ? service.price.per_day
-        : service.price.per_hour;
+    const rate = service.price[`per_${unit}`] ?? 0;
     return rate * duration;
   }, [service, unit, duration]);
 
@@ -154,19 +136,41 @@ export default function ServiceDetailPage() {
     }
   };
 
-  const changeDuration = (delta) => {
-    if (!service) return;
-    const minInUnit = Math.ceil(service.price.min_duration * unitFactor(service.price.base_unit) / unitFactor(unit));
-    setDuration((prev) => Math.max(minInUnit, Math.min(60, prev + delta)));
-  };
-
   const showToast = (msg) => {
     setToast(msg);
     window.setTimeout(() => setToast(''), 3000);
   };
 
+  const shareService = async () => {
+    if (!service) return;
+
+    const url = `${window.location.origin}/layanan/${encodeURIComponent(service.slug)}`;
+    const shareData = {
+      title: service.title,
+      text: service.description,
+      url,
+    };
+
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(url);
+        showToast('Tautan layanan berhasil disalin.');
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        showToast('Tautan layanan gagal dibagikan.');
+      }
+    }
+  };
+
   const openChat = async () => {
     if (!service || !detail?.partner?.id || isOpeningChat) return;
+    if (!user) {
+      navigate('/login');
+      return;
+    }
     setIsOpeningChat(true);
     try {
       const conversation = await startConversationRequest({
@@ -183,6 +187,10 @@ export default function ServiceDetailPage() {
 
   const submitOrderRequest = async () => {
     if (!service || !detail?.partner?.id || isSendingOrder) return;
+    if (!user) {
+      navigate('/login');
+      return;
+    }
     setIsSendingOrder(true);
     try {
       const conversation = await startConversationRequest({
@@ -276,18 +284,18 @@ export default function ServiceDetailPage() {
   const currentMedia = mediaItems[activePhoto] ?? mediaItems[0];
   const visibleReviews = showAllReviews ? reviews : reviews.slice(0, REVIEW_PREVIEW_COUNT);
   const baseUnit = service.price.base_unit;
-  const baseRate = baseUnit === 'day' ? service.price.per_day : service.price.per_hour;
-  const baseRateUnit = baseUnit === 'day' ? 'day' : 'hour';
+  const baseRate = service.price[`per_${baseUnit}`] ?? 0;
+  const baseRateUnit = baseUnit;
 
   const calculatorBlock = (
     <section aria-labelledby="kalkulator" className="rounded-2xl bg-canvas p-5 shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 id="kalkulator" className="text-lg font-bold tracking-tight text-ink-900">
-            Estimasi biaya
+            Harga dan durasi awal
           </h2>
           <p className="mt-0.5 text-xs text-ink-500 sm:text-sm">
-            Pilih satuan dan durasi sebelum memesan.
+            Durasi awal dan tarif ditetapkan Mitra.
           </p>
         </div>
         {service.is_featured && (
@@ -297,58 +305,16 @@ export default function ServiceDetailPage() {
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl
-          options={UNITS}
-          value={unit}
-          onChange={(value) => {
-            setUnit(value);
-            const minInUnit = Math.ceil(
-              (service.price.min_duration * unitFactor(service.price.base_unit)) / unitFactor(value)
-            );
-            setDuration((prev) => Math.max(minInUnit, prev));
-          }}
-          layoutId="detail-unit"
-        />
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            aria-label="Kurangi durasi"
-            onClick={() => changeDuration(-1)}
-            className="flex h-10 w-10 items-center justify-center rounded-btn bg-surface text-ink-700 transition-colors hover:bg-line active:scale-95"
-          >
-            <Minus size={18} strokeWidth={2} aria-hidden="true" />
-          </button>
-          <span className="min-w-16 text-center text-base font-bold tabular-nums text-ink-900">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface p-3">
+        <div>
+          <p className="text-xs font-medium text-ink-500">Durasi awal</p>
+          <p className="text-base font-bold tabular-nums text-ink-900">
             {duration} {UNIT_LABELS[unit]}
-          </span>
-          <button
-            type="button"
-            aria-label="Tambah durasi"
-            onClick={() => changeDuration(1)}
-            className="flex h-10 w-10 items-center justify-center rounded-btn bg-surface text-ink-700 transition-colors hover:bg-line active:scale-95"
-          >
-            <Plus size={18} strokeWidth={2} aria-hidden="true" />
-          </button>
+          </p>
         </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        {UNITS.map((option) => (
-          <span
-            key={option.value}
-            className="rounded-full bg-surface px-3 py-1.5 text-xs font-semibold tabular-nums text-ink-700"
-          >
-            {formatRupiah(
-              option.value === 'minute'
-                ? service.price.per_minute
-                : option.value === 'day'
-                  ? service.price.per_day
-                  : service.price.per_hour
-            )}{' '}
-            / {UNIT_LABELS[option.value]}
-          </span>
-        ))}
+        <p className="text-sm font-bold tabular-nums text-ink-900">
+          {formatRupiah(baseRate)} / {UNIT_LABELS[baseRateUnit]}
+        </p>
       </div>
 
       <div className="mt-4 flex items-end justify-between rounded-xl bg-link-light p-4">
@@ -365,8 +331,7 @@ export default function ServiceDetailPage() {
 
       <p className="mt-2.5 flex items-start gap-1.5 text-xs text-ink-500">
         <Info size={14} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
-        Tarif dasar {formatRupiah(service.price.base_unit === 'day' ? service.price.per_day : service.price.per_hour)} per{' '}
-        {service.price.base_unit === 'day' ? 'hari' : 'jam'}. Biaya final disepakati sebelum pekerjaan dimulai.
+        Tambahan durasi hanya ditagihkan setelah kamu menyetujui permintaan Mitra melalui aplikasi.
       </p>
 
       <div className="mt-5 hidden gap-2.5 lg:flex">
@@ -381,7 +346,7 @@ export default function ServiceDetailPage() {
         </button>
         <button
           type="button"
-          onClick={() => navigate(`/pesan/${service.slug}?unit=${unit}&duration=${duration}`)}
+          onClick={() => navigate(`/pesan/${service.slug}`)}
           className="h-12 flex-1 rounded-btn bg-brand px-5 text-base font-semibold text-white transition-all hover:bg-brand-hover active:scale-95"
         >
           Pesan sekarang
@@ -489,9 +454,20 @@ export default function ServiceDetailPage() {
                 {partner.is_verified && <VerifiedBadge />}
               </div>
 
-              <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-ink-900 md:text-3xl">
-                {service.title}
-              </h1>
+              <div className="mt-3 flex items-start justify-between gap-3">
+                <h1 className="text-2xl font-extrabold tracking-tight text-ink-900 md:text-3xl">
+                  {service.title}
+                </h1>
+                <button
+                  type="button"
+                  onClick={shareService}
+                  aria-label={`Bagikan layanan ${service.title}`}
+                  className="inline-flex h-10 shrink-0 items-center gap-2 rounded-btn bg-surface px-3 text-sm font-semibold text-ink-700 transition-colors hover:bg-link-light hover:text-link-dark"
+                >
+                  <Share2 size={17} strokeWidth={2} aria-hidden="true" />
+                  <span className="hidden sm:inline">Bagikan</span>
+                </button>
+              </div>
 
               <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-ink-500">
                 <span className="flex items-center gap-1.5">
@@ -522,7 +498,7 @@ export default function ServiceDetailPage() {
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface px-3 py-1.5 text-xs font-semibold text-ink-700">
                   <Clock size={13} strokeWidth={2} className="text-ink-500" aria-hidden="true" />
-                  Min. {service.price.min_duration} {UNIT_LABELS[baseUnit] ?? UNIT_LABELS.hour}
+                  Durasi awal: {service.price.min_duration} {UNIT_LABELS[baseUnit] ?? UNIT_LABELS.hour}
                 </span>
               </div>
 
@@ -795,7 +771,7 @@ export default function ServiceDetailPage() {
           </button>
           <button
             type="button"
-            onClick={() => navigate(`/pesan/${service.slug}?unit=${unit}&duration=${duration}`)}
+            onClick={() => navigate(`/pesan/${service.slug}`)}
             className="h-11 shrink-0 rounded-btn bg-brand px-5 text-sm font-semibold text-white transition-all hover:bg-brand-hover active:scale-95 sm:px-6 sm:text-base"
           >
             Pesan
@@ -871,10 +847,6 @@ export default function ServiceDetailPage() {
       </AnimatePresence>
     </div>
   );
-}
-
-function unitFactor(unit) {
-  return { minute: 1, hour: 60, day: 1440 }[unit] ?? 60;
 }
 
 /**

@@ -3,14 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\AutoCancelNoShowOrderJob;
+use App\Jobs\ExpireOrderDurationChangeRequestJob;
 use App\Jobs\ProcessRefundJob;
 use App\Jobs\SettleOrderJob;
 use App\Models\AppSetting;
 use App\Models\Conversation;
 use App\Models\Order;
+use App\Models\OrderDurationChangeRequest;
 use App\Models\PartnerLedger;
 use App\Models\Refund;
 use App\Models\UserNotification;
+use App\Services\OrderDurationChangeService;
 use App\Services\OrderStateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,13 +24,20 @@ use Illuminate\Support\Str;
 class PartnerOrderController extends Controller
 {
     // Daftar pesanan Mitra
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, OrderStateService $stateService): JsonResponse
     {
+        Order::where('partner_id', $request->user()->id)
+            ->where('payment_method', 'xendit')
+            ->where('payment_status', 'paid')
+            ->where('status', 'waiting_payment')
+            ->get()
+            ->each(fn (Order $order) => $stateService->reconcilePaidPayment($order));
+
         $tab = $request->query('tab', 'new');
 
         $statusMap = [
             'new' => ['waiting_confirmation'],
-            'traveling' => ['on_the_way'],
+            'traveling' => ['on_the_way', 'partner_arrived', 'waiting_duration_approval'],
             'processing' => ['in_progress'],
             'completed' => ['completed'],
             'history' => ['completed', 'rejected', 'cancelled', 'expired'],
@@ -49,14 +59,18 @@ class PartnerOrderController extends Controller
     }
 
     // Detail pesanan Mitra
-    public function show(Request $request, string $code): JsonResponse
+    public function show(Request $request, string $code, OrderStateService $stateService): JsonResponse
     {
         $order = Order::with(['service', 'customer', 'statusHistories', 'activePayment', 'refund', 'customerProofs', 'partnerProof'])
             ->where('code', $code)
             ->where('partner_id', $request->user()->id)
             ->firstOrFail();
 
-        $showFullAddress = in_array($order->status, ['on_the_way', 'in_progress'], true);
+        $order = $stateService->reconcilePaidPayment($order);
+        app(OrderDurationChangeService::class)->expireDueForOrder($order->id);
+        $order->refresh();
+
+        $showFullAddress = in_array($order->status, ['on_the_way', 'partner_arrived', 'waiting_duration_approval', 'in_progress'], true);
 
         $eta = null;
         if ($showFullAddress && $order->location_latitude) {
@@ -138,7 +152,11 @@ class PartnerOrderController extends Controller
         if ($order->status !== 'partner_arrived') {
             return response()->json(['message' => 'Pekerjaan hanya dapat dimulai setelah Mitra tiba di lokasi.'], 422);
         }
+        if (! $order->customer_at_location) {
+            return response()->json(['message' => 'Customer harus mengonfirmasi keberadaannya sebelum pekerjaan dimulai.'], 422);
+        }
         $threshold = AppSetting::getInt('work_start_location_threshold_meters', 500);
+        $flagged = false;
 
         if (isset($validated['latitude'], $validated['longitude'], $order->location_latitude, $order->location_longitude)) {
             $distance = $this->haversineMeters(
@@ -165,6 +183,98 @@ class PartnerOrderController extends Controller
         return response()->json(['message' => 'Pekerjaan dimulai.', 'flagged_for_review' => $flagged]);
     }
 
+    /**
+     * Mitra meminta persetujuan Customer untuk tambahan durasi dan biaya.
+     */
+    public function requestDurationChange(
+        Request $request,
+        string $code,
+        OrderStateService $stateService,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'extra_duration' => ['required', 'integer', 'min:1', 'max:1440'],
+        ]);
+
+        $order = Order::where('code', $code)
+            ->where('partner_id', $request->user()->id)
+            ->firstOrFail();
+        $this->authorize('partnerAction', $order);
+
+        $changeRequest = DB::transaction(function () use ($order, $validated, $request, $stateService) {
+            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($lockedOrder->status !== 'partner_arrived' || ! $lockedOrder->customer_at_location) {
+                abort(422, 'Permintaan tambahan hanya dapat diajukan setelah Customer mengonfirmasi keberadaannya.');
+            }
+
+            $pendingExists = OrderDurationChangeRequest::where('order_id', $lockedOrder->id)
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->exists();
+            if ($pendingExists) {
+                abort(409, 'Masih ada permintaan durasi tambahan yang menunggu keputusan Customer.');
+            }
+
+            $extraDuration = (int) $validated['extra_duration'];
+            $extraAmount = $lockedOrder->price_amount * $extraDuration;
+            $newDuration = $lockedOrder->duration + $extraDuration;
+            $newTotal = $lockedOrder->total + $extraAmount;
+            $maxUnsignedInt = 4294967295;
+
+            if ($newDuration > 1440 || $extraAmount > $maxUnsignedInt || $newTotal > $maxUnsignedInt) {
+                abort(422, 'Tambahan durasi atau total biaya melampaui batas yang dapat diproses.');
+            }
+
+            $expiresAt = now()->addMinutes(AppSetting::getInt('duration_approval_timeout_minutes', 5));
+            $changeRequest = OrderDurationChangeRequest::create([
+                'order_id' => $lockedOrder->id,
+                'partner_id' => $lockedOrder->partner_id,
+                'customer_id' => $lockedOrder->customer_id,
+                'extra_duration' => $extraDuration,
+                'extra_amount' => $extraAmount,
+                'proposed_total' => $newTotal,
+                'proposed_remaining_amount' => $newTotal - $lockedOrder->dp_amount,
+                'status' => 'pending',
+                'expires_at' => $expiresAt,
+            ]);
+
+            $stateService->transition(
+                $lockedOrder,
+                'waiting_duration_approval',
+                $request->user()->id,
+                deferBroadcast: true,
+            );
+
+            return $changeRequest;
+        });
+
+        dispatch(new ExpireOrderDurationChangeRequestJob($changeRequest->id))
+            ->delay($changeRequest->expires_at);
+
+        try {
+            UserNotification::sendTo(
+                userId: $changeRequest->customer_id,
+                type: 'duration_change_request',
+                title: 'Persetujuan tambahan durasi diperlukan',
+                message: 'Mitra mengajukan tambahan durasi dan biaya. Tinjau rincian pesanan sebelum menyetujui.',
+                data: ['order_code' => $order->code],
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Duration change request notification failed', ['error' => $e->getMessage()]);
+        }
+
+        return response()->json([
+            'message' => 'Permintaan durasi tambahan dikirim ke Customer.',
+            'request' => [
+                'id' => $changeRequest->id,
+                'extra_duration' => $changeRequest->extra_duration,
+                'extra_amount' => $changeRequest->extra_amount,
+                'proposed_total' => $changeRequest->proposed_total,
+                'proposed_remaining_amount' => $changeRequest->proposed_remaining_amount,
+                'expires_at' => $changeRequest->expires_at->toISOString(),
+            ],
+        ], 201);
+    }
+
     // Konfirmasi selesai (geser + foto Customer)
     public function confirmComplete(Request $request, string $code, OrderStateService $stateService): JsonResponse
     {
@@ -179,8 +289,16 @@ class PartnerOrderController extends Controller
             return response()->json(['message' => 'Pekerjaan belum dimulai.'], 422);
         }
 
+        if ($order->customerProofs->count() < 3) {
+            return response()->json(['message' => 'Customer harus mengunggah minimal 3 foto bukti terlebih dahulu.'], 422);
+        }
+
         if (! $order->partnerProof()->exists()) {
             return response()->json(['message' => 'Upload foto konfirmasi selesai terlebih dahulu.'], 422);
+        }
+
+        if (! $order->customer_proofs_uploaded) {
+            $order->update(['customer_proofs_uploaded' => true]);
         }
 
         $order->update(['partner_confirmed' => true]);
@@ -490,6 +608,7 @@ class PartnerOrderController extends Controller
             'payment_status' => $order->payment_status,
             'dp_paid' => $order->payment_method === 'xendit' && $order->payment_status === 'paid',
             'service_title' => $order->service_title,
+            'price_amount' => $order->price_amount,
             'price_unit' => $order->price_unit,
             'duration' => $order->duration,
             'total' => $order->total,
@@ -520,6 +639,7 @@ class PartnerOrderController extends Controller
                 'photo_url' => $customer?->photoUrl(),
             ],
             'customer_proofs_count' => $order->customerProofs->count(),
+            'partner_proof_uploaded' => $order->partnerProof !== null,
             'partner_confirmed' => $order->partner_confirmed,
             'deadline' => [
                 'partner_response' => $order->partner_response_deadline?->toISOString(),
@@ -534,6 +654,25 @@ class PartnerOrderController extends Controller
             'waiting_timeout_at' => $order->waiting_timeout_at?->toISOString(),
             'customer_at_location' => (bool) $order->customer_at_location,
             'customer_absent_claimed' => $order->customer_absent_claimed_at !== null,
+            'duration_change_request' => $this->formatDurationChangeRequest($order),
+        ];
+    }
+
+    private function formatDurationChangeRequest(Order $order): ?array
+    {
+        $changeRequest = $order->latestDurationChangeRequest;
+        if (! $changeRequest) {
+            return null;
+        }
+
+        return [
+            'id' => $changeRequest->id,
+            'extra_duration' => $changeRequest->extra_duration,
+            'extra_amount' => $changeRequest->extra_amount,
+            'proposed_total' => $changeRequest->proposed_total,
+            'proposed_remaining_amount' => $changeRequest->proposed_remaining_amount,
+            'status' => $changeRequest->status,
+            'expires_at' => $changeRequest->expires_at?->toISOString(),
         ];
     }
 
@@ -542,7 +681,7 @@ class PartnerOrderController extends Controller
         $counts = Order::where('partner_id', $partnerId)
             ->selectRaw("
                 SUM(CASE WHEN status = 'waiting_confirmation' THEN 1 ELSE 0 END) as new_orders,
-                SUM(CASE WHEN status IN ('on_the_way','partner_arrived') THEN 1 ELSE 0 END) as traveling,
+                SUM(CASE WHEN status IN ('on_the_way','partner_arrived','waiting_duration_approval') THEN 1 ELSE 0 END) as traveling,
                 SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) as processing,
                 SUM(CASE WHEN status IN ('cancelled','rejected','expired','completed') THEN 1 ELSE 0 END) as history
             ")

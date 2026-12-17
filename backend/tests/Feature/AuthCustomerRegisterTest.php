@@ -40,6 +40,7 @@ class AuthCustomerRegisterTest extends TestCase
             'email' => 'siti.aminah@qiw.test',
             'phone_whatsapp' => '6281234567890',
             'role' => Role::Customer->value,
+            'email_verified_at' => null,
         ]);
     }
 

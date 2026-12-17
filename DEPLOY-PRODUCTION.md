@@ -1,50 +1,39 @@
-# Panduan Deploy ke Produksi (qiw.biz.id)
+# Panduan Deploy Produksi QIW
 
-Dokumen ini dibuat agar AI dapat langsung menjalankan konfigurasi produksi tanpa perlu investigasi ulang.
-Domain target: **`qiw.biz.id`** (backend) dan **`qiw.biz.id`** (frontend, SPA di subdomain atau path yang sama).
+Domain produksi aplikasi adalah **`https://qiw.biz.id`**. Laravel melayani API dan file hasil build React dari origin yang sama, sehingga `api.qiw.biz.id` tidak diperlukan untuk konfigurasi ini.
 
----
+## Arsitektur
 
-## Konteks Arsitektur Saat Ini
+| Komponen | URL |
+|---|---|
+| Frontend dan backend | `https://qiw.biz.id` |
+| API Laravel | `https://qiw.biz.id/api` |
+| Login Google callback | `https://qiw.biz.id/api/auth/google/callback` |
+| Webhook Xendit | `https://qiw.biz.id/api/xendit/webhook/...` |
+| API pembayaran Xendit | `https://api.xendit.co` |
 
-| Komponen | Development (ngrok) | Produksi (target) |
-|---|---|---|
-| Backend URL | `https://rugulose-unguiltily-rosendo.ngrok-free.dev` | `https://api.qiw.biz.id` |
-| Frontend URL | `https://rugulose-unguiltily-rosendo.ngrok-free.dev` | `https://qiw.biz.id` |
-| Webhook Xendit | per-invoice `callback_url` (Opsi 1) | per-invoice + dashboard Xendit (Opsi 1+3) |
+Callback per-invoice dari aplikasi tetap digunakan. Webhook di Xendit Dashboard juga perlu didaftarkan sebagai jalur callback server.
 
-> **Catatan desain:** `callback_url` per-invoice di kode **tetap dipertahankan** saat produksi.
-> Mendaftarkan webhook di dashboard Xendit adalah lapisan tambahan, bukan pengganti.
+## 1. Backend
 
----
-
-## 1. Variabel `.env` Backend
-
-Ubah file `backend/.env` dengan nilai berikut:
+Atur `backend/.env` di server:
 
 ```dotenv
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://api.qiw.biz.id
+APP_URL=https://qiw.biz.id
 FRONTEND_URL=https://qiw.biz.id
 SANCTUM_STATEFUL_DOMAINS=qiw.biz.id
-
 SESSION_DOMAIN=.qiw.biz.id
-```
+GOOGLE_REDIRECT_URI=https://qiw.biz.id/api/auth/google/callback
 
-> `SESSION_DOMAIN=.qiw.biz.id` (dengan titik di depan) agar cookie sesi berlaku lintas subdomain
-> (`api.qiw.biz.id` ↔ `qiw.biz.id`).
-
-Variabel lain yang perlu diganti ke credential produksi:
-
-```dotenv
 DB_HOST=<host-db-produksi>
 DB_DATABASE=<nama-db>
 DB_USERNAME=<user-db>
 DB_PASSWORD=<password-db>
 
-XENDIT_SECRET_KEY=xnd_production_<kunci-produksi>
-XENDIT_CALLBACK_TOKEN=<token-produksi>
+XENDIT_SECRET_KEY=<secret-key-produksi>
+XENDIT_CALLBACK_TOKEN=<token-callback-produksi>
 
 MAIL_MAILER=smtp
 MAIL_HOST=<smtp-host>
@@ -54,74 +43,66 @@ MAIL_PASSWORD=<password>
 MAIL_FROM_ADDRESS="noreply@qiw.biz.id"
 ```
 
----
+Jangan set `XENDIT_BASE_URL` ke domain QIW. Integrasi API pembayaran harus tetap memakai `https://api.xendit.co`. Pastikan juga URL callback Google OAuth di Google Cloud Console sama persis dengan `GOOGLE_REDIRECT_URI`.
 
-## 2. Variabel `.env` Frontend
+Web server harus mengarahkan document root ke `backend/public/`, mendukung HTTPS, dan mengirim semua URL non-file ke `backend/public/index.php`. Pastikan backend dapat menulis ke direktori storage dan cache Laravel.
 
-Ubah file `frontend/.env.local` (atau buat `frontend/.env.production`):
+## 2. Frontend
+
+Build dibuat di `frontend/` dan hasilnya disalin ke `backend/public/`:
+
+```bash
+cd frontend
+npm ci
+npm run build
+cp -a dist/. ../backend/public/
+```
+
+Untuk produksi satu-origin, API dapat menggunakan path relatif bawaan `/api`. Jika menentukan variabel eksplisit sebelum build:
 
 ```dotenv
-VITE_BACKEND_URL=https://api.qiw.biz.id
-VITE_API_URL=https://api.qiw.biz.id/api
+VITE_API_URL=https://qiw.biz.id/api
 VITE_PUSHER_APP_KEY=<pusher-key-produksi>
 VITE_PUSHER_APP_CLUSTER=<pusher-cluster-produksi>
 ```
 
-Lalu build frontend:
+Gunakan variabel Pusher produksi yang sama dengan konfigurasi backend.
 
-```bash
-cd frontend && npm run build
-```
+## 3. Proxy dan HTTPS
 
----
+`bootstrap/app.php` sudah mempercayai forwarded headers dari proxy. Atur reverse proxy/load balancer agar mengirim host dan skema HTTPS asli, batasi akses langsung ke backend bila memungkinkan, dan pastikan sertifikat TLS valid untuk `qiw.biz.id`.
 
-## 3. Konfigurasi `bootstrap/app.php`
+## 4. Webhook Xendit
 
-File ini **tidak perlu diubah** untuk produksi. `trustProxies(at: '*')` sudah diterapkan dan tetap
-diperlukan jika backend berada di balik reverse proxy/load balancer (Nginx, Cloudflare, dll.).
-
----
-
-## 4. Daftarkan Webhook di Dashboard Xendit
-
-Setelah domain produksi aktif, daftarkan URL berikut di **Xendit Dashboard → Settings → Callbacks**:
+Di Xendit Dashboard, daftarkan callback:
 
 | Event | URL |
 |---|---|
-| Invoice Paid / Expired | `https://api.qiw.biz.id/api/xendit/webhook/invoice` |
-| Refund | `https://api.qiw.biz.id/api/xendit/webhook/refund` |
-| Disbursement | `https://api.qiw.biz.id/api/xendit/webhook/disbursement` |
+| Invoice Paid / Expired | `https://qiw.biz.id/api/xendit/webhook/invoice` |
+| Refund | `https://qiw.biz.id/api/xendit/webhook/refund` |
+| Disbursement | `https://qiw.biz.id/api/xendit/webhook/disbursement` |
 
-`callback_url` per-invoice di kode tetap aktif dan bekerja bersamaan dengan webhook dashboard.
+Set `XENDIT_CALLBACK_TOKEN` di backend dan gunakan token callback yang sama di pengaturan webhook Xendit. Alamat API Xendit tetap `https://api.xendit.co`; bukan `https://qiw.biz.id`.
 
----
+## 5. Migrasi dan cache
 
-## 5. Perintah Artisan Pasca-Deploy
-
-Jalankan berurutan di server produksi:
+Setelah environment produksi siap, dari direktori `backend/`:
 
 ```bash
+php artisan migrate --force
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
-php artisan migrate --force
-php artisan db:seed --force   # hanya jika perlu data awal
 ```
 
----
+Jalankan `php artisan db:seed --force` hanya jika deployment memang membutuhkan data awal. Jangan jalankan seed ulang tanpa memeriksa dampaknya pada data produksi.
 
-## 6. Verifikasi Cepat
+## 6. Verifikasi
 
 ```bash
-# Pastikan APP_URL sudah benar
 php artisan config:show app.url
-# → https://api.qiw.biz.id
-
-# Pastikan Sanctum mengenal domain frontend
 php artisan config:show sanctum.stateful
-# → qiw.biz.id
-
-# Pastikan URL webhook terbentuk dengan benar
 php artisan tinker --execute 'echo route("xendit.webhook.invoice");'
-# → https://api.qiw.biz.id/api/xendit/webhook/invoice
 ```
+
+Nilai yang diharapkan: `https://qiw.biz.id`, domain stateful `qiw.biz.id`, dan URL webhook `https://qiw.biz.id/api/xendit/webhook/invoice`. Pastikan juga `https://qiw.biz.id/layanan/<slug>` menampilkan metadata sosial dinamis untuk layanan publik.
