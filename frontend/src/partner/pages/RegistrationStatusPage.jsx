@@ -14,7 +14,6 @@ import {
 import { useAuth } from '../../features/auth/AuthContext';
 import QiwLogo from '../../components/ui/QiwLogo';
 import { getRegistrationRequest } from '../../features/register/api';
-import NotificationBell from '../../components/ui/NotificationBell';
 
 const STEP_LABELS = [
   { step: 1, label: 'Pilih jenis pekerjaan' },
@@ -128,7 +127,6 @@ export default function RegistrationStatusPage() {
                 <p className="truncate text-[11px] text-ink-500">{user.email}</p>
               </div>
             )}
-            <NotificationBell />
           </div>
         </div>
       </header>

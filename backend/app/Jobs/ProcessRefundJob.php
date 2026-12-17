@@ -2,7 +2,11 @@
 
 namespace App\Jobs;
 
+use App\Enums\Role;
 use App\Models\Order;
+use App\Models\Refund;
+use App\Models\User;
+use App\Models\UserNotification;
 use App\Services\XenditService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -11,6 +15,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /** Proses pengembalian dana ke Xendit (aman dijalankan berulang). */
 class ProcessRefundJob implements ShouldQueue
@@ -46,7 +51,14 @@ class ProcessRefundJob implements ShouldQueue
         }
 
         if (! $xendit->isConfigured()) {
-            DB::transaction(fn () => $refund->update(['status' => 'manual']));
+            DB::transaction(function () use ($refund, $order): void {
+                $refund->update([
+                    'status' => 'manual',
+                    'failure_reason' => 'Layanan pembayaran belum dikonfigurasi.',
+                ]);
+                $order->update(['payment_status' => 'refund_manual']);
+            });
+            $this->notifyAdmins($refund, $order);
             Log::info('ProcessRefundJob: Xendit not configured, marked manual', ['order_id' => $this->orderId]);
 
             return;
@@ -87,5 +99,34 @@ class ProcessRefundJob implements ShouldQueue
                 throw new \RuntimeException('Refund gagal: '.$result['error']);
             }
         });
+
+        if ($result['manual']) {
+            $this->notifyAdmins($refund, $order);
+        }
+    }
+
+    private function notifyAdmins(Refund $refund, Order $order): void
+    {
+        foreach (User::where('role', Role::Admin->value)->pluck('id') as $adminId) {
+            try {
+                UserNotification::sendTo(
+                    userId: (int) $adminId,
+                    type: 'refund_manual_pending',
+                    title: 'Refund manual menunggu proses',
+                    message: 'Refund pesanan '.$order->code.' sebesar Rp '.number_format($refund->amount, 0, ',', '.').' memerlukan tindakan Admin.',
+                    data: [
+                        'refund_id' => $refund->id,
+                        'order_code' => $order->code,
+                        'amount' => $refund->amount,
+                    ],
+                );
+            } catch (Throwable $e) {
+                Log::warning('Manual refund admin notification could not be created', [
+                    'refund_id' => $refund->id,
+                    'admin_id' => $adminId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 }

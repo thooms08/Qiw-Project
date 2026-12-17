@@ -45,6 +45,7 @@ class Order extends Model
     {
         return [
             'price_amount' => 'integer',
+            'price_amount' => 'integer',
             'duration' => 'integer',
             'subtotal' => 'integer',
             'total' => 'integer',
@@ -140,6 +141,12 @@ class Order extends Model
             ->latestOfMany();
     }
 
+    /** @return HasOne<OrderDurationChangeRequest, $this> */
+    public function latestDurationChangeRequest(): HasOne
+    {
+        return $this->hasOne(OrderDurationChangeRequest::class)->latestOfMany();
+    }
+
     /** @return HasOne<Refund, $this> */
     public function refund(): HasOne
     {
@@ -180,7 +187,8 @@ class Order extends Model
     public function isActive(): bool
     {
         return in_array($this->status, [
-            'waiting_payment', 'waiting_confirmation', 'on_the_way', 'in_progress',
+            'waiting_payment', 'waiting_confirmation', 'on_the_way', 'partner_arrived',
+            'waiting_duration_approval', 'in_progress',
         ], true);
     }
 

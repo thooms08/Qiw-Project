@@ -128,8 +128,8 @@ class PartnerServiceController extends Controller
             'price_amount.integer' => 'Tarif harus berupa angka bulat.',
             'price_amount.min' => 'Tarif minimal Rp 1.000.',
             'price_unit.required' => 'Satuan tarif wajib dipilih.',
-            'min_duration.required' => 'Durasi minimum wajib diisi.',
-            'min_duration.min' => 'Durasi minimum minimal 1.',
+            'min_duration.required' => 'Durasi awal pengerjaan wajib diisi.',
+            'min_duration.min' => 'Durasi awal pengerjaan minimal 1.',
             'photos.max' => 'Maksimal '.self::MAX_PHOTOS.' foto per layanan.',
         ]);
 
@@ -209,7 +209,7 @@ class PartnerServiceController extends Controller
             'title.required' => 'Nama layanan wajib diisi.',
             'description.required' => 'Deskripsi layanan wajib diisi.',
             'price_amount.min' => 'Tarif minimal Rp 1.000.',
-            'min_duration.min' => 'Durasi minimum minimal 1.',
+            'min_duration.min' => 'Durasi awal pengerjaan minimal 1.',
         ]);
 
         // Izinkan mengubah urutan foto (termasuk menentukan foto sampul) hanya dari foto yang sudah dimiliki
@@ -241,7 +241,7 @@ class PartnerServiceController extends Controller
         $service = $this->findOwned($id, $request->user()->id);
 
         $activeOrderCount = Order::where('service_id', $service->id)
-            ->whereIn('status', ['waiting_payment', 'waiting_confirmation', 'on_the_way', 'partner_arrived', 'in_progress'])
+            ->whereIn('status', ['waiting_payment', 'waiting_confirmation', 'on_the_way', 'partner_arrived', 'waiting_duration_approval', 'in_progress'])
             ->count();
 
         if ($activeOrderCount > 0) {

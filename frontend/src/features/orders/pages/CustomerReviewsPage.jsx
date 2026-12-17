@@ -191,7 +191,7 @@ export default function CustomerReviewsPage() {
                 <p className="mt-0.5 text-xs text-ink-500">{item.partner_name}</p>
                 <p className="mt-0.5 text-xs text-ink-400">{formatWibDateTime(item.completed_at)}</p>
                 <Link
-                  to={`/pesanan/${item.order_code}`}
+                  to={`/beranda/pesanan/${item.order_code}`}
                   className="mt-3 flex h-9 items-center justify-center rounded-btn bg-brand text-sm font-semibold text-white hover:bg-brand-hover"
                 >
                   Beri Ulasan

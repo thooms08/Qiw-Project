@@ -43,7 +43,7 @@ export default function ChatTopBar({ other, backTo, serviceSlug }) {
       {serviceSlug && (
         <button
           type="button"
-          onClick={() => navigate(`/katalog/${serviceSlug}`)}
+          onClick={() => navigate(`/beranda/katalog/${serviceSlug}`)}
           className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-link-light px-3 text-xs font-semibold text-link-dark transition-colors hover:bg-link-soft active:scale-95"
         >
           <MessageCircle size={14} strokeWidth={2} aria-hidden="true" />

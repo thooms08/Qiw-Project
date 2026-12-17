@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -97,7 +96,7 @@ class GoogleAuthTest extends TestCase
         $this->postJson('/api/auth/google/exchange', ['code' => $query['code']])->assertStatus(422);
     }
 
-    public function test_existing_customer_email_is_linked_without_duplicating(): void
+    public function test_existing_password_account_cannot_be_linked_by_email_alone(): void
     {
         $existing = User::create([
             'name' => 'Customer Lama',
@@ -110,10 +109,15 @@ class GoogleAuthTest extends TestCase
 
         $query = $this->callbackWith($this->startState());
 
-        $this->assertArrayHasKey('code', $query);
+        $this->assertSame('account_link_required', $query['error']);
         $this->assertSame(1, User::where('email', 'lama@gmail.com')->count());
-        $this->assertSame('g-2', $existing->fresh()->google_id);
+        $this->assertNull($existing->fresh()->google_id);
         $this->assertTrue((bool) $existing->fresh()->has_password);
+
+        $this->postJson('/api/auth/login', [
+            'identifier' => 'lama@gmail.com',
+            'password' => 'password123',
+        ])->assertOk();
     }
 
     public function test_partner_email_is_rejected(): void

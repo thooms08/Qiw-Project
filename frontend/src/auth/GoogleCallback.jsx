@@ -10,6 +10,7 @@ const ERROR_MESSAGES = {
   invalid_state: 'Sesi masuk Google tidak valid atau sudah kedaluwarsa. Silakan coba lagi.',
   unverified_email: 'Email Google kamu belum terverifikasi. Verifikasi email di akun Google, lalu coba lagi.',
   role_not_allowed: 'Email ini terdaftar sebagai Mitra atau Admin. Masuk dengan email dan password, bukan Google.',
+  account_link_required: 'Email ini sudah memiliki akun dengan password atau tertaut ke Google lain. Masuk menggunakan metode yang terhubung ke akun tersebut.',
   suspended: 'Akun kamu sedang ditangguhkan. Hubungi layanan bantuan QIW untuk informasi lebih lanjut.',
   not_configured: 'Masuk dengan Google belum diaktifkan. Gunakan email dan password.',
   failed: 'Gagal masuk dengan Google. Coba lagi dalam beberapa saat.',

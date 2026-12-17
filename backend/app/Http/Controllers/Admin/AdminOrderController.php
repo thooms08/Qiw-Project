@@ -22,6 +22,8 @@ class AdminOrderController extends Controller
         'waiting_payment',
         'waiting_confirmation',
         'on_the_way',
+        'partner_arrived',
+        'waiting_duration_approval',
         'in_progress',
         'pending_customer_confirm',
     ];

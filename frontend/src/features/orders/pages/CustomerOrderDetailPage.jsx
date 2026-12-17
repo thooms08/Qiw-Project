@@ -8,6 +8,7 @@ import {
   customerAtLocationRequest,
   deleteReviewRequest,
   getOrderRequest,
+  respondToDurationChangeRequest,
   submitReviewRequest,
   switchToDpRequest,
   updateReviewRequest,
@@ -17,9 +18,10 @@ import {
 import { startConversationRequest } from '../../chat/api';
 import { useGeolocation } from '../../../hooks/useGeolocation';
 import { useCountdown } from '../../../hooks/useCountdown';
+import { useOrderRealtime } from '../../../hooks/useOrderRealtime';
 import OrderStatusBadge from '../components/OrderStatusBadge';
 import CameraCapture from '../components/CameraCapture';
-import { formatRupiah } from '../../../lib/format';
+import { formatRupiah, UNIT_LABELS } from '../../../lib/format';
 
 /**
  * Matriks aksi pembayaran Customer:
@@ -92,6 +94,8 @@ export default function CustomerOrderDetailPage() {
       if (verifyTimeoutRef.current) clearTimeout(verifyTimeoutRef.current);
     };
   }, [load]);
+
+  useOrderRealtime(code, load);
 
   // Tangkap redirect dari Xendit — aktif cek sekali ke backend, beri batas 60 detik
   useEffect(() => {
@@ -217,6 +221,7 @@ export default function CustomerOrderDetailPage() {
   const waitCountdown = useCountdown(order?.waiting_timeout_at ?? null);
 
   const [confirmingAtLocation, setConfirmingAtLocation] = useState(false);
+  const [respondingDuration, setRespondingDuration] = useState(false);
 
   // ---- Ulasan ----
   const [reviewRating, setReviewRating] = useState(0);
@@ -305,6 +310,19 @@ export default function CustomerOrderDetailPage() {
     }
   };
 
+  const handleDurationDecision = async (decision) => {
+    setRespondingDuration(true);
+    try {
+      const result = await respondToDurationChangeRequest(code, decision);
+      showToast(result.message);
+      load();
+    } catch (err) {
+      showToast(err.response?.data?.message ?? 'Gagal menyimpan keputusan durasi.');
+    } finally {
+      setRespondingDuration(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex flex-col gap-4 px-4 py-6">
@@ -367,7 +385,7 @@ export default function CustomerOrderDetailPage() {
               <span className="font-semibold">{order.partner?.name}</span>
             </div>            <div className="flex justify-between">
               <span className="text-ink-500">Durasi</span>
-              <span className="font-semibold">{order.duration} {order.price_unit}</span>
+              <span className="font-semibold">{order.duration} {UNIT_LABELS[order.price_unit] ?? order.price_unit}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-ink-500">Total</span>
@@ -449,7 +467,9 @@ export default function CustomerOrderDetailPage() {
 
             {order.customer_at_location ? (
               <div className="rounded-btn bg-green-50 px-3 py-2 text-xs font-semibold text-success">
-                Kamu sudah mengonfirmasi keberadaanmu. Mitra akan segera memulai pekerjaan.
+                Kamu sudah mengonfirmasi keberadaanmu. Mitra dapat memulai setelah durasi disepakati.
+                {order.duration_change_request?.status === 'rejected' && ' Durasi awal tetap berlaku.'}
+                {order.duration_change_request?.status === 'expired' && ' Waktu persetujuan tambahan habis; durasi awal tetap berlaku.'}
               </div>
             ) : order.customer_absent_claimed ? (
               <div className="rounded-btn bg-brand-light px-3 py-2 text-xs font-semibold text-danger">
@@ -505,6 +525,71 @@ export default function CustomerOrderDetailPage() {
                 </button>
               </>
             )}
+          </div>
+        )}
+
+        {order.status === 'waiting_duration_approval' && order.duration_change_request?.status === 'pending' && (
+          <div className="rounded-2xl border-2 border-accent-muted bg-canvas p-4 shadow-sm">
+            <div className="mb-2 flex items-center gap-2">
+              <Clock size={17} strokeWidth={2} className="text-accent-dark" aria-hidden="true" />
+              <p className="text-sm font-bold text-ink-900">Mitra mengajukan tambahan durasi</p>
+            </div>
+            <p className="text-xs leading-relaxed text-ink-600">
+              Pekerjaan belum dimulai. Setujui atau tolak permintaan ini sebelum waktu habis.
+            </p>
+            <div className="mt-3 rounded-xl bg-surface p-3 text-sm">
+              <div className="flex justify-between gap-3">
+                <span className="text-ink-500">Durasi awal</span>
+                <span className="font-semibold">{order.duration} {UNIT_LABELS[order.price_unit] ?? order.price_unit}</span>
+              </div>
+              <div className="mt-1 flex justify-between gap-3">
+                <span className="text-ink-500">Tambahan durasi</span>
+                <span className="font-semibold">{order.duration_change_request.extra_duration} {UNIT_LABELS[order.price_unit] ?? order.price_unit}</span>
+              </div>
+              <div className="mt-1 flex justify-between gap-3">
+                <span className="text-ink-500">Durasi baru</span>
+                <span className="font-semibold">{order.duration + order.duration_change_request.extra_duration} {UNIT_LABELS[order.price_unit] ?? order.price_unit}</span>
+              </div>
+              <div className="mt-1 flex justify-between gap-3">
+                <span className="text-ink-500">Biaya tambahan</span>
+                <span className="font-semibold">{formatRupiah(order.duration_change_request.extra_amount)}</span>
+              </div>
+              <div className="mt-2 border-t border-line pt-2">
+                <div className="flex justify-between gap-3 font-bold">
+                  <span>Total baru</span>
+                  <span>{formatRupiah(order.duration_change_request.proposed_total)}</span>
+                </div>
+                {order.payment_method === 'xendit' && (
+                  <div className="mt-1 flex justify-between gap-3 text-xs font-semibold text-accent-dark">
+                    <span>Sisa tunai setelah DP</span>
+                    <span>{formatRupiah(order.duration_change_request.proposed_remaining_amount)}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+            {order.duration_change_request.expires_at && (
+              <p className="mt-2 text-xs text-ink-500">
+                Beri keputusan sebelum {new Date(order.duration_change_request.expires_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}. Jika tidak, durasi awal tetap berlaku.
+              </p>
+            )}
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => handleDurationDecision('reject')}
+                disabled={respondingDuration}
+                className="h-11 flex-1 rounded-btn border border-line text-sm font-semibold text-ink-700 disabled:opacity-50"
+              >
+                {respondingDuration ? 'Menyimpan...' : 'Tolak'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDurationDecision('approve')}
+                disabled={respondingDuration}
+                className="h-11 flex-1 rounded-btn bg-brand text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
+              >
+                {respondingDuration ? 'Menyimpan...' : 'Setujui tambahan'}
+              </button>
+            </div>
           </div>
         )}
 

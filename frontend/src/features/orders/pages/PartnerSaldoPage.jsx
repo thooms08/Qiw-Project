@@ -13,6 +13,8 @@ import {
   getLedgerTransactionsRequest,
 } from '../api';
 import { formatRupiah, formatWibDateTime } from '../../../lib/format';
+import { useAuth } from '../../auth/AuthContext';
+import { getEcho } from '../../../lib/echo';
 
 // ─── Metadata Tipe Entri ───────────────────────────────────────────────────
 
@@ -333,16 +335,21 @@ function EntryDetailDrawer({ id, onClose }) {
                   value={
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                       entry.withdrawal.status === 'succeeded' ? 'bg-green-50 text-success' :
-                      entry.withdrawal.status === 'failed' ? 'bg-brand-light text-danger' :
+                      ['failed', 'rejected'].includes(entry.withdrawal.status) ? 'bg-brand-light text-danger' :
                       'bg-link-light text-link-dark'
                     }`}>
                       {entry.withdrawal.status === 'succeeded' ? 'Berhasil' :
-                       entry.withdrawal.status === 'failed' ? 'Gagal' : 'Diproses'}
+                       entry.withdrawal.status === 'rejected' ? 'Ditolak Admin' :
+                       entry.withdrawal.status === 'failed' ? 'Gagal' :
+                       entry.withdrawal.status === 'submitted' ? 'Menunggu persetujuan Admin' : 'Diproses'}
                     </span>
                   }
                 />
                 {entry.withdrawal.failure_reason && (
-                  <Row label="Alasan Gagal" value={entry.withdrawal.failure_reason} />
+                  <Row
+                    label={entry.withdrawal.status === 'rejected' ? 'Alasan Penolakan' : 'Alasan Gagal'}
+                    value={entry.withdrawal.failure_reason}
+                  />
                 )}
               </div>
             )}
@@ -371,6 +378,7 @@ const TABS = [
 ];
 
 export default function PartnerSaldoPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -382,6 +390,7 @@ export default function PartnerSaldoPage() {
 
   const [summary, setSummary] = useState(null);
   const [wdSummary, setWdSummary] = useState(null);
+  const [wdNotice, setWdNotice] = useState(null);
   const [loadingSummary, setLoadingSummary] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -427,6 +436,22 @@ export default function PartnerSaldoPage() {
   useEffect(() => {
     loadSummary();
   }, [loadSummary]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+
+    const channel = getEcho().private(`user.${user.id}`);
+    const refreshWithdrawal = (notification) => {
+      if (!notification.type?.startsWith('withdrawal_')) return;
+      setWdNotice({ type: notification.type, message: notification.message });
+      loadSummary();
+    };
+    channel.listen('.UserNotificationCreated', refreshWithdrawal);
+
+    return () => {
+      channel.stopListening('.UserNotificationCreated', refreshWithdrawal);
+    };
+  }, [user?.id, loadSummary]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -485,11 +510,12 @@ export default function PartnerSaldoPage() {
     }
     setWdSubmitting(true);
     try {
-      await api.post('/partner/withdrawals', {
+      const { data } = await api.post('/partner/withdrawals', {
         bank_account_id: parseInt(wdAccountId, 10),
         amount,
         password: wdPassword,
       });
+      setWdNotice({ type: 'withdrawal_submitted', message: data.message });
       setWdOpen(false);
       await loadSummary();
     } catch (err) {
@@ -590,9 +616,26 @@ export default function PartnerSaldoPage() {
         {blockedReason && (
           <p className="mt-2 text-center text-xs text-ink-500">{blockedReason}</p>
         )}
+        {wdNotice && (
+          <div
+            role="status"
+            className={`mt-2 rounded-btn px-3 py-2 text-xs ${
+              wdNotice.type === 'withdrawal_rejected' || wdNotice.type === 'withdrawal_failed'
+                ? 'bg-brand-light text-danger'
+                : wdNotice.type === 'withdrawal_succeeded'
+                  ? 'bg-green-50 text-success'
+                  : 'bg-link-light text-link-dark'
+            }`}
+          >
+            {wdNotice.message}
+          </div>
+        )}
         {wdSummary?.pending_withdrawal && (
           <div className="mt-2 rounded-btn bg-link-light px-3 py-2 text-xs text-link-dark">
-            Penarikan {wdSummary.pending_withdrawal.reference_id} sedang diproses.
+            Penarikan {wdSummary.pending_withdrawal.reference_id}{' '}
+            {wdSummary.pending_withdrawal.status === 'submitted'
+              ? 'menunggu persetujuan Admin.'
+              : 'sedang diproses oleh penyedia pembayaran.'}
           </div>
         )}
       </div>

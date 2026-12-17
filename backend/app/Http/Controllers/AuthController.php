@@ -148,7 +148,6 @@ class AuthController extends Controller
             'phone_whatsapp' => $normalizedPhone,
             'password' => Hash::make($validated['password']),
             'role' => Role::Customer,
-            'email_verified_at' => now(),
         ]);
 
         $token = $user->createToken('auth_token')->plainTextToken;

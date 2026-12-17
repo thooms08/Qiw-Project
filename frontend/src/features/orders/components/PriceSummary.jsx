@@ -20,7 +20,7 @@ export default function PriceSummary({ service, unit, duration, paymentMethod, q
       <p className="mb-3 text-sm font-bold text-ink-900">Rincian biaya</p>
       <div className="flex flex-col gap-1.5 text-sm">
         <Row label="Tarif" value={`${formatRupiah(rate)} / ${UNIT_LABELS[unit]}`} />
-        <Row label="Durasi" value={`${duration} ${UNIT_LABELS[unit]}`} />
+        <Row label="Durasi awal dari Mitra" value={`${duration} ${UNIT_LABELS[unit]}`} />
         <div className="my-1 border-t border-line" />
         <Row label="Total" value={formatRupiah(total)} bold />
         {paymentMethod === 'xendit' && (

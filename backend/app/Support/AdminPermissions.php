@@ -27,6 +27,7 @@ class AdminPermissions
         'admin.settings.manage',
         'admin.audit.view',
         'admin.withdrawals.view',
+        'admin.withdrawals.manage',
     ];
 
     public static function allows(User $user, string $ability): bool

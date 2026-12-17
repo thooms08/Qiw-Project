@@ -4,7 +4,6 @@ import { BookOpen, Home, LogOut, MessageCircle, Package, Star, User } from 'luci
 import { motion, useReducedMotion } from 'motion/react';
 import BottomNav from '../components/layout/BottomNav';
 import BottomSheet from '../components/ui/BottomSheet';
-import NotificationBell from '../components/ui/NotificationBell';
 import QiwLogo from '../components/ui/QiwLogo';
 import { useChatUnread } from '../hooks/useChatUnread';
 import { useOrderUnread } from '../hooks/useOrderUnread';
@@ -121,9 +120,8 @@ export default function CustomerLayout() {
             ))}
           </nav>
 
-          {/* Kanan: notifikasi + pill user + tombol keluar */}
+          {/* Kanan: pill user + tombol keluar */}
           <div className="flex items-center gap-2">
-            <NotificationBell />
             <NavLink
               to="/beranda/profil"
               className="flex items-center gap-2 rounded-full bg-surface py-1 pl-1.5 pr-3 text-sm font-semibold text-ink-700 transition-colors hover:bg-line active:scale-95"

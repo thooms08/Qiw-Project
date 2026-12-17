@@ -41,11 +41,15 @@ return new class extends Migration
                 'waiting_payment',    // menunggu DP dibayar (xendit)
                 'waiting_confirmation', // menunggu Mitra terima (cash langsung / setelah DP paid)
                 'on_the_way',         // Mitra berangkat
+                'partner_arrived',    // Mitra tiba dan menunggu Customer
+                'waiting_duration_approval', // menunggu keputusan Customer atas biaya tambahan
                 'in_progress',        // Mitra mulai kerja
+                'pending_customer_confirm',
                 'completed',          // selesai kedua pihak konfirmasi
                 'cancelled',          // dibatalkan Customer atau Mitra dengan kendala
                 'rejected',           // ditolak Mitra
                 'expired',            // kedaluwarsa (payment / response timeout)
+                'refunded',
             ])->default('waiting_payment');
 
             $table->enum('payment_status', [

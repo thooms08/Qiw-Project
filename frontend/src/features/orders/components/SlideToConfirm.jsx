@@ -1,6 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useTransform } from 'motion/react';
 import { CheckCircle, ChevronRight } from 'lucide-react';
+
+const THUMB_WIDTH = 56;
+const COMPLETION_THRESHOLD = 0.75;
 
 /**
  * Komponen geser untuk konfirmasi (seperti aplikasi ojek online).
@@ -10,20 +13,32 @@ import { CheckCircle, ChevronRight } from 'lucide-react';
 export default function SlideToConfirm({ label = 'Geser untuk selesai', onConfirm, disabled = false }) {
   const trackRef = useRef(null);
   const [confirmed, setConfirmed] = useState(false);
-  const [dragging, setDragging] = useState(false);
+  const [maxDrag, setMaxDrag] = useState(0);
   const x = useMotionValue(0);
 
-  const THUMB = 56; // lebar tombol geser (px)
-  const THRESHOLD = 0.75; // 75% track width
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return undefined;
 
-  const getTrackWidth = () => (trackRef.current?.offsetWidth ?? 300) - THUMB;
+    const updateMaxDrag = () => setMaxDrag(Math.max(0, track.clientWidth - THUMB_WIDTH));
+    updateMaxDrag();
 
-  const bgOpacity = useTransform(x, [0, getTrackWidth()], [0, 1]);
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateMaxDrag);
+      return () => window.removeEventListener('resize', updateMaxDrag);
+    }
+
+    const observer = new ResizeObserver(updateMaxDrag);
+    observer.observe(track);
+
+    return () => observer.disconnect();
+  }, []);
+
+  const bgOpacity = useTransform(x, [0, Math.max(maxDrag, 1)], [0, 1]);
 
   const handleDragEnd = () => {
-    setDragging(false);
-    const progress = x.get() / getTrackWidth();
-    if (progress >= THRESHOLD) {
+    const progress = maxDrag > 0 ? x.get() / maxDrag : 0;
+    if (progress >= COMPLETION_THRESHOLD) {
       setConfirmed(true);
       onConfirm?.();
     } else {
@@ -54,6 +69,7 @@ export default function SlideToConfirm({ label = 'Geser untuk selesai', onConfir
       className="relative flex h-14 items-center overflow-hidden rounded-full bg-surface"
       role="button"
       tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled}
       aria-label={label}
       onKeyDown={handleKeyDown}
     >
@@ -73,11 +89,10 @@ export default function SlideToConfirm({ label = 'Geser untuk selesai', onConfir
         <motion.button
           type="button"
           drag="x"
-          dragConstraints={{ left: 0, right: getTrackWidth() }}
+          dragConstraints={{ left: 0, right: maxDrag }}
           dragElastic={0}
           dragMomentum={false}
           style={{ x }}
-          onDragStart={() => setDragging(true)}
           onDragEnd={handleDragEnd}
           aria-hidden="true"
           className="relative z-10 flex h-14 w-14 cursor-grab items-center justify-center rounded-full bg-brand text-white shadow-sm transition-colors hover:bg-brand-hover active:cursor-grabbing active:scale-95 disabled:opacity-50"

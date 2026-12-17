@@ -68,6 +68,7 @@ export default function App() {
           <Route path="/auth/google/callback" element={<GoogleCallback />} />
           <Route path="/daftar" element={<GuestOnly><RegisterCustomer /></GuestOnly>} />
           <Route path="/daftar-mitra" element={<RegisterPartner />} />
+          <Route path="/layanan/:slug" element={<ServiceDetailPage />} />
 
           {/* Status pendaftaran Mitra */}
           <Route

@@ -99,10 +99,17 @@ class GoogleAuthController extends Controller
             $existing = User::whereRaw('LOWER(email) = ?', [$email])->first();
 
             if ($existing) {
-                // Email sudah terdaftar: hanya akun Customer yang boleh dihubungkan
                 if ($existing->role !== Role::Customer) {
                     return $this->frontendRedirect(['error' => 'role_not_allowed']);
                 }
+
+                if (
+                    $existing->has_password
+                    || ($existing->google_id && ! hash_equals((string) $existing->google_id, $googleId))
+                ) {
+                    return $this->frontendRedirect(['error' => 'account_link_required']);
+                }
+
                 $existing->forceFill([
                     'google_id' => $googleId,
                     'google_email' => $email,

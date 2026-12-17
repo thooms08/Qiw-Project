@@ -5,20 +5,21 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 
 /**
  * Penarikan saldo Mitra ke rekening bank / e-wallet.
  *
  * @property string $reference_id
- * @property string $status submitted|processing|succeeded|failed
+ * @property string $status submitted|processing|succeeded|failed|rejected
  */
 #[Fillable([
     'reference_id', 'partner_id', 'bank_account_id',
-    'channel_code', 'channel_category', 'account_number_last4', 'account_holder_name',
+    'channel_code', 'channel_category', 'account_number_last4', 'account_number_encrypted', 'account_holder_name',
     'amount', 'fee', 'net_amount', 'status', 'failure_reason',
     'xendit_disbursement_id', 'xendit_idempotency_key', 'xendit_response',
-    'idempotency_key', 'processed_at',
+    'idempotency_key', 'reviewed_by', 'reviewed_at', 'processed_at',
 ])]
 class Withdrawal extends Model
 {
@@ -29,6 +30,7 @@ class Withdrawal extends Model
             'fee' => 'integer',
             'net_amount' => 'integer',
             'xendit_response' => 'array',
+            'reviewed_at' => 'datetime',
             'processed_at' => 'datetime',
         ];
     }
@@ -63,6 +65,12 @@ class Withdrawal extends Model
         return $this->belongsTo(PartnerBankAccount::class, 'bank_account_id');
     }
 
+    /** @return BelongsTo<User, $this> */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
     public function isSucceeded(): bool
     {
         return $this->status === 'succeeded';
@@ -70,11 +78,24 @@ class Withdrawal extends Model
 
     public function isFailed(): bool
     {
-        return $this->status === 'failed';
+        return in_array($this->status, ['failed', 'rejected'], true);
     }
 
     public function isPending(): bool
     {
         return in_array($this->status, ['submitted', 'processing'], true);
+    }
+
+    public function decryptAccountNumber(): ?string
+    {
+        if (! $this->account_number_encrypted) {
+            return null;
+        }
+
+        try {
+            return Crypt::decryptString($this->account_number_encrypted);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

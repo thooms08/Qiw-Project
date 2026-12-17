@@ -305,7 +305,7 @@ export default function SearchPage() {
               <section className="rounded-2xl bg-canvas p-4 shadow-sm sm:p-5">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-bold text-ink-900">Jenis layanan di QIW</p>
-                  <Link to="/katalog" className="text-sm font-semibold text-link hover:underline">
+                  <Link to="/beranda/katalog" className="text-sm font-semibold text-link hover:underline">
                     Buka katalog
                   </Link>
                 </div>
@@ -313,7 +313,7 @@ export default function SearchPage() {
                   {suggestions.map((type) => (
                     <Link
                       key={type.slug}
-                      to={`/katalog?type=${type.slug}`}
+                      to={`/beranda/katalog?type=${type.slug}`}
                       className="group flex items-center justify-between rounded-xl bg-surface px-4 py-3 text-sm font-semibold text-ink-900 transition-all hover:-translate-y-0.5 hover:bg-link-light hover:text-link-dark active:scale-[0.98]"
                     >
                       <span>{type.name}</span>

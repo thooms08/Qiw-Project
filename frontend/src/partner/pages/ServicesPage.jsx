@@ -96,6 +96,7 @@ function PhotoManager({ service, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
+  const [inputKey, setInputKey] = useState(0);
 
   useEffect(() => {
     setPhotos(service.photos ?? []);
@@ -103,10 +104,13 @@ function PhotoManager({ service, onChanged }) {
 
   const handleFiles = async (e) => {
     const picked = e.target.files;
-    e.target.value = '';
     if (!picked?.length) return;
 
-    const { valid, error: validationErr } = validatePhotoFiles(picked, photos.length);
+    const fileArr = Array.from(picked);
+    // Reset input dengan key agar bisa pilih file yang sama lagi
+    setInputKey((k) => k + 1);
+
+    const { valid, error: validationErr } = validatePhotoFiles(fileArr, photos.length);
     setError(validationErr);
     if (!valid.length) return;
 
@@ -209,6 +213,7 @@ function PhotoManager({ service, onChanged }) {
       </div>
 
       <input
+        key={inputKey}
         ref={inputRef}
         type="file"
         multiple
@@ -247,6 +252,7 @@ function ServiceForm({ initial, registeredServiceType, onSave, onCancel }) {
   });
   // Foto yang dipilih sebelum submit (hanya mode buat baru): [{ id, file, preview }]
   const [pendingPhotos, setPendingPhotos] = useState([]);
+  const [photoInputKey, setPhotoInputKey] = useState(0); // reset input file tiap kali selesai
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [generalErr, setGeneralErr] = useState('');
@@ -275,10 +281,16 @@ function ServiceForm({ initial, registeredServiceType, onSave, onCancel }) {
 
   const handlePickPendingPhotos = (e) => {
     const picked = e.target.files;
-    e.target.value = '';
     if (!picked?.length) return;
 
-    const { valid, error: photoErr } = validatePhotoFiles(picked, pendingPhotos.length);
+    // Ambil file ke array dulu sebelum reset input,
+    // karena reset value bisa membatalkan referensi FileList di beberapa browser
+    const fileArr = Array.from(picked);
+
+    // Reset input agar browser bisa pilih file yang sama lagi di percobaan berikutnya
+    setPhotoInputKey((k) => k + 1);
+
+    const { valid, error: photoErr } = validatePhotoFiles(fileArr, pendingPhotos.length);
     setErrors((p) => ({ ...p, photos: photoErr || undefined }));
     if (!valid.length) return;
 
@@ -332,7 +344,7 @@ function ServiceForm({ initial, registeredServiceType, onSave, onCancel }) {
     if (!form.price_amount || Number.isNaN(price)) e.price_amount = 'Tarif wajib diisi.';
     else if (price < 1000) e.price_amount = 'Tarif minimal Rp 1.000.';
     const dur = parseInt(form.min_duration, 10);
-    if (!form.min_duration || Number.isNaN(dur) || dur < 1) e.min_duration = 'Durasi minimum minimal 1.';
+    if (!form.min_duration || Number.isNaN(dur) || dur < 1) e.min_duration = 'Durasi awal pengerjaan minimal 1.';
     return e;
   };
 
@@ -464,7 +476,7 @@ function ServiceForm({ initial, registeredServiceType, onSave, onCancel }) {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field id="svc-min-dur" label="Durasi minimum *" error={errors.min_duration}>
+        <Field id="svc-min-dur" label="Durasi awal pengerjaan *" error={errors.min_duration}>
           <input
             id="svc-min-dur"
             ref={fieldRefs.min_duration}
@@ -475,6 +487,9 @@ function ServiceForm({ initial, registeredServiceType, onSave, onCancel }) {
             aria-invalid={errors.min_duration ? 'true' : undefined}
             className={inputCls(errors.min_duration)}
           />
+          <p className="mt-1 text-xs text-ink-500">
+            Durasi awal dan tarif ini menjadi dasar biaya pesanan Customer.
+          </p>
         </Field>
         <Field id="svc-area" label="Area layanan" error={errors.area}>
           <input
@@ -550,6 +565,7 @@ function ServiceForm({ initial, registeredServiceType, onSave, onCancel }) {
           </div>
 
           <input
+            key={photoInputKey}
             ref={photoInputRef}
             type="file"
             multiple

@@ -1,24 +1,30 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { Eye } from 'lucide-react';
 import {
   getAdminRefundDetailRequest,
   getAdminRefundsRequest,
   markRefundDoneRequest,
+  rejectAdminRefundRequest,
 } from '../api';
 import AdminStatusBadge from '../components/AdminStatusBadge';
 import Alert from '../../../components/ui/Alert';
 import Button from '../../../components/ui/Button';
 import { formatRupiah, formatWibDateTime } from '../../../lib/format';
+import { useAuth } from '../../auth/AuthContext';
+import { getEcho } from '../../../lib/echo';
 
 const STATUS_TABS = [
   { key: 'manual', label: 'Perlu Proses Manual' },
   { key: 'succeeded', label: 'Selesai' },
   { key: 'failed', label: 'Gagal' },
+  { key: 'rejected', label: 'Ditolak' },
   { key: 'all', label: 'Semua' },
 ];
 
 export default function AdminRefundsPage() {
+  const { user } = useAuth();
+  const { refreshPendingCounts } = useOutletContext();
   const [searchParams, setSearchParams] = useSearchParams();
   const status = searchParams.get('status') || 'manual';
 
@@ -37,6 +43,8 @@ export default function AdminRefundsPage() {
   const [actionError, setActionError] = useState('');
   const [referenceValue, setReferenceValue] = useState('');
   const [noteValue, setNoteValue] = useState('');
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   const load = useCallback(() => {
     setLoading(true);
@@ -49,6 +57,19 @@ export default function AdminRefundsPage() {
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setPage(1); }, [status]);
+  useEffect(() => {
+    if (!user?.id) return undefined;
+
+    const channel = getEcho().private(`user.${user.id}`);
+    const refreshOnManualRefund = (notification) => {
+      if (notification.type === 'refund_manual_pending') load();
+    };
+    channel.listen('.UserNotificationCreated', refreshOnManualRefund);
+
+    return () => {
+      channel.stopListening('.UserNotificationCreated', refreshOnManualRefund);
+    };
+  }, [user?.id, load]);
 
   const setStatus = (s) => {
     setSearchParams((prev) => {
@@ -60,6 +81,7 @@ export default function AdminRefundsPage() {
 
   const openDetail = async (id) => {
     setSelectedId(id);
+    setMarkDoneOpen(false);
     setDetail(null);
     setDetailError('');
     setDetailLoading(true);
@@ -71,6 +93,13 @@ export default function AdminRefundsPage() {
     } finally {
       setDetailLoading(false);
     }
+  };
+
+  const openConfirmation = async (id) => {
+    setReferenceValue('');
+    setNoteValue('');
+    await openDetail(id);
+    setMarkDoneOpen(true);
   };
 
   const handleMarkDone = async (e) => {
@@ -88,8 +117,10 @@ export default function AdminRefundsPage() {
       setDetail(null);
       setReferenceValue('');
       setNoteValue('');
+      setMarkDoneOpen(false);
       setToast('Refund manual berhasil ditandai selesai.');
       load();
+      refreshPendingCounts();
     } catch (err) {
       setActionError(
         err.response?.data?.errors?.admin_reference?.[0] ??
@@ -99,6 +130,46 @@ export default function AdminRefundsPage() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleReject = async (e) => {
+    e.preventDefault();
+    if (!rejectTarget) return;
+    if (rejectReason.trim().length < 3) {
+      setActionError('Alasan penolakan wajib diisi minimal 3 karakter.');
+      return;
+    }
+
+    setSubmitting(true);
+    setActionError('');
+    try {
+      await rejectAdminRefundRequest(rejectTarget.id, rejectReason.trim());
+      setRejectTarget(null);
+      setRejectReason('');
+      setSelectedId(null);
+      setDetail(null);
+      setMarkDoneOpen(false);
+      setToast('Refund ditolak dan alasan telah dikirim kepada Customer.');
+      load();
+      refreshPendingCounts();
+    } catch (err) {
+      setActionError(
+        err.response?.data?.errors?.reason?.[0] ??
+          err.response?.data?.message ??
+          'Gagal menolak refund.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openRejection = (refund) => {
+    setSelectedId(null);
+    setDetail(null);
+    setMarkDoneOpen(false);
+    setRejectTarget(refund);
+    setRejectReason('');
+    setActionError('');
   };
 
   return (
@@ -159,7 +230,7 @@ export default function AdminRefundsPage() {
                   <th className="px-4 py-3">Metode</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Dibuat</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
+                  <th className="sticky right-0 bg-canvas px-4 py-3 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -178,19 +249,47 @@ export default function AdminRefundsPage() {
                       {refund.order?.payment_method === 'xendit' ? 'Xendit' : 'Tunai'}
                     </td>
                     <td className="px-4 py-3">
-                      <AdminStatusBadge status={refund.status} />
+                      <AdminStatusBadge
+                        status={refund.status}
+                        labelOverride={refund.status === 'rejected' ? 'Ditolak Admin' : undefined}
+                      />
+                      {refund.rejection_reason && (
+                        <p className="mt-1 max-w-xs text-xs text-danger">{refund.rejection_reason}</p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-ink-500">
                       {formatWibDateTime(refund.created_at)}
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <Button
-                        variant="ghost"
-                        className="h-8 gap-1 px-2.5 text-xs"
-                        onClick={() => openDetail(refund.id)}
-                      >
-                        <Eye size={14} /> Detail
-                      </Button>
+                    <td className="sticky right-0 bg-canvas px-4 py-3 text-right">
+                      <div className="flex min-w-56 justify-end gap-1.5">
+                        <Button
+                          variant="ghost"
+                          className="h-8 gap-1 px-2.5 text-xs"
+                          onClick={() => openDetail(refund.id)}
+                        >
+                          <Eye size={14} /> Detail
+                        </Button>
+                        {refund.status === 'manual' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openConfirmation(refund.id)}
+                              disabled={submitting}
+                              className="rounded-lg bg-green-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-green-700 disabled:opacity-50"
+                            >
+                              Konfirmasi
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openRejection(refund)}
+                              disabled={submitting}
+                              className="rounded-lg bg-brand-light px-2.5 py-1.5 text-xs font-bold text-danger hover:bg-red-100 disabled:opacity-50"
+                            >
+                              Tolak
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -216,7 +315,12 @@ export default function AdminRefundsPage() {
       {selectedId !== null && (
         <div
           className="fixed inset-0 z-40 flex items-end justify-center bg-ink-900/45 sm:items-center sm:p-4"
-          onClick={() => !submitting && setSelectedId(null)}
+          onClick={() => {
+            if (!submitting) {
+              setSelectedId(null);
+              setMarkDoneOpen(false);
+            }
+          }}
         >
           <div
             className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-canvas shadow-float sm:rounded-2xl"
@@ -224,7 +328,16 @@ export default function AdminRefundsPage() {
           >
             <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
               <h2 className="text-base font-extrabold text-ink-900">Detail Refund</h2>
-              <button type="button" onClick={() => setSelectedId(null)} className="text-xs font-semibold text-ink-500 hover:text-ink-900">Tutup</button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedId(null);
+                  setMarkDoneOpen(false);
+                }}
+                className="text-xs font-semibold text-ink-500 hover:text-ink-900"
+              >
+                Tutup
+              </button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-5">
@@ -270,6 +383,17 @@ export default function AdminRefundsPage() {
                     </div>
                   )}
 
+                  {detail.rejection_reason && (
+                    <Alert variant="error">
+                      Refund ditolak Admin: {detail.rejection_reason}
+                    </Alert>
+                  )}
+                  {detail.failure_reason && (
+                    <Alert variant="warning">
+                      {detail.failure_reason}
+                    </Alert>
+                  )}
+
                   {detail.status === 'manual' && (
                     <Alert variant="warning">
                       Proses pengembalian dana ini secara manual melalui dashboard Xendit atau rekening bank, lalu tandai selesai di bawah.
@@ -282,13 +406,22 @@ export default function AdminRefundsPage() {
             {detail?.status === 'manual' && (
               <div className="border-t border-line p-4">
                 {!markDoneOpen ? (
-                  <Button
-                    variant="primary"
-                    className="w-full"
-                    onClick={() => { setActionError(''); setMarkDoneOpen(true); }}
-                  >
-                    Tandai Selesai Diproses Manual
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="primary"
+                      className="flex-1"
+                      onClick={() => { setActionError(''); setMarkDoneOpen(true); }}
+                    >
+                      Konfirmasi Refund
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="flex-1"
+                      onClick={() => openRejection(detail)}
+                    >
+                      Tolak Refund
+                    </Button>
+                  </div>
                 ) : (
                   <form onSubmit={handleMarkDone} className="flex flex-col gap-3">
                     <div>
@@ -336,6 +469,58 @@ export default function AdminRefundsPage() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {rejectTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/55 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !submitting) setRejectTarget(null);
+          }}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="refund-reject-title"
+            onSubmit={handleReject}
+            className="w-full max-w-md rounded-2xl bg-canvas p-5 shadow-float"
+          >
+            <h2 id="refund-reject-title" className="text-lg font-extrabold text-ink-900">
+              Tolak refund manual
+            </h2>
+            <p className="mt-1 text-sm text-ink-500">
+              Refund pesanan {rejectTarget.order?.code ?? '-'} sebesar {formatRupiah(rejectTarget.amount)} akan ditolak. Customer akan menerima alasan ini.
+            </p>
+            <textarea
+              required
+              minLength={3}
+              maxLength={500}
+              value={rejectReason}
+              onChange={(event) => setRejectReason(event.target.value)}
+              className="mt-4 min-h-28 w-full rounded-btn border border-line bg-surface p-3 text-sm text-ink-900 focus:border-link focus:outline-none"
+              placeholder="Tuliskan alasan penolakan..."
+            />
+            {actionError && <Alert variant="error" className="mt-3">{actionError}</Alert>}
+            <div className="mt-4 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={submitting}
+                onClick={() => setRejectTarget(null)}
+              >
+                Batal
+              </Button>
+              <button
+                type="submit"
+                disabled={submitting || rejectReason.trim().length < 3}
+                className="rounded-btn bg-danger px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+              >
+                {submitting ? 'Memproses...' : 'Tolak refund'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

@@ -63,10 +63,7 @@ class ReconcilePaymentsCommand extends Command
                     ]);
 
                     $locked->update(['payment_status' => 'paid']);
-
-                    if ($locked->status === 'waiting_payment') {
-                        $stateService->transition($locked, 'waiting_confirmation', null, 'payment_received');
-                    }
+                    $stateService->reconcilePaidPayment($locked);
                 });
 
                 $reconciled++;

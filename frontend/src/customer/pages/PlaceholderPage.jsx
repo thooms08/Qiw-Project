@@ -27,7 +27,7 @@ export default function PlaceholderPage() {
           Riwayat pemesanan akan tampil di sini. Kamu bisa memesan atau berkonsultasi langsung lewat katalog.
         </p>
         <Link
-          to="/katalog"
+          to="/beranda/katalog"
           className="mt-5 inline-flex h-12 items-center justify-center gap-2 rounded-btn bg-brand px-6 text-sm font-semibold text-white transition-all hover:bg-brand-hover active:scale-95"
         >
           <BookOpen size={17} strokeWidth={2} aria-hidden="true" />

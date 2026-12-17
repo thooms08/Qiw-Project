@@ -25,6 +25,9 @@ function QuestionField({ question, value, onChange }) {
           className={baseClass}
           placeholder={unit ? `Angka dalam ${unit}` : ''}
         />
+        {key === 'experience_years' && (
+          <p className="text-xs text-ink-500">Isi 0 jika belum memiliki pengalaman kerja.</p>
+        )}
       </div>
     );
   }
@@ -163,10 +166,29 @@ export default function Step5Physical({ registration, onNext, onBack }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const experienceYears = answers.experience_years;
+    const parsedExperienceYears = Number(experienceYears);
+    if (
+      experienceYears === undefined
+      || experienceYears === null
+      || experienceYears === ''
+      || !Number.isInteger(parsedExperienceYears)
+      || parsedExperienceYears < 0
+      || parsedExperienceYears > 65535
+    ) {
+      setGeneralError('Isi pengalaman kerja dalam tahun. Masukkan 0 jika belum memiliki pengalaman.');
+      return;
+    }
+
     setSaving(true);
     setGeneralError('');
     try {
-      await onNext({ physical_answers: answers });
+      await onNext({
+        physical_answers: {
+          ...answers,
+          experience_years: parsedExperienceYears,
+        },
+      });
     } catch {
       setGeneralError('Gagal menyimpan. Coba lagi.');
     } finally {
@@ -195,7 +217,7 @@ export default function Step5Physical({ registration, onNext, onBack }) {
         </div>
       ) : (
         <div className="flex flex-col gap-5">
-          {questions.map((q) => (
+          {questions.filter((q) => q.key !== 'experience_years').map((q) => (
             <QuestionField
               key={q.key}
               question={q}
@@ -203,8 +225,21 @@ export default function Step5Physical({ registration, onNext, onBack }) {
               onChange={(v) => setAnswer(q.key, v)}
             />
           ))}
+          {!questions.some((q) => q.key === 'experience_years') && (
+            <QuestionField
+              question={{
+                key: 'experience_years',
+                label: 'Pengalaman kerja',
+                type: 'number',
+                unit: 'tahun',
+                required: true,
+              }}
+              value={answers.experience_years}
+              onChange={(value) => setAnswer('experience_years', value)}
+            />
+          )}
           {questions.length === 0 && (
-            <p className="text-sm text-ink-500">Tidak ada pertanyaan khusus untuk jenis ini.</p>
+            <p className="text-sm text-ink-500">Tidak ada pertanyaan keahlian tambahan untuk jenis ini.</p>
           )}
         </div>
       )}

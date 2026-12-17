@@ -75,7 +75,6 @@ class ServiceDetailController extends Controller
                 'name' => $partner->name,
                 'photo' => $profile->photo_url,
                 'bio' => $profile->bio,
-                'address' => $profile->address,
                 'city' => $profile->city,
                 'is_verified' => $profile->isVerified(),
                 'completed_jobs' => $profile->completed_jobs,

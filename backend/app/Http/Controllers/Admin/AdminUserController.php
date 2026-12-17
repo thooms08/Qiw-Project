@@ -93,7 +93,7 @@ class AdminUserController extends Controller
         $activeOrderCount = Order::where(
             $user->role === Role::Customer ? 'customer_id' : 'partner_id',
             $user->id
-        )->whereIn('status', ['waiting_payment', 'waiting_confirmation', 'on_the_way', 'in_progress'])->count();
+        )->whereIn('status', ['waiting_payment', 'waiting_confirmation', 'on_the_way', 'partner_arrived', 'waiting_duration_approval', 'in_progress'])->count();
 
         return response()->json([
             'user' => array_merge($this->formatUser($user), [
@@ -139,7 +139,7 @@ class AdminUserController extends Controller
             $activeOrderCount = Order::where(
                 $user->role === Role::Customer ? 'customer_id' : 'partner_id',
                 $user->id
-            )->whereIn('status', ['waiting_payment', 'waiting_confirmation', 'on_the_way', 'in_progress'])->count();
+            )->whereIn('status', ['waiting_payment', 'waiting_confirmation', 'on_the_way', 'partner_arrived', 'waiting_duration_approval', 'in_progress'])->count();
 
             $user->update([
                 'is_suspended' => true,

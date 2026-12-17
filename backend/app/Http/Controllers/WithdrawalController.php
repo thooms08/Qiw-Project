@@ -2,26 +2,29 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Role;
 use App\Models\AppSetting;
 use App\Models\PartnerBankAccount;
 use App\Models\PartnerLedger;
+use App\Models\User;
+use App\Models\UserNotification;
 use App\Models\Withdrawal;
-use App\Services\XenditService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
- * Penarikan saldo Mitra ke rekening bank / e-wallet via Xendit Disbursement.
+ * Pengajuan penarikan saldo Mitra ke rekening bank / e-wallet.
  *
  * Alur:
- * 1. Mitra ajukan penarikan → entri debit "hold" di ledger
- * 2. Backend kirim ke Xendit Disbursement API
- * 3. Webhook (atau pengecekan status) konfirmasi → update status
- * 4. Bila gagal → entri kredit pembalik di ledger
+ * 1. Mitra ajukan penarikan → saldo ditahan dan Admin diberi notifikasi
+ * 2. Admin menyetujui di sistem dan memproses transfer secara manual di Xendit
+ * 3. Admin menandai transfer selesai; bila ditolak, saldo dikembalikan
  */
 class WithdrawalController extends Controller
 {
@@ -85,7 +88,7 @@ class WithdrawalController extends Controller
     /**
      * Ajukan penarikan saldo.
      */
-    public function store(Request $request, XenditService $xendit): JsonResponse
+    public function store(Request $request): JsonResponse
     {
         // Rate limit: maks 3 ajuan penarikan per jam
         if (RateLimiter::tooManyAttempts('withdrawal:'.$request->user()->id, 3)) {
@@ -128,7 +131,12 @@ class WithdrawalController extends Controller
 
         RateLimiter::hit('withdrawal:'.$partner->id, 3600);
 
-        return DB::transaction(function () use ($partner, $account, $validated, $minAmount, $xendit) {
+        $withdrawal = DB::transaction(function () use ($partner, $account, $validated, $minAmount) {
+            User::whereKey($partner->id)->lockForUpdate()->firstOrFail();
+            $account = PartnerBankAccount::where('user_id', $partner->id)
+                ->lockForUpdate()
+                ->findOrFail($account->id);
+
             // Kunci baris agar tidak ada race condition dengan penarikan lain
             $currentBalance = (int) PartnerLedger::where('partner_id', $partner->id)
                 ->lockForUpdate()
@@ -152,7 +160,7 @@ class WithdrawalController extends Controller
                 ->first();
             if ($existing) {
                 return response()->json([
-                    'message' => 'Masih ada penarikan yang sedang diproses. Tunggu hingga selesai.',
+                    'message' => 'Masih ada penarikan yang menunggu persetujuan atau sedang diproses.',
                     'pending_reference_id' => $existing->reference_id,
                 ], 422);
             }
@@ -176,6 +184,7 @@ class WithdrawalController extends Controller
                 'channel_code' => $account->channel_code,
                 'channel_category' => $account->channel_category,
                 'account_number_last4' => $account->account_number_last4,
+                'account_number_encrypted' => $account->account_number_encrypted,
                 'account_holder_name' => $account->account_holder_name,
                 'amount' => $validated['amount'],
                 'fee' => 0,
@@ -185,54 +194,29 @@ class WithdrawalController extends Controller
                 'idempotency_key' => $idempotencyKey,
             ]);
 
-            // Kirim ke Xendit Disbursement API
-            try {
-                $accountNumber = $account->decryptAccountNumber();
-                $result = $xendit->createDisbursement([
-                    'external_id' => $withdrawal->reference_id,
-                    'amount' => $validated['amount'],
-                    'bank_code' => $account->channel_code,
-                    'account_holder_name' => $account->account_holder_name,
-                    'account_number' => $accountNumber,
-                    'description' => "Penarikan saldo QIW - {$partner->displayName()} - {$withdrawal->reference_id}",
-                    'idempotency_key' => $xenditKey,
-                ]);
-
-                $withdrawal->update([
-                    'status' => 'processing',
-                    'xendit_disbursement_id' => $result['id'] ?? null,
-                    'xendit_response' => $result,
-                    'processed_at' => now(),
-                ]);
-            } catch (\RuntimeException $e) {
-                // Penarikan gagal — kembalikan saldo ke ledger
-                PartnerLedger::addEntry(
-                    partnerId: $partner->id,
-                    orderId: null,
-                    type: 'withdrawal_reversal',
-                    amount: $validated['amount'],
-                    description: 'Pembalikan penarikan (gagal: '.$e->getMessage().')',
-                    idempotencyKey: 'rev_'.$idempotencyKey,
-                );
-
-                $withdrawal->update([
-                    'status' => 'failed',
-                    'failure_reason' => $this->safeFailureMessage($e->getMessage()),
-                ]);
-
-                return response()->json([
-                    'message' => 'Penarikan gagal: '.$this->safeFailureMessage($e->getMessage()),
-                    'reference_id' => $withdrawal->reference_id,
-                ], 502);
-            }
-
-            return response()->json([
-                'message' => 'Penarikan diajukan dan sedang diproses.',
-                'reference_id' => $withdrawal->reference_id,
-                'status' => $withdrawal->status,
-                'amount' => $withdrawal->amount,
-            ], 201);
+            return $withdrawal;
         });
+
+        if ($withdrawal instanceof JsonResponse) {
+            return $withdrawal;
+        }
+
+        foreach (User::where('role', Role::Admin->value)->pluck('id') as $adminId) {
+            $this->sendWithdrawalNotification(
+                (int) $adminId,
+                'withdrawal_submitted',
+                'Pengajuan penarikan baru',
+                "Mitra {$partner->displayName()} mengajukan penarikan Rp ".number_format($withdrawal->amount, 0, ',', '.').'.',
+                ['withdrawal_id' => $withdrawal->id, 'reference_id' => $withdrawal->reference_id],
+            );
+        }
+
+        return response()->json([
+            'message' => 'Pengajuan penarikan berhasil dikirim dan menunggu persetujuan Admin.',
+            'reference_id' => $withdrawal->reference_id,
+            'status' => $withdrawal->status,
+            'amount' => $withdrawal->amount,
+        ], 201);
     }
 
     /**
@@ -242,7 +226,9 @@ class WithdrawalController extends Controller
     public function webhook(Request $request): JsonResponse
     {
         $token = $request->header('X-CALLBACK-TOKEN');
-        if (! hash_equals((string) config('xendit.callback_token', ''), (string) $token)) {
+        $expectedToken = (string) config('xendit.callback_token', '');
+
+        if ($expectedToken === '' || $token === null || ! hash_equals($expectedToken, (string) $token)) {
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
 
@@ -258,16 +244,16 @@ class WithdrawalController extends Controller
             return response()->json(['received' => true]);
         }
 
-        // Idempoten: skip bila status sudah final
-        if (in_array($withdrawal->status, ['succeeded', 'failed'], true)) {
-            return response()->json(['received' => true]);
-        }
-
         $xenditStatus = strtoupper($payload['status'] ?? '');
 
-        DB::transaction(function () use ($withdrawal, $xenditStatus, $payload) {
+        $updated = DB::transaction(function () use ($withdrawal, $xenditStatus, $payload) {
+            $lockedWithdrawal = Withdrawal::whereKey($withdrawal->id)->lockForUpdate()->first();
+            if (! $lockedWithdrawal || in_array($lockedWithdrawal->status, ['succeeded', 'failed', 'rejected'], true)) {
+                return null;
+            }
+
             if ($xenditStatus === 'COMPLETED') {
-                $withdrawal->update([
+                $lockedWithdrawal->update([
                     'status' => 'succeeded',
                     'xendit_response' => $payload,
                     'processed_at' => now(),
@@ -275,33 +261,61 @@ class WithdrawalController extends Controller
 
                 // Lepas hold dari ledger: ganti withdrawal_hold menjadi withdrawal final
                 PartnerLedger::addEntry(
-                    partnerId: $withdrawal->partner_id,
+                    partnerId: $lockedWithdrawal->partner_id,
                     orderId: null,
                     type: 'withdrawal',
                     amount: 0, // sudah dipotong saat hold, entri ini hanya penanda
-                    description: "Penarikan berhasil ({$withdrawal->reference_id})",
-                    idempotencyKey: 'done_'.$withdrawal->idempotency_key,
+                    description: "Penarikan berhasil ({$lockedWithdrawal->reference_id})",
+                    idempotencyKey: 'done_'.$lockedWithdrawal->idempotency_key,
                 );
+
+                return [
+                    'partner_id' => $lockedWithdrawal->partner_id,
+                    'reference_id' => $lockedWithdrawal->reference_id,
+                    'status' => 'succeeded',
+                    'message' => "Penarikan {$lockedWithdrawal->reference_id} berhasil dikirim ke rekening.",
+                ];
             } elseif (in_array($xenditStatus, ['FAILED', 'CANCELLED'], true)) {
                 $reason = $payload['failure_code'] ?? ($payload['failure_reason'] ?? 'FAILED');
 
-                $withdrawal->update([
+                $failureReason = $this->safeFailureMessage($reason);
+                $lockedWithdrawal->update([
                     'status' => 'failed',
-                    'failure_reason' => $this->safeFailureMessage($reason),
+                    'failure_reason' => $failureReason,
                     'xendit_response' => $payload,
+                    'processed_at' => now(),
                 ]);
 
                 // Kembalikan saldo yang ditahan
                 PartnerLedger::addEntry(
-                    partnerId: $withdrawal->partner_id,
+                    partnerId: $lockedWithdrawal->partner_id,
                     orderId: null,
                     type: 'withdrawal_reversal',
-                    amount: $withdrawal->amount,
-                    description: "Pembalikan penarikan gagal ({$withdrawal->reference_id})",
-                    idempotencyKey: 'whrev_'.$withdrawal->idempotency_key,
+                    amount: $lockedWithdrawal->amount,
+                    description: "Pembalikan penarikan gagal ({$lockedWithdrawal->reference_id})",
+                    idempotencyKey: 'whrev_'.$lockedWithdrawal->idempotency_key,
                 );
+
+                return [
+                    'partner_id' => $lockedWithdrawal->partner_id,
+                    'reference_id' => $lockedWithdrawal->reference_id,
+                    'status' => 'failed',
+                    'message' => "Penarikan {$lockedWithdrawal->reference_id} gagal: {$failureReason} Saldo telah dikembalikan.",
+                ];
             }
+
+            return null;
         });
+
+        if ($updated) {
+            $this->sendWithdrawalNotification(
+                $updated['partner_id'],
+                'withdrawal_'.$updated['status'],
+                $updated['status'] === 'succeeded' ? 'Penarikan berhasil' : 'Penarikan gagal',
+                $updated['message'],
+                ['withdrawal_id' => $withdrawal->id, 'reference_id' => $updated['reference_id'], 'status' => $updated['status']],
+            );
+        }
 
         return response()->json(['received' => true]);
     }
@@ -317,6 +331,10 @@ class WithdrawalController extends Controller
         ?Withdrawal $pending,
     ): ?string {
         if ($pending) {
+            if ($pending->status === 'submitted') {
+                return "Penarikan {$pending->reference_id} menunggu persetujuan Admin.";
+            }
+
             return "Ada penarikan yang sedang diproses ({$pending->reference_id}). Tunggu hingga selesai.";
         }
         if ($cashCommissionOwed > 0) {
@@ -347,5 +365,23 @@ class WithdrawalController extends Controller
         }
 
         return 'Penarikan tidak dapat diproses saat ini. Coba lagi nanti.';
+    }
+
+    /**
+     * Simpan notifikasi walau pengiriman realtime gagal; notifikasi in-app tetap tersedia.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function sendWithdrawalNotification(int $userId, string $type, string $title, string $message, array $data): void
+    {
+        try {
+            UserNotification::sendTo($userId, $type, $title, $message, $data);
+        } catch (Throwable $e) {
+            Log::warning('Withdrawal notification could not be created', [
+                'user_id' => $userId,
+                'type' => $type,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 }
