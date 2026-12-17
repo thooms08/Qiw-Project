@@ -1,10 +1,10 @@
-# QIW
+# QIW - Qualified Instant Workers
 
 <p align="center">
   <img src="frontend/public/logo.png" alt="Logo QIW" width="160" />
 </p>
 
-QIW adalah platform pemesanan layanan harian yang menghubungkan pelanggan dengan Mitra terverifikasi. Aplikasi menyediakan katalog layanan, pemesanan dan pembayaran, chat, perjalanan pesanan, ulasan, serta dashboard operasional untuk Mitra dan Admin.
+Qualified Instant Workers atau yang disingkat QIW adalah platform pemesanan layanan harian yang menghubungkan pelanggan dengan Mitra terverifikasi. Aplikasi menyediakan katalog layanan, pemesanan dan pembayaran, chat, perjalanan pesanan, ulasan, serta dashboard operasional untuk Mitra dan Admin.
 
 ## Struktur Proyek
 
@@ -27,7 +27,6 @@ QIW adalah platform pemesanan layanan harian yang menghubungkan pelanggan dengan
 │       ├── partner/         # Dashboard dan fitur Mitra
 │       └── pages/           # Landing page
 ├── DEPLOY-PRODUCTION.md     # Panduan deploy qiw.biz.id
-└── SECURITY_AUDIT_REPORT.md # Laporan audit keamanan
 ```
 
 ## Teknologi
@@ -54,9 +53,7 @@ Menjalankan `php artisan db:seed` menggunakan `DatabaseSeeder` membuat akun peng
 | Mitra | Slamet Riyadi | `slamet@qiw.test` | `password` |
 | Mitra | Dewi Lestari | `dewi@qiw.test` | `password` |
 
-Saat ini `DatabaseSeeder` tidak membuat akun Customer. `ChatSeeder` dapat mengisi percakapan jika akun Customer yang dirujuknya sudah tersedia, tetapi akun tersebut bukan dibuat oleh seeder utama.
-
-> **Penting:** akun dan password ini hanya untuk pengembangan lokal. Jangan jalankan seeder dummy pada database produksi dan jangan gunakan kredensial tersebut pada server publik.
+`DatabaseSeeder` juga menyiapkan kategori/jenis layanan dan pertanyaan pendaftaran Mitra sebagai data referensi yang dibutuhkan aplikasi. Seeder utama tidak membuat akun Customer, percakapan, ulasan dummy, saldo, atau penarikan.
 
 ## Menjalankan Secara Lokal
 
