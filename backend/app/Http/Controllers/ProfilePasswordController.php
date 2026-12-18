@@ -15,6 +15,27 @@ use Illuminate\Validation\Rules\Password;
  */
 class ProfilePasswordController extends Controller
 {
+    public function verifyCurrent(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'string'],
+        ]);
+        $user = $request->user();
+        $throttleKey = 'password-verify:'.$user->id;
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 20)) {
+            return response()->json([
+                'message' => 'Terlalu banyak pemeriksaan password. Tunggu sebentar.',
+            ], 429);
+        }
+
+        RateLimiter::hit($throttleKey, 60);
+
+        return response()->json([
+            'valid' => $user->has_password && Hash::check($validated['current_password'], $user->password),
+        ]);
+    }
+
     /**
      * Buat password pertama untuk akun yang daftar lewat Google (tanpa password lama).
      */

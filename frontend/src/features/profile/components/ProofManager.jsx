@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
 import {
   BadgeCheck,
   Clock,
@@ -11,25 +11,56 @@ import {
   Video,
   X,
   XCircle,
-} from 'lucide-react';
-import { deleteProofRequest, getProofsRequest, uploadProofRequest } from '../api';
-import Alert from '../../../components/ui/Alert';
+} from "lucide-react";
+import {
+  deleteProofRequest,
+  getProofsRequest,
+  uploadProofRequest,
+} from "../api";
+import Alert from "../../../components/ui/Alert";
 
 const KIND_META = {
-  proof_photo: { label: 'Foto bukti', icon: Image, accept: 'image/jpeg,image/png,image/webp', hint: 'JPG, PNG, WebP - maks. 5 MB' },
-  proof_video: { label: 'Video bukti', icon: Video, accept: 'video/mp4,video/webm,video/quicktime,video/x-msvideo', hint: 'MP4, WebM, MOV - maks. 60 MB, min. 15 detik' },
-  certificate: { label: 'Sertifikasi', icon: FileText, accept: 'image/jpeg,image/png,image/webp,application/pdf', hint: 'JPG, PNG, WebP, PDF - maks. 5 MB' },
+  proof_photo: {
+    label: "Foto bukti",
+    icon: Image,
+    accept: "image/jpeg,image/png,image/webp",
+    hint: "JPG, PNG, WebP - maks. 5 MB",
+  },
+  proof_video: {
+    label: "Video bukti",
+    icon: Video,
+    accept: "video/mp4,video/webm,video/quicktime,video/x-msvideo",
+    hint: "MP4, WebM, MOV - maks. 60 MB, min. 15 detik",
+  },
+  certificate: {
+    label: "Sertifikasi",
+    icon: FileText,
+    accept: "image/jpeg,image/png,image/webp,application/pdf",
+    hint: "JPG, PNG, WebP, PDF - maks. 5 MB",
+  },
 };
 
 const STATUS_CFG = {
-  pending: { label: 'Menunggu peninjauan', color: 'bg-accent-light text-accent-dark', icon: Clock },
-  approved: { label: 'Disetujui', color: 'bg-success/10 text-success', icon: BadgeCheck },
-  rejected: { label: 'Ditolak', color: 'bg-brand-light text-danger', icon: XCircle },
+  pending: {
+    label: "Menunggu peninjauan",
+    color: "bg-accent-light text-accent-dark",
+    icon: Clock,
+  },
+  approved: {
+    label: "Disetujui",
+    color: "bg-success/10 text-success",
+    icon: BadgeCheck,
+  },
+  rejected: {
+    label: "Ditolak",
+    color: "bg-brand-light text-danger",
+    icon: XCircle,
+  },
 };
 
 function formatBytes(b) {
-  if (b >= 1e6) return (b / 1e6).toFixed(1) + ' MB';
-  return Math.round(b / 1024) + ' KB';
+  if (b >= 1e6) return (b / 1e6).toFixed(1) + " MB";
+  return Math.round(b / 1024) + " KB";
 }
 
 function ProofCard({ proof, onDelete }) {
@@ -44,7 +75,12 @@ function ProofCard({ proof, onDelete }) {
       className="flex items-start gap-3 rounded-2xl bg-surface p-4"
     >
       <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-canvas">
-        <KindIcon size={20} strokeWidth={1.75} className="text-ink-500" aria-hidden="true" />
+        <KindIcon
+          size={20}
+          strokeWidth={1.75}
+          className="text-ink-500"
+          aria-hidden="true"
+        />
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-ink-900">
@@ -52,9 +88,11 @@ function ProofCard({ proof, onDelete }) {
         </p>
         <p className="text-xs text-ink-500">
           {formatBytes(proof.size)}
-          {proof.duration_seconds ? ` - ${proof.duration_seconds} detik` : ''}
+          {proof.duration_seconds ? ` - ${proof.duration_seconds} detik` : ""}
         </p>
-        <span className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${cfg.color}`}>
+        <span
+          className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${cfg.color}`}
+        >
           <StatusIcon size={12} strokeWidth={2} aria-hidden="true" />
           {cfg.label}
         </span>
@@ -79,33 +117,38 @@ function ProofCard({ proof, onDelete }) {
 function UploadSlot({ kind, onUploaded }) {
   const inputRef = useRef(null);
   const [file, setFile] = useState(null);
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState("");
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
   const meta = KIND_META[kind];
 
   const pickFile = (e) => {
     const f = e.target.files?.[0];
-    e.target.value = '';
+    e.target.value = "";
     if (!f) return;
     setFile(f);
-    setError('');
+    setError("");
   };
 
   const submit = async () => {
     if (!file) return;
     setUploading(true);
     setProgress(0);
-    setError('');
+    setError("");
     try {
-      const { proof } = await uploadProofRequest(kind, file, title || undefined, setProgress);
+      const { proof } = await uploadProofRequest(
+        kind,
+        file,
+        title || undefined,
+        setProgress,
+      );
       setFile(null);
-      setTitle('');
+      setTitle("");
       onUploaded?.(proof);
     } catch (err) {
-      setError(err.response?.data?.message ?? 'Gagal mengunggah. Coba lagi.');
+      setError(err.response?.data?.message ?? "Gagal mengunggah. Coba lagi.");
     } finally {
       setUploading(false);
     }
@@ -140,8 +183,14 @@ function UploadSlot({ kind, onUploaded }) {
       {file && (
         <div className="flex flex-col gap-2 rounded-xl bg-surface p-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-sm font-semibold text-ink-900">{file.name}</p>
-            <button type="button" onClick={() => setFile(null)} className="text-ink-500 hover:text-danger">
+            <p className="truncate text-sm font-semibold text-ink-900">
+              {file.name}
+            </p>
+            <button
+              type="button"
+              onClick={() => setFile(null)}
+              className="text-ink-500 hover:text-danger"
+            >
               <X size={15} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
@@ -154,10 +203,18 @@ function UploadSlot({ kind, onUploaded }) {
           />
           {uploading ? (
             <div className="flex items-center gap-2">
-              <Loader2 size={16} className="animate-spin text-link" aria-hidden="true" />
+              <Loader2
+                size={16}
+                className="animate-spin text-link"
+                aria-hidden="true"
+              />
               <div className="flex-1">
                 <div className="h-1.5 overflow-hidden rounded-full bg-line">
-                  <motion.div className="h-full rounded-full bg-link" animate={{ width: `${progress}%` }} transition={{ duration: 0.2 }} />
+                  <motion.div
+                    className="h-full rounded-full bg-link"
+                    animate={{ width: `${progress}%` }}
+                    transition={{ duration: 0.2 }}
+                  />
                 </div>
               </div>
               <span className="text-xs text-ink-500">{progress}%</span>
@@ -173,7 +230,11 @@ function UploadSlot({ kind, onUploaded }) {
           )}
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -185,14 +246,14 @@ function UploadSlot({ kind, onUploaded }) {
 export default function ProofManager({ canAdd = false }) {
   const [proofs, setProofs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [deleteError, setDeleteError] = useState('');
+  const [error, setError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
     setLoading(true);
     getProofsRequest()
       .then(({ proofs: data }) => setProofs(data))
-      .catch(() => setError('Gagal memuat bukti.'))
+      .catch(() => setError("Gagal memuat bukti."))
       .finally(() => setLoading(false));
   }, []);
 
@@ -201,25 +262,27 @@ export default function ProofManager({ canAdd = false }) {
   };
 
   const handleDelete = async (id) => {
-    setDeleteError('');
+    setDeleteError("");
     try {
       await deleteProofRequest(id);
       setProofs((prev) => prev.filter((p) => p.id !== id));
     } catch (err) {
-      setDeleteError(err.response?.data?.message ?? 'Gagal menghapus bukti.');
+      setDeleteError(err.response?.data?.message ?? "Gagal menghapus bukti.");
     }
   };
 
   const grouped = {
-    certificate: proofs.filter((p) => p.kind === 'certificate'),
-    proof_photo: proofs.filter((p) => p.kind === 'proof_photo'),
-    proof_video: proofs.filter((p) => p.kind === 'proof_video'),
+    certificate: proofs.filter((p) => p.kind === "certificate"),
+    proof_photo: proofs.filter((p) => p.kind === "proof_photo"),
+    proof_video: proofs.filter((p) => p.kind === "proof_video"),
   };
 
   if (loading) {
     return (
       <div className="flex flex-col gap-3" aria-busy="true">
-        {[1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-surface" />)}
+        {[1, 2].map((i) => (
+          <div key={i} className="h-20 animate-pulse rounded-2xl bg-surface" />
+        ))}
       </div>
     );
   }
@@ -231,15 +294,20 @@ export default function ProofManager({ canAdd = false }) {
 
       {!canAdd && (
         <div className="rounded-2xl bg-accent-light p-4 text-sm font-semibold text-accent-dark">
-          Pendaftaran kamu masih dalam peninjauan. Pengelolaan bukti tersedia setelah akun disetujui.
+          Pendaftaran kamu masih dalam peninjauan. Pengelolaan bukti tersedia
+          setelah akun disetujui.
         </div>
       )}
 
       {Object.entries(grouped).map(([kind, items]) => (
         <div key={kind} className="flex flex-col gap-3">
-          <p className="text-sm font-bold text-ink-900">{KIND_META[kind]?.label}</p>
+          <p className="text-sm font-bold text-ink-900">
+            {KIND_META[kind]?.label}
+          </p>
           {items.length === 0 && (
-            <p className="text-sm text-ink-500">Belum ada {KIND_META[kind]?.label?.toLowerCase()}.</p>
+            <p className="text-sm text-ink-500">
+              Belum ada {KIND_META[kind]?.label?.toLowerCase()}.
+            </p>
           )}
           {items.map((proof) => (
             <ProofCard key={proof.id} proof={proof} onDelete={handleDelete} />

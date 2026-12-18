@@ -1,16 +1,13 @@
-import { Link, useLocation } from 'react-router-dom';
-import { MessageCircle, Package } from 'lucide-react';
+import { Link, useLocation } from "react-router-dom";
+import { MessageCircle, Package } from "lucide-react";
 
 const TITLES = {
-  '/partner/pesanan': 'Pesanan',
+  "/partner/pesanan": "Pesanan",
 };
 
-/**
- * Halaman menu Pesanan Mitra sebelum modul transaksi penuh aktif.
- */
 export default function PlaceholderPage() {
   const { pathname } = useLocation();
-  const title = TITLES[pathname] ?? 'Pesanan';
+  const title = TITLES[pathname] ?? "Pesanan";
 
   return (
     <div className="mx-auto max-w-2xl px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pt-10">
@@ -22,7 +19,8 @@ export default function PlaceholderPage() {
           {title} segera tersedia
         </h1>
         <p className="mx-auto mt-1.5 max-w-sm text-sm text-ink-500">
-          Pantau pesanan dan permintaan kerja pelanggan langsung lewat menu Chat untuk saat ini.
+          Pantau pesanan dan permintaan kerja pelanggan langsung lewat menu Chat
+          untuk saat ini.
         </p>
         <Link
           to="/partner/chat"

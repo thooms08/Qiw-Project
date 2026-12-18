@@ -6,23 +6,23 @@ Admin mengelola operasi yang membutuhkan pemeriksaan dan keputusan, seperti veri
 
 - Nilai role di kode: `admin`.
 - Prefix halaman: `/admin`.
-- Backend memeriksa autentikasi dan role pada endpoint Admin. Lihat [hak akses](./hak-akses.md).
+- Backend memeriksa autentikasi dan role pada endpoint Admin. Lihat [hak akses](./ACCESS-CONTROL.md).
 
 ## Dokumen
 
 | Dokumen | Isi |
 |---|---|
-| [Fitur](./fitur.md) | Ringkasan pekerjaan operasional yang tersedia untuk Admin. |
-| [Halaman](./halaman.md) | Route frontend dan fungsi setiap halaman Admin. |
-| [Alur](./alur.md) | Alur review dan serah-terima proses operasional. |
-| [API](./api.md) | Kelompok endpoint yang digunakan area Admin. |
-| [Hak akses](./hak-akses.md) | Batasan akses dan kepemilikan data. |
-| [Data](./data.md) | Data, status bisnis, notifikasi, dan audit yang relevan. |
+| [Fitur](./FEATURES.md) | Ringkasan pekerjaan operasional yang tersedia untuk Admin. |
+| [Halaman](./PAGES.md) | Route frontend dan fungsi setiap halaman Admin. |
+| [Alur](./FLOW.md) | Alur review dan serah-terima proses operasional. |
+| [API](./API.md) | Kelompok endpoint yang digunakan area Admin. |
+| [Hak akses](./ACCESS-CONTROL.md) | Batasan akses dan kepemilikan data. |
+| [Data](./DATA.md) | Data, status bisnis, notifikasi, dan audit yang relevan. |
 
 ## Lihat juga
 
-- [Autentikasi umum](../autentikasi.md).
-- [API umum](../api.md).
+- [Autentikasi umum](../AUTHENTICATION.md).
+- [API umum](../API.md).
 - [Mitra](../partner/README.md) dan [Customer](../customer/README.md).
 
 Diverifikasi terhadap commit: 8dbc80c

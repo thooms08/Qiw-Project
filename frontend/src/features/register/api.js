@@ -17,7 +17,8 @@ export async function getPhysicalQuestionsRequest(serviceTypeId) {
 /** Buat akun Mitra + draft pendaftaran (langkah 2). */
 export async function registerPartnerRequest(payload) {
   const { data } = await api.post('/partner/register', payload);
-  return data; // { user, token, registration }
+  return data; 
+
 }
 
 /** Ambil draft pendaftaran aktif. */
@@ -111,3 +112,4 @@ export async function getVillagesRequest(districtCode) {
   const { data } = await api.get(`/regions/villages/${districtCode}`);
   return data.data ?? [];
 }
+

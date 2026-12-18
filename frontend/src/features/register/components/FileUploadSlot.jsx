@@ -1,31 +1,38 @@
-import { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
-import { CheckCircle, FileText, Image, Loader2, Trash2, UploadCloud, X } from 'lucide-react';
-import { deleteFileRequest, uploadFileRequest } from '../api';
+import { useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
+import {
+  CheckCircle,
+  FileText,
+  Image,
+  Loader2,
+  Trash2,
+  UploadCloud,
+  X,
+} from "lucide-react";
+import { deleteFileRequest, uploadFileRequest } from "../api";
 
-/** Batas ukuran berkas (foto bukti pekerjaan publik maks 2 MB) */
 const LIMITS = { photo: 5 * 1024 * 1024, publicPhoto: 2 * 1024 * 1024 };
-const ALLOWED_IMAGES = ['image/jpeg', 'image/png', 'image/webp'];
-const ALLOWED_CERTS = [...ALLOWED_IMAGES, 'application/pdf'];
+const ALLOWED_IMAGES = ["image/jpeg", "image/png", "image/webp"];
+const ALLOWED_CERTS = [...ALLOWED_IMAGES, "application/pdf"];
 
 function formatBytes(bytes) {
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-/**
- * Satu slot unggah berkas.
- * kind: 'ktp'|'selfie'|'proof_photo'|'certificate'
- * initialFile: { id, kind, size, url } | null
- * onUpload(file): dipanggil setelah berkas berhasil diunggah
- * onDelete(fileId)
- */
-export default function FileUploadSlot({ kind, label, hint, initialFile = null, onUpload, onDelete }) {
+export default function FileUploadSlot({
+  kind,
+  label,
+  hint,
+  initialFile = null,
+  onUpload,
+  onDelete,
+}) {
   const [file, setFile] = useState(initialFile);
   const [imgError, setImgError] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const inputRef = useRef(null);
   const abortRef = useRef(null);
 
@@ -34,18 +41,20 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
     setImgError(false);
   }, [initialFile?.id, initialFile?.url]);
 
-  const accept = kind === 'certificate' ? ALLOWED_CERTS.join(',') : ALLOWED_IMAGES.join(',');
+  const accept =
+    kind === "certificate" ? ALLOWED_CERTS.join(",") : ALLOWED_IMAGES.join(",");
 
   const validate = (candidate) => {
-    const allowedMimes = kind === 'certificate' ? ALLOWED_CERTS : ALLOWED_IMAGES;
+    const allowedMimes =
+      kind === "certificate" ? ALLOWED_CERTS : ALLOWED_IMAGES;
     if (!allowedMimes.includes(candidate.type)) {
-      return kind === 'certificate'
-        ? 'File harus berupa gambar (JPG, PNG, WebP) atau PDF.'
-        : 'File harus berupa gambar (JPG, PNG, atau WebP).';
+      return kind === "certificate"
+        ? "File harus berupa gambar (JPG, PNG, WebP) atau PDF."
+        : "File harus berupa gambar (JPG, PNG, atau WebP).";
     }
-    const limit = kind === 'proof_photo' ? LIMITS.publicPhoto : LIMITS.photo;
+    const limit = kind === "proof_photo" ? LIMITS.publicPhoto : LIMITS.photo;
     if (candidate.size > limit) {
-      const limitLabel = kind === 'proof_photo' ? '2 MB' : '5 MB';
+      const limitLabel = kind === "proof_photo" ? "2 MB" : "5 MB";
       return `Ukuran maksimal ${limitLabel}. File ini ${formatBytes(candidate.size)}.`;
     }
     return null;
@@ -54,9 +63,12 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
   const handlePick = (e) => {
     const candidate = e.target.files?.[0];
     if (!candidate) return;
-    e.target.value = '';
+    e.target.value = "";
     const err = validate(candidate);
-    if (err) { setError(err); return; }
+    if (err) {
+      setError(err);
+      return;
+    }
     upload(candidate);
   };
 
@@ -66,15 +78,21 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
     abortRef.current = controller;
     setUploading(true);
     setProgress(0);
-    setError('');
+    setError("");
 
     try {
-      const uploaded = await uploadFileRequest(kind, candidate, setProgress, controller.signal);
+      const uploaded = await uploadFileRequest(
+        kind,
+        candidate,
+        setProgress,
+        controller.signal,
+      );
       setFile(uploaded);
       onUpload?.(uploaded);
     } catch (err) {
-      if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
-        const msg = err.response?.data?.message ?? 'Gagal mengunggah. Coba lagi.';
+      if (err.name !== "CanceledError" && err.code !== "ERR_CANCELED") {
+        const msg =
+          err.response?.data?.message ?? "Gagal mengunggah. Coba lagi.";
         setError(msg);
       }
     } finally {
@@ -89,7 +107,7 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
       setFile(null);
       onDelete?.(file.id);
     } catch {
-      setError('Gagal menghapus berkas. Coba lagi.');
+      setError("Gagal menghapus berkas. Coba lagi.");
     }
   };
 
@@ -110,7 +128,7 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
           animate={{ opacity: 1, y: 0 }}
           className="flex items-center gap-3 rounded-2xl bg-link-light p-3"
         >
-          {file.mime === 'application/pdf' ? (
+          {file.mime === "application/pdf" ? (
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-canvas text-link">
               <FileText size={22} strokeWidth={1.75} aria-hidden="true" />
             </div>
@@ -128,12 +146,19 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
           )}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <CheckCircle size={14} className="shrink-0 text-success" strokeWidth={2} aria-hidden="true" />
-              <p className="text-sm font-semibold text-ink-900">Berkas terunggah</p>
+              <CheckCircle
+                size={14}
+                className="shrink-0 text-success"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <p className="text-sm font-semibold text-ink-900">
+                Berkas terunggah
+              </p>
             </div>
             <p className="text-xs text-ink-500">
               {formatBytes(file.size)}
-              {file.duration_seconds ? ` - ${file.duration_seconds} detik` : ''}
+              {file.duration_seconds ? ` - ${file.duration_seconds} detik` : ""}
             </p>
           </div>
           <button
@@ -147,9 +172,15 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
         </motion.div>
       ) : uploading ? (
         <div className="flex items-center gap-3 rounded-2xl bg-surface p-3">
-          <Loader2 size={22} className="shrink-0 animate-spin text-link" aria-hidden="true" />
+          <Loader2
+            size={22}
+            className="shrink-0 animate-spin text-link"
+            aria-hidden="true"
+          />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-ink-900">Mengunggah... {progress}%</p>
+            <p className="text-sm font-semibold text-ink-900">
+              Mengunggah... {progress}%
+            </p>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">
               <motion.div
                 className="h-full rounded-full bg-link"
@@ -173,15 +204,24 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
           onClick={() => inputRef.current?.click()}
           className="flex min-h-[84px] items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line bg-surface px-4 py-3 transition-colors hover:border-link hover:bg-link-light active:scale-[0.98]"
         >
-          <UploadCloud size={22} strokeWidth={1.75} className="text-ink-500" aria-hidden="true" />
+          <UploadCloud
+            size={22}
+            strokeWidth={1.75}
+            className="text-ink-500"
+            aria-hidden="true"
+          />
           <span className="text-sm font-semibold text-ink-500">
-            {kind === 'certificate' ? 'Pilih gambar atau PDF...' : 'Pilih gambar...'}
+            {kind === "certificate"
+              ? "Pilih gambar atau PDF..."
+              : "Pilih gambar..."}
           </span>
         </button>
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-danger">{error}</p>
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
       )}
 
       <input

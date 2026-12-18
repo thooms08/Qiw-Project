@@ -14,7 +14,7 @@ Google OAuth hanya tersedia untuk alur Customer. URL awal request frontend mengg
 
 ## Lihat juga
 
-- [Autentikasi dan otorisasi](./autentikasi.md).
+- [Autentikasi dan otorisasi](./AUTHENTICATION.md).
 - [Panduan Customer](./customer/README.md), [Mitra](./partner/README.md), dan [Admin](./admin/README.md).
 
 Diverifikasi terhadap commit: 8dbc80c

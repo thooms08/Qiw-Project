@@ -1,7 +1,3 @@
-/**
- * Util format angka, mata uang, jarak, dan satuan tarif.
- */
-
 export function formatRupiah(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
     return 'Rp 0';
@@ -22,14 +18,12 @@ export function formatDistance(km) {
   return `${km.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km`;
 }
 
-/** Label satuan tarif. */
 export const UNIT_LABELS = {
   minute: 'menit',
   hour: 'jam',
   day: 'hari',
 };
 
-/** Faktor konversi satuan ke menit (konsisten dengan backend). */
 export const UNIT_MINUTES = {
   minute: 1,
   hour: 60,

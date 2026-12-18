@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { motion, useReducedMotion } from 'motion/react';
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { motion, useReducedMotion } from "motion/react";
 import {
   Briefcase,
   ChevronRight,
@@ -11,55 +11,57 @@ import {
   ShieldCheck,
   Star,
   UserCog,
-} from 'lucide-react';
-import NotificationBell from '../../components/ui/NotificationBell';
-import { useAuth } from '../../features/auth/AuthContext';
+} from "lucide-react";
+import NotificationBell from "../../components/ui/NotificationBell";
+import { useAuth } from "../../features/auth/AuthContext";
 import {
   getPartnerDashboardRequest,
   togglePartnerServiceRequest,
-} from '../../features/partner/api';
+} from "../../features/partner/api";
 import {
   LayananTayangIcon,
   PekerjaanSelesaiIcon,
   PesanMasukIcon,
   RatingMitraIcon,
-} from '../../features/partner/components/PartnerHomeIcons';
+} from "../../features/partner/components/PartnerHomeIcons";
 
 const UNIT_LABEL = {
-  minute: 'menit',
-  hour: 'jam',
-  day: 'hari',
+  minute: "menit",
+  hour: "jam",
+  day: "hari",
 };
 
 function formatRupiah(amount) {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
     maximumFractionDigits: 0,
   }).format(amount ?? 0);
 }
 
 function formatTimeAgo(isoString) {
-  if (!isoString) return '';
-  const diffMin = Math.floor((Date.now() - new Date(isoString).getTime()) / 60000);
-  if (diffMin < 1) return 'Baru';
+  if (!isoString) return "";
+  const diffMin = Math.floor(
+    (Date.now() - new Date(isoString).getTime()) / 60000,
+  );
+  if (diffMin < 1) return "Baru";
   if (diffMin < 60) return `${diffMin}m`;
   const diffHours = Math.floor(diffMin / 60);
   if (diffHours < 24) return `${diffHours}j`;
-  return new Date(isoString).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+  return new Date(isoString).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+  });
 }
 
-/**
- * Beranda Mitra: ringkas, mobile-first, fokus ke metrik nyata, status tayang layanan, dan chat.
- */
 export default function HomePage() {
   const { user } = useAuth();
   const reduceMotion = useReducedMotion();
 
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [filterTab, setFilterTab] = useState('all'); // all | active | inactive
+  const [error, setError] = useState("");
+  const [filterTab, setFilterTab] = useState("all");
   const [togglingId, setTogglingId] = useState(null);
 
   useEffect(() => {
@@ -69,7 +71,8 @@ export default function HomePage() {
         const data = await getPartnerDashboardRequest();
         if (active) setDashboard(data);
       } catch {
-        if (active) setError('Gagal memuat data beranda. Coba muat ulang halaman.');
+        if (active)
+          setError("Gagal memuat data beranda. Coba muat ulang halaman.");
       } finally {
         if (active) setLoading(false);
       }
@@ -87,7 +90,7 @@ export default function HomePage() {
     setDashboard((prev) => {
       if (!prev) return prev;
       const updated = prev.services.map((s) =>
-        s.id === service.id ? { ...s, is_published: nextPublished } : s
+        s.id === service.id ? { ...s, is_published: nextPublished } : s,
       );
       return {
         ...prev,
@@ -105,7 +108,9 @@ export default function HomePage() {
       setDashboard((prev) => {
         if (!prev) return prev;
         const reverted = prev.services.map((s) =>
-          s.id === service.id ? { ...s, is_published: service.is_published } : s
+          s.id === service.id
+            ? { ...s, is_published: service.is_published }
+            : s,
         );
         return {
           ...prev,
@@ -121,15 +126,19 @@ export default function HomePage() {
     }
   };
 
-  const firstName = (dashboard?.profile?.display_name || user?.name || 'Mitra').split(' ')[0];
+  const firstName = (
+    dashboard?.profile?.display_name ||
+    user?.name ||
+    "Mitra"
+  ).split(" ")[0];
   const profile = dashboard?.profile;
   const stats = dashboard?.stats;
   const services = dashboard?.services ?? [];
   const conversations = dashboard?.recent_conversations ?? [];
 
   const filteredServices = services.filter((s) => {
-    if (filterTab === 'active') return s.is_published;
-    if (filterTab === 'inactive') return !s.is_published;
+    if (filterTab === "active") return s.is_published;
+    if (filterTab === "inactive") return !s.is_published;
     return true;
   });
 
@@ -144,16 +153,39 @@ export default function HomePage() {
             fill="none"
             aria-hidden="true"
           >
-            <circle cx="160" cy="160" r="148" stroke="currentColor" strokeWidth="2" />
-            <circle cx="160" cy="160" r="108" stroke="currentColor" strokeWidth="2" />
-            <circle cx="160" cy="160" r="68" stroke="currentColor" strokeWidth="24" />
+            <circle
+              cx="160"
+              cy="160"
+              r="148"
+              stroke="currentColor"
+              strokeWidth="2"
+            />
+            <circle
+              cx="160"
+              cy="160"
+              r="108"
+              stroke="currentColor"
+              strokeWidth="2"
+            />
+            <circle
+              cx="160"
+              cy="160"
+              r="68"
+              stroke="currentColor"
+              strokeWidth="24"
+            />
           </svg>
           <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 {profile?.is_verified && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                    <ShieldCheck size={13} strokeWidth={2.2} className="text-accent" aria-hidden="true" />
+                    <ShieldCheck
+                      size={13}
+                      strokeWidth={2.2}
+                      className="text-accent"
+                      aria-hidden="true"
+                    />
                     Terverifikasi
                   </span>
                 )}
@@ -205,26 +237,44 @@ export default function HomePage() {
             <MetricTile
               icon={<LayananTayangIcon />}
               label="Tayang"
-              value={loading ? '-' : `${stats?.published_services ?? 0}/${stats?.total_services ?? 0}`}
-              sub={loading ? '...' : `${stats?.total_views?.toLocaleString('id-ID') ?? 0} dilihat`}
+              value={
+                loading
+                  ? "-"
+                  : `${stats?.published_services ?? 0}/${stats?.total_services ?? 0}`
+              }
+              sub={
+                loading
+                  ? "..."
+                  : `${stats?.total_views?.toLocaleString("id-ID") ?? 0} dilihat`
+              }
             />
             <MetricTile
               icon={<PekerjaanSelesaiIcon />}
               label="Selesai"
-              value={loading ? '-' : `${stats?.completed_jobs ?? 0}`}
-              sub={loading ? '...' : `${profile?.experience_years ?? 0} thn kerja`}
+              value={loading ? "-" : `${stats?.completed_jobs ?? 0}`}
+              sub={
+                loading ? "..." : `${profile?.experience_years ?? 0} thn kerja`
+              }
             />
             <MetricTile
               icon={<RatingMitraIcon />}
               label="Rating"
-              value={loading ? '-' : stats?.rating_avg ? stats.rating_avg.toFixed(1) : 'Baru'}
-              sub={loading ? '...' : `${stats?.reviews_count ?? 0} ulasan`}
+              value={
+                loading
+                  ? "-"
+                  : stats?.rating_avg
+                    ? stats.rating_avg.toFixed(1)
+                    : "Baru"
+              }
+              sub={loading ? "..." : `${stats?.reviews_count ?? 0} ulasan`}
             />
             <MetricTile
               icon={<PesanMasukIcon />}
               label="Pesan"
-              value={loading ? '-' : `${stats?.unread_messages ?? 0} baru`}
-              sub={loading ? '...' : `${stats?.conversations_count ?? 0} obrolan`}
+              value={loading ? "-" : `${stats?.unread_messages ?? 0} baru`}
+              sub={
+                loading ? "..." : `${stats?.conversations_count ?? 0} obrolan`
+              }
               to="/partner/chat"
             />
           </div>
@@ -243,14 +293,19 @@ export default function HomePage() {
           {/* Daftar Layanan Mitra */}
           <section className="lg:col-span-7">
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <h2 className="text-lg font-extrabold tracking-tight text-ink-900">Layanan</h2>
+              <h2 className="text-lg font-extrabold tracking-tight text-ink-900">
+                Layanan
+              </h2>
 
               <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
                 {[
-                  { key: 'all', label: `Semua (${services.length})` },
-                  { key: 'active', label: `Tayang (${stats?.published_services ?? 0})` },
+                  { key: "all", label: `Semua (${services.length})` },
                   {
-                    key: 'inactive',
+                    key: "active",
+                    label: `Tayang (${stats?.published_services ?? 0})`,
+                  },
+                  {
+                    key: "inactive",
                     label: `Nonaktif (${Math.max(0, services.length - (stats?.published_services ?? 0))})`,
                   },
                 ].map((tab) => (
@@ -259,11 +314,11 @@ export default function HomePage() {
                     type="button"
                     onClick={() => setFilterTab(tab.key)}
                     className={[
-                      'min-h-[38px] shrink-0 rounded-full px-3.5 text-xs font-bold transition-colors',
+                      "min-h-[38px] shrink-0 rounded-full px-3.5 text-xs font-bold transition-colors",
                       filterTab === tab.key
-                        ? 'bg-ink-900 text-white'
-                        : 'bg-canvas text-ink-500 hover:text-ink-900',
-                    ].join(' ')}
+                        ? "bg-ink-900 text-white"
+                        : "bg-canvas text-ink-500 hover:text-ink-900",
+                    ].join(" ")}
                   >
                     {tab.label}
                   </button>
@@ -274,17 +329,23 @@ export default function HomePage() {
             {loading ? (
               <div className="mt-3 flex flex-col gap-2.5">
                 {[1, 2, 3].map((n) => (
-                  <div key={n} className="h-24 animate-pulse rounded-2xl bg-canvas" />
+                  <div
+                    key={n}
+                    className="h-24 animate-pulse rounded-2xl bg-canvas"
+                  />
                 ))}
               </div>
             ) : filteredServices.length === 0 ? (
               <div className="mt-3 rounded-2xl border border-line bg-canvas p-6 text-center">
-                <p className="text-sm font-bold text-ink-900">Tidak ada layanan</p>
+                <p className="text-sm font-bold text-ink-900">
+                  Tidak ada layanan
+                </p>
               </div>
             ) : (
               <div className="mt-3 flex flex-col gap-2.5">
                 {filteredServices.map((svc, idx) => {
-                  const unitLabel = UNIT_LABEL[svc.price_unit] ?? svc.price_unit;
+                  const unitLabel =
+                    UNIT_LABEL[svc.price_unit] ?? svc.price_unit;
                   const isBusy = togglingId === svc.id;
 
                   return (
@@ -305,7 +366,11 @@ export default function HomePage() {
                           />
                         ) : (
                           <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-surface text-ink-500">
-                            <Briefcase size={22} strokeWidth={1.75} aria-hidden="true" />
+                            <Briefcase
+                              size={22}
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
                           </span>
                         )}
 
@@ -313,20 +378,26 @@ export default function HomePage() {
                           <div className="flex items-center gap-2">
                             <span
                               className={[
-                                'rounded-full px-2 py-0.5 text-[11px] font-bold',
+                                "rounded-full px-2 py-0.5 text-[11px] font-bold",
                                 svc.is_published
-                                  ? 'bg-success/10 text-success'
-                                  : 'bg-surface text-ink-500',
-                              ].join(' ')}
+                                  ? "bg-success/10 text-success"
+                                  : "bg-surface text-ink-500",
+                              ].join(" ")}
                             >
-                              {svc.is_published ? 'Tayang' : 'Nonaktif'}
+                              {svc.is_published ? "Tayang" : "Nonaktif"}
                             </span>
                             <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-700">
-                              <Star size={12} className="fill-accent text-accent" aria-hidden="true" />
-                              {svc.rating_avg ? svc.rating_avg.toFixed(1) : '0.0'}
+                              <Star
+                                size={12}
+                                className="fill-accent text-accent"
+                                aria-hidden="true"
+                              />
+                              {svc.rating_avg
+                                ? svc.rating_avg.toFixed(1)
+                                : "0.0"}
                             </span>
                             <span className="text-xs text-ink-500">
-                              · {svc.views_count.toLocaleString('id-ID')}x
+                              · {svc.views_count.toLocaleString("id-ID")}x
                             </span>
                           </div>
 
@@ -336,7 +407,10 @@ export default function HomePage() {
 
                           <p className="text-sm font-extrabold text-brand">
                             {formatRupiah(svc.price_amount)}
-                            <span className="text-xs font-medium text-ink-500"> / {unitLabel}</span>
+                            <span className="text-xs font-medium text-ink-500">
+                              {" "}
+                              / {unitLabel}
+                            </span>
                           </p>
                         </div>
                       </div>
@@ -346,15 +420,19 @@ export default function HomePage() {
                         disabled={isBusy}
                         onClick={() => handleToggleService(svc)}
                         className={[
-                          'inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-btn border px-3.5 text-xs font-bold transition-all active:scale-95 disabled:opacity-50 sm:w-auto',
+                          "inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-btn border px-3.5 text-xs font-bold transition-all active:scale-95 disabled:opacity-50 sm:w-auto",
                           svc.is_published
-                            ? 'border-line bg-surface text-ink-700 hover:bg-line'
-                            : 'border-link/30 bg-link-light text-link-dark hover:bg-link-soft',
-                        ].join(' ')}
+                            ? "border-line bg-surface text-ink-700 hover:bg-line"
+                            : "border-link/30 bg-link-light text-link-dark hover:bg-link-soft",
+                        ].join(" ")}
                       >
                         {svc.is_published ? (
                           <>
-                            <EyeOff size={15} strokeWidth={2} aria-hidden="true" />
+                            <EyeOff
+                              size={15}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
                             <span>Nonaktifkan</span>
                           </>
                         ) : (
@@ -375,7 +453,9 @@ export default function HomePage() {
           <aside className="lg:col-span-5">
             <div className="rounded-2xl border border-line bg-canvas p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-extrabold text-ink-900">Chat pelanggan</h2>
+                <h2 className="text-base font-extrabold text-ink-900">
+                  Chat pelanggan
+                </h2>
                 <Link
                   to="/partner/chat"
                   className="inline-flex min-h-[36px] items-center gap-0.5 text-xs font-bold text-link hover:underline"
@@ -388,12 +468,17 @@ export default function HomePage() {
               {loading ? (
                 <div className="mt-3 flex flex-col gap-2">
                   {[1, 2].map((n) => (
-                    <div key={n} className="h-14 animate-pulse rounded-xl bg-surface" />
+                    <div
+                      key={n}
+                      className="h-14 animate-pulse rounded-xl bg-surface"
+                    />
                   ))}
                 </div>
               ) : conversations.length === 0 ? (
                 <div className="mt-3 rounded-xl bg-surface p-4 text-center">
-                  <p className="text-xs font-semibold text-ink-500">Belum ada pesan masuk</p>
+                  <p className="text-xs font-semibold text-ink-500">
+                    Belum ada pesan masuk
+                  </p>
                 </div>
               ) : (
                 <ul className="mt-2 divide-y divide-line">
@@ -406,26 +491,30 @@ export default function HomePage() {
                         {conv.other?.photo ? (
                           <img
                             src={conv.other.photo}
-                            alt={conv.other.name ?? 'Pelanggan'}
+                            alt={conv.other.name ?? "Pelanggan"}
                             className="h-10 w-10 shrink-0 rounded-full bg-surface object-cover"
                           />
                         ) : (
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-link-light text-xs font-extrabold text-link">
-                            {(conv.other?.name ?? 'P').slice(0, 2).toUpperCase()}
+                            {(conv.other?.name ?? "P")
+                              .slice(0, 2)
+                              .toUpperCase()}
                           </span>
                         )}
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <p className="truncate text-sm font-bold text-ink-900 group-hover:text-link">
-                              {conv.other?.name ?? 'Pelanggan'}
+                              {conv.other?.name ?? "Pelanggan"}
                             </p>
                             <span className="shrink-0 text-[11px] text-ink-500">
                               {formatTimeAgo(conv.last_message?.at)}
                             </span>
                           </div>
                           <p className="mt-0.5 truncate text-xs text-ink-500">
-                            {conv.last_message?.preview || conv.service?.title || 'Buka percakapan'}
+                            {conv.last_message?.preview ||
+                              conv.service?.title ||
+                              "Buka percakapan"}
                           </p>
                         </div>
 
@@ -454,7 +543,9 @@ function MetricTile({ icon, label, value, sub, to }) {
         {icon}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[11px] font-semibold text-ink-500">{label}</p>
+        <p className="truncate text-[11px] font-semibold text-ink-500">
+          {label}
+        </p>
         <p className="truncate text-base font-extrabold leading-tight text-ink-900 sm:text-lg">
           {value}
         </p>

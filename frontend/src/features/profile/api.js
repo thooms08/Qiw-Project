@@ -1,32 +1,32 @@
-import api from '../../lib/axios';
+import api from "../../lib/axios";
 
 /** Ambil profil pengguna yang sedang login. */
 export async function getProfileRequest() {
-  const { data } = await api.get('/profile');
+  const { data } = await api.get("/profile");
   return data.profile;
 }
 
 /** Perbarui info pribadi (display_name, email, phone_whatsapp). */
 export async function updateInfoRequest(payload) {
-  const { data } = await api.patch('/profile/info', payload);
+  const { data } = await api.patch("/profile/info", payload);
   return data;
 }
 
 /** Perbarui alamat domisili Mitra. */
 export async function updateDomicileRequest(payload) {
-  const { data } = await api.patch('/profile/domicile', payload);
+  const { data } = await api.patch("/profile/domicile", payload);
   return data;
 }
 
 /** Perbarui data fisik Mitra. */
 export async function updatePhysicalRequest(payload) {
-  const { data } = await api.patch('/profile/physical', payload);
+  const { data } = await api.patch("/profile/physical", payload);
   return data;
 }
 
 /** Cek ketersediaan username (debounced AJAX). */
 export async function checkUsernameRequest(username, signal) {
-  const { data } = await api.get('/profile/username/check', {
+  const { data } = await api.get("/profile/username/check", {
     params: { username },
     signal,
   });
@@ -35,19 +35,28 @@ export async function checkUsernameRequest(username, signal) {
 
 /** Ubah username. */
 export async function updateUsernameRequest(username) {
-  const { data } = await api.patch('/profile/username', { username });
+  const { data } = await api.patch("/profile/username", { username });
   return data;
 }
 
 /** Ubah password. */
 export async function updatePasswordRequest(payload) {
-  const { data } = await api.patch('/profile/password', payload);
+  const { data } = await api.patch("/profile/password", payload);
+  return data;
+}
+
+export async function verifyCurrentPasswordRequest(currentPassword, signal) {
+  const { data } = await api.post(
+    "/profile/password/verify-current",
+    { current_password: currentPassword },
+    { signal },
+  );
   return data;
 }
 
 /** Buat password pertama untuk akun Google (tanpa password lama). */
 export async function setPasswordRequest(payload) {
-  const { data } = await api.patch('/profile/set-password', payload);
+  const { data } = await api.patch("/profile/set-password", payload);
   return data;
 }
 
@@ -58,11 +67,12 @@ export async function setPasswordRequest(payload) {
  */
 export async function uploadPhotoRequest(file, onProgress) {
   const form = new FormData();
-  form.append('photo', file);
-  const { data } = await api.post('/profile/photo', form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
+  form.append("photo", file);
+  const { data } = await api.post("/profile/photo", form, {
+    headers: { "Content-Type": "multipart/form-data" },
     onUploadProgress: (e) => {
-      if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100));
+      if (onProgress && e.total)
+        onProgress(Math.round((e.loaded / e.total) * 100));
     },
   });
   return data;
@@ -70,13 +80,13 @@ export async function uploadPhotoRequest(file, onProgress) {
 
 /** Hapus foto profil (Customer saja). */
 export async function deletePhotoRequest() {
-  const { data } = await api.delete('/profile/photo');
+  const { data } = await api.delete("/profile/photo");
   return data;
 }
 
 /** Daftar bukti Mitra. */
 export async function getProofsRequest() {
-  const { data } = await api.get('/profile/proofs');
+  const { data } = await api.get("/profile/proofs");
   return data;
 }
 
@@ -89,13 +99,14 @@ export async function getProofsRequest() {
  */
 export async function uploadProofRequest(kind, file, title, onProgress) {
   const form = new FormData();
-  form.append('kind', kind);
-  form.append('file', file);
-  if (title) form.append('title', title);
-  const { data } = await api.post('/profile/proofs', form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
+  form.append("kind", kind);
+  form.append("file", file);
+  if (title) form.append("title", title);
+  const { data } = await api.post("/profile/proofs", form, {
+    headers: { "Content-Type": "multipart/form-data" },
     onUploadProgress: (e) => {
-      if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100));
+      if (onProgress && e.total)
+        onProgress(Math.round((e.loaded / e.total) * 100));
     },
   });
   return data;
@@ -108,13 +119,13 @@ export async function deleteProofRequest(proofId) {
 
 /** Perbarui lokasi Customer (koordinat + alamat). */
 export async function updateLocationRequest(payload) {
-  const { data } = await api.patch('/profile/location', payload);
+  const { data } = await api.patch("/profile/location", payload);
   return data;
 }
 
 /** Provinsi. */
 export async function getProvincesRequest() {
-  const { data } = await api.get('/regions/provinces');
+  const { data } = await api.get("/regions/provinces");
   return data.data ?? [];
 }
 

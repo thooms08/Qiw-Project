@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { motion, useReducedMotion, AnimatePresence } from 'motion/react';
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { motion, useReducedMotion, AnimatePresence } from "motion/react";
 import {
   ArrowRight,
   Camera,
@@ -15,94 +15,94 @@ import {
   Wallet,
   Wrench,
   X,
-} from 'lucide-react';
-import QiwLogo from '../components/ui/QiwLogo';
-
-// ─── Data ────────────────────────────────────────────────────────────────────
+} from "lucide-react";
+import QiwLogo from "../components/ui/QiwLogo";
 
 const TYPING_WORDS = [
-  'Kuli bangunan',
-  'Supir harian',
-  'Servis AC',
-  'Tukang listrik',
-  'Teknisi laptop',
+  "Kuli bangunan",
+  "Supir harian",
+  "Servis AC",
+  "Tukang listrik",
+  "Teknisi laptop",
 ];
 
 const STEPS = [
   {
-    num: '01',
+    num: "01",
     icon: Search,
-    title: 'Cari jasa terdekat',
-    desc: 'Ketik layanan yang kamu butuhkan. Sistem menampilkan Mitra terverifikasi di sekitar lokasi kamu.',
+    title: "Cari jasa terdekat",
+    desc: "Ketik layanan yang kamu butuhkan. Sistem menampilkan Mitra terverifikasi di sekitar lokasi kamu.",
   },
   {
-    num: '02',
+    num: "02",
     icon: Wallet,
-    title: 'Pesan dengan estimasi biaya',
-    desc: 'Pilih durasi kerja, bayar DP 40% sekarang atau pilih tunai saat selesai. Harga diketahui sebelum konfirmasi.',
+    title: "Pesan dengan estimasi biaya",
+    desc: "Pilih durasi kerja, bayar DP 40% sekarang atau pilih tunai saat selesai. Harga diketahui sebelum konfirmasi.",
   },
   {
-    num: '03',
+    num: "03",
     icon: MapPin,
-    title: 'Mitra datang dan bekerja',
-    desc: 'Mitra menuju lokasi kamu. Pantau status, hubungi lewat chat, dan terima notifikasi real-time.',
+    title: "Mitra datang dan bekerja",
+    desc: "Mitra menuju lokasi kamu. Pantau status, hubungi lewat chat, dan terima notifikasi real-time.",
   },
   {
-    num: '04',
+    num: "04",
     icon: Camera,
-    title: 'Selesai dengan bukti dan ulasan',
-    desc: 'Mitra dan Customer sama-sama foto sebagai bukti pekerjaan selesai. Lalu beri ulasan untuk Mitra.',
+    title: "Selesai dengan bukti dan ulasan",
+    desc: "Mitra dan Customer sama-sama foto sebagai bukti pekerjaan selesai. Lalu beri ulasan untuk Mitra.",
   },
 ];
 
 const SERVICE_TIERS = [
   {
-    label: 'Umum',
-    color: 'bg-surface',
-    textColor: 'text-ink-700',
-    badgeClass: 'bg-line text-ink-700',
-    items: ['Kuli bangunan', 'Kuli serabutan', 'Kuli angkut'],
+    label: "Umum",
+    color: "bg-surface",
+    textColor: "text-ink-700",
+    badgeClass: "bg-line text-ink-700",
+    items: ["Kuli bangunan", "Kuli serabutan", "Kuli angkut"],
   },
   {
-    label: 'Menengah',
-    color: 'bg-accent-light',
-    textColor: 'text-accent-dark',
-    badgeClass: 'bg-accent text-ink-900',
-    items: ['Perawatan dan pelayanan', 'Supir kendaraan', 'Servis elektronik dan mesin'],
+    label: "Menengah",
+    color: "bg-accent-light",
+    textColor: "text-accent-dark",
+    badgeClass: "bg-accent text-ink-900",
+    items: [
+      "Perawatan dan pelayanan",
+      "Supir kendaraan",
+      "Servis elektronik dan mesin",
+    ],
   },
   {
-    label: 'Tinggi',
-    color: 'bg-link-light',
-    textColor: 'text-link-dark',
-    badgeClass: 'bg-link text-white',
-    items: ['Kesehatan dan pelayanan', 'Teknologi dan manufaktur'],
+    label: "Tinggi",
+    color: "bg-link-light",
+    textColor: "text-link-dark",
+    badgeClass: "bg-link text-white",
+    items: ["Kesehatan dan pelayanan", "Teknologi dan manufaktur"],
   },
 ];
 
 const TRUST_POINTS = [
   {
     icon: UserCheck,
-    title: 'Mitra terverifikasi',
-    desc: 'Setiap Mitra wajib unggah KTP, foto diri, dan bukti keahlian. Admin meninjau sebelum akun disetujui.',
+    title: "Mitra terverifikasi",
+    desc: "Setiap Mitra wajib unggah KTP, foto diri, dan bukti keahlian. Admin meninjau sebelum akun disetujui.",
   },
   {
     icon: Shield,
-    title: 'DP ditahan platform',
-    desc: 'Pembayaran DP masuk ke platform, bukan langsung ke Mitra. Saldo Mitra baru dicairkan setelah pekerjaan selesai.',
+    title: "DP ditahan platform",
+    desc: "Pembayaran DP masuk ke platform, bukan langsung ke Mitra. Saldo Mitra baru dicairkan setelah pekerjaan selesai.",
   },
   {
     icon: Camera,
-    title: 'Bukti foto wajib',
-    desc: 'Customer wajib unggah minimal 3 foto saat pekerjaan berlangsung. Foto ini jadi dasar penyelesaian sengketa.',
+    title: "Bukti foto wajib",
+    desc: "Customer wajib unggah minimal 3 foto saat pekerjaan berlangsung. Foto ini jadi dasar penyelesaian sengketa.",
   },
   {
     icon: Star,
-    title: 'Rating dan ulasan',
-    desc: 'Setiap order selesai bisa diberi ulasan. Mitra dengan reputasi buruk ditangguhkan otomatis.',
+    title: "Rating dan ulasan",
+    desc: "Setiap order selesai bisa diberi ulasan. Mitra dengan reputasi buruk ditangguhkan otomatis.",
   },
 ];
-
-// ─── Komponen utama ───────────────────────────────────────────────────────────
 
 export default function LandingPage() {
   const reduceMotion = useReducedMotion();
@@ -118,27 +118,27 @@ export default function LandingPage() {
   );
 }
 
-// ─── Nav ─────────────────────────────────────────────────────────────────────
-
 function LandingNav() {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-200 ${
-        scrolled ? 'bg-canvas/90 shadow-sm backdrop-blur-md' : 'bg-transparent'
+        scrolled ? "bg-canvas/90 shadow-sm backdrop-blur-md" : "bg-transparent"
       }`}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 md:px-6">
         <div className="flex items-center gap-2">
           <QiwLogo className="h-9 w-9" showBorder={false} />
-          <span className={`text-lg font-extrabold tracking-tight transition-colors ${scrolled ? 'text-ink-900' : 'text-white'}`}>
+          <span
+            className={`text-lg font-extrabold tracking-tight transition-colors ${scrolled ? "text-ink-900" : "text-white"}`}
+          >
             QIW
           </span>
         </div>
@@ -146,7 +146,9 @@ function LandingNav() {
           <Link
             to="/login"
             className={`hidden h-9 items-center rounded-btn px-4 text-sm font-semibold transition-colors active:scale-95 sm:flex ${
-              scrolled ? 'text-ink-700 hover:bg-surface' : 'text-white/90 hover:bg-white/10'
+              scrolled
+                ? "text-ink-700 hover:bg-surface"
+                : "text-white/90 hover:bg-white/10"
             }`}
           >
             Masuk
@@ -154,7 +156,9 @@ function LandingNav() {
           <Link
             to="/daftar"
             className={`flex h-9 items-center rounded-btn px-4 text-sm font-semibold transition-colors active:scale-95 ${
-              scrolled ? 'bg-brand text-white hover:bg-brand-hover' : 'bg-white text-brand hover:bg-white/90'
+              scrolled
+                ? "bg-brand text-white hover:bg-brand-hover"
+                : "bg-white text-brand hover:bg-white/90"
             }`}
           >
             Daftar gratis
@@ -169,8 +173,8 @@ function LandingNav() {
 
 function TypingText({ words, reduceMotion }) {
   const [wordIdx, setWordIdx] = useState(0);
-  const [displayed, setDisplayed] = useState('');
-  const [phase, setPhase] = useState('typing'); // typing | pause | deleting
+  const [displayed, setDisplayed] = useState("");
+  const [phase, setPhase] = useState("typing"); // typing | pause | deleting
 
   useEffect(() => {
     if (reduceMotion) {
@@ -180,28 +184,31 @@ function TypingText({ words, reduceMotion }) {
 
     const word = words[wordIdx];
 
-    if (phase === 'typing') {
+    if (phase === "typing") {
       if (displayed.length < word.length) {
-        const t = setTimeout(() => setDisplayed(word.slice(0, displayed.length + 1)), 60);
+        const t = setTimeout(
+          () => setDisplayed(word.slice(0, displayed.length + 1)),
+          60,
+        );
         return () => clearTimeout(t);
       } else {
-        const t = setTimeout(() => setPhase('pause'), 1800);
+        const t = setTimeout(() => setPhase("pause"), 1800);
         return () => clearTimeout(t);
       }
     }
 
-    if (phase === 'pause') {
-      const t = setTimeout(() => setPhase('deleting'), 400);
+    if (phase === "pause") {
+      const t = setTimeout(() => setPhase("deleting"), 400);
       return () => clearTimeout(t);
     }
 
-    if (phase === 'deleting') {
+    if (phase === "deleting") {
       if (displayed.length > 0) {
         const t = setTimeout(() => setDisplayed(displayed.slice(0, -1)), 35);
         return () => clearTimeout(t);
       } else {
         setWordIdx((i) => (i + 1) % words.length);
-        setPhase('typing');
+        setPhase("typing");
       }
     }
   }, [displayed, phase, wordIdx, words, reduceMotion]);
@@ -211,7 +218,9 @@ function TypingText({ words, reduceMotion }) {
       {displayed}
       <span
         className="ml-0.5 inline-block h-[0.9em] w-[3px] translate-y-[0.05em] rounded-sm bg-accent align-middle"
-        style={{ animation: reduceMotion ? 'none' : 'qiw-blink 1s step-end infinite' }}
+        style={{
+          animation: reduceMotion ? "none" : "qiw-blink 1s step-end infinite",
+        }}
         aria-hidden="true"
       />
       <style>{`
@@ -234,12 +243,14 @@ function AnimatedQMark({ reduceMotion }) {
 
   useEffect(() => {
     if (reduceMotion) return;
-    const els = [outerRef.current, innerRef.current, tailRef.current].filter(Boolean);
+    const els = [outerRef.current, innerRef.current, tailRef.current].filter(
+      Boolean,
+    );
     els.forEach((el) => {
-      const len = el.getTotalLength?.() ?? el.getAttribute('data-len') ?? 400;
+      const len = el.getTotalLength?.() ?? el.getAttribute("data-len") ?? 400;
       el.style.strokeDasharray = len;
       el.style.strokeDashoffset = len;
-      el.style.transition = 'none';
+      el.style.transition = "none";
     });
 
     // Animasi berurutan: outer → inner → tail
@@ -248,7 +259,7 @@ function AnimatedQMark({ reduceMotion }) {
     els.forEach((el, i) => {
       setTimeout(() => {
         el.style.transition = `stroke-dashoffset ${durations[i]}ms cubic-bezier(0.4,0,0.2,1)`;
-        el.style.strokeDashoffset = '0';
+        el.style.strokeDashoffset = "0";
       }, delays[i]);
     });
 
@@ -260,7 +271,7 @@ function AnimatedQMark({ reduceMotion }) {
         el.style.strokeDashoffset = el.style.strokeDasharray;
         setTimeout(() => {
           el.style.transition = `stroke-dashoffset ${durations[i]}ms cubic-bezier(0.4,0,0.2,1)`;
-          el.style.strokeDashoffset = '0';
+          el.style.strokeDashoffset = "0";
         }, delays[i] + 400);
       });
     }, 5000);
@@ -269,7 +280,10 @@ function AnimatedQMark({ reduceMotion }) {
   }, [reduceMotion]);
 
   return (
-    <div className="hidden select-none lg:flex lg:items-center lg:justify-center" aria-hidden="true">
+    <div
+      className="hidden select-none lg:flex lg:items-center lg:justify-center"
+      aria-hidden="true"
+    >
       <svg
         viewBox="0 0 120 120"
         className="h-80 w-80 xl:h-96 xl:w-96 drop-shadow-sm"
@@ -277,7 +291,16 @@ function AnimatedQMark({ reduceMotion }) {
         xmlns="http://www.w3.org/2000/svg"
       >
         {/* Tile putih — sama seperti logo.svg, supaya biru/merah tetap kontras di atas background hero */}
-        <rect x="1" y="1" width="118" height="118" rx="30" fill="#FFFFFF" stroke="#E8E6E3" strokeWidth="2" />
+        <rect
+          x="1"
+          y="1"
+          width="118"
+          height="118"
+          rx="30"
+          fill="#FFFFFF"
+          stroke="#E8E6E3"
+          strokeWidth="2"
+        />
         {/* Lingkaran luar — biru */}
         <polyline
           ref={outerRef}
@@ -302,7 +325,10 @@ function AnimatedQMark({ reduceMotion }) {
         <line
           ref={tailRef}
           data-len="45"
-          x1="65.5" y1="66.2" x2="94.1" y2="96.8"
+          x1="65.5"
+          y1="66.2"
+          x2="94.1"
+          y2="96.8"
           stroke="#FFC629"
           strokeWidth="14.25"
           strokeLinecap="round"
@@ -316,18 +342,23 @@ function AnimatedQMark({ reduceMotion }) {
 
 function WavesDivider() {
   return (
-    <div className="absolute inset-x-0 bottom-0 overflow-hidden" style={{ height: '90px' }}>
+    <div
+      className="absolute inset-x-0 bottom-0 overflow-hidden"
+      style={{ height: "90px" }}
+    >
       <svg
         viewBox="0 0 1440 90"
         xmlns="http://www.w3.org/2000/svg"
         className="absolute bottom-0 w-full"
         preserveAspectRatio="none"
-        style={{ height: '90px' }}
+        style={{ height: "90px" }}
       >
         {/* Gelombang belakang — lebih transparan, lebih lambat */}
         <path
           fill="rgba(247,246,244,0.4)"
-          style={{ animation: 'qiw-wave-back 7s ease-in-out infinite alternate' }}
+          style={{
+            animation: "qiw-wave-back 7s ease-in-out infinite alternate",
+          }}
         >
           <animate
             attributeName="d"
@@ -373,20 +404,26 @@ function WavesDivider() {
 function HeroSection({ reduceMotion }) {
   const [installable, setInstallable] = useState(false);
   const [iosGuide, setIosGuide] = useState(false);
-  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.navigator.standalone;
+  const isIos =
+    /iphone|ipad|ipod/i.test(navigator.userAgent) &&
+    !window.navigator.standalone;
   const isStandalone =
-    window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone;
 
   useEffect(() => {
     const sync = () => setInstallable(Boolean(window.qiwPwa?.canInstall()));
     sync();
-    window.addEventListener('qiw:pwa-install-available', sync);
-    window.addEventListener('qiw:pwa-installed', () => setInstallable(false));
-    return () => window.removeEventListener('qiw:pwa-install-available', sync);
+    window.addEventListener("qiw:pwa-install-available", sync);
+    window.addEventListener("qiw:pwa-installed", () => setInstallable(false));
+    return () => window.removeEventListener("qiw:pwa-install-available", sync);
   }, []);
 
   const handleInstall = async () => {
-    if (isIos) { setIosGuide(true); return; }
+    if (isIos) {
+      setIosGuide(true);
+      return;
+    }
     await window.qiwPwa?.install();
     setInstallable(false);
   };
@@ -397,7 +434,6 @@ function HeroSection({ reduceMotion }) {
     <section className="relative overflow-hidden bg-brand pb-28 pt-24 md:pb-36 md:pt-32">
       {/* Konten hero — grid 2 kolom di desktop */}
       <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 md:px-6 lg:grid-cols-2">
-
         {/* Kolom kiri — teks */}
         <div>
           {/* Headline */}
@@ -406,7 +442,7 @@ function HeroSection({ reduceMotion }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
             className="text-4xl font-extrabold leading-tight tracking-tight text-white md:text-5xl lg:text-6xl"
-            style={{ letterSpacing: '-0.02em' }}
+            style={{ letterSpacing: "-0.02em" }}
           >
             Tenaga harian
             <br />
@@ -422,7 +458,8 @@ function HeroSection({ reduceMotion }) {
             transition={{ duration: 0.35, delay: 0.1 }}
             className="mt-5 max-w-lg text-base leading-relaxed text-white/80 md:text-lg"
           >
-            Pesan jasa harian dengan harga diketahui di awal. Bayar DP 40% sekarang atau tunai saat selesai.
+            Pesan jasa harian dengan harga diketahui di awal. Bayar DP 40%
+            sekarang atau tunai saat selesai.
           </motion.p>
 
           {/* CTA */}
@@ -485,7 +522,6 @@ function HowItWorksSection({ reduceMotion }) {
   return (
     <section className="bg-surface py-16 md:py-24">
       <div className="mx-auto max-w-6xl px-4 md:px-6">
-
         <div className="mb-16">
           <SectionLabel>Cara kerja</SectionLabel>
           <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-ink-900 md:text-3xl">
@@ -497,18 +533,27 @@ function HowItWorksSection({ reduceMotion }) {
                 key={step.num}
                 initial={reduceMotion ? false : { opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-60px' }}
+                viewport={{ once: true, margin: "-60px" }}
                 transition={{ duration: 0.3, delay: i * 0.07 }}
                 className="flex flex-col gap-3 rounded-2xl bg-canvas p-5 shadow-sm"
               >
                 <div className="flex items-center gap-3">
-                  <span className="text-2xl font-extrabold tabular-nums text-brand opacity-30">{step.num}</span>
+                  <span className="text-2xl font-extrabold tabular-nums text-brand opacity-30">
+                    {step.num}
+                  </span>
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-light">
-                    <step.icon size={18} strokeWidth={1.75} className="text-brand" aria-hidden="true" />
+                    <step.icon
+                      size={18}
+                      strokeWidth={1.75}
+                      className="text-brand"
+                      aria-hidden="true"
+                    />
                   </span>
                 </div>
                 <p className="text-sm font-bold text-ink-900">{step.title}</p>
-                <p className="text-sm leading-relaxed text-ink-500">{step.desc}</p>
+                <p className="text-sm leading-relaxed text-ink-500">
+                  {step.desc}
+                </p>
               </motion.div>
             ))}
           </div>
@@ -525,17 +570,27 @@ function HowItWorksSection({ reduceMotion }) {
                 key={tier.label}
                 initial={reduceMotion ? false : { opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-60px' }}
+                viewport={{ once: true, margin: "-60px" }}
                 transition={{ duration: 0.3, delay: i * 0.08 }}
                 className={`rounded-2xl p-5 ${tier.color}`}
               >
-                <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${tier.badgeClass}`}>
+                <span
+                  className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${tier.badgeClass}`}
+                >
                   {tier.label}
                 </span>
                 <ul className="mt-4 flex flex-col gap-2.5">
                   {tier.items.map((item) => (
-                    <li key={item} className={`flex items-center gap-2 text-sm font-medium ${tier.textColor}`}>
-                      <Wrench size={14} strokeWidth={2} aria-hidden="true" className="shrink-0 opacity-50" />
+                    <li
+                      key={item}
+                      className={`flex items-center gap-2 text-sm font-medium ${tier.textColor}`}
+                    >
+                      <Wrench
+                        size={14}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                        className="shrink-0 opacity-50"
+                      />
                       {item}
                     </li>
                   ))}
@@ -554,19 +609,25 @@ function HowItWorksSection({ reduceMotion }) {
 function TrustSection({ reduceMotion }) {
   const [installable, setInstallable] = useState(false);
   const [iosGuide, setIosGuide] = useState(false);
-  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.navigator.standalone;
+  const isIos =
+    /iphone|ipad|ipod/i.test(navigator.userAgent) &&
+    !window.navigator.standalone;
   const isStandalone =
-    window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone;
 
   useEffect(() => {
     const sync = () => setInstallable(Boolean(window.qiwPwa?.canInstall()));
     sync();
-    window.addEventListener('qiw:pwa-install-available', sync);
-    return () => window.removeEventListener('qiw:pwa-install-available', sync);
+    window.addEventListener("qiw:pwa-install-available", sync);
+    return () => window.removeEventListener("qiw:pwa-install-available", sync);
   }, []);
 
   const handleInstall = async () => {
-    if (isIos) { setIosGuide(true); return; }
+    if (isIos) {
+      setIosGuide(true);
+      return;
+    }
     await window.qiwPwa?.install();
     setInstallable(false);
   };
@@ -576,7 +637,6 @@ function TrustSection({ reduceMotion }) {
   return (
     <section className="bg-canvas py-16 md:py-24">
       <div className="mx-auto max-w-6xl px-4 md:px-6">
-
         <div className="mb-16">
           <SectionLabel>Aman dan transparan</SectionLabel>
           <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-ink-900 md:text-3xl">
@@ -588,12 +648,17 @@ function TrustSection({ reduceMotion }) {
                 key={p.title}
                 initial={reduceMotion ? false : { opacity: 0, y: 16 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-60px' }}
+                viewport={{ once: true, margin: "-60px" }}
                 transition={{ duration: 0.3, delay: i * 0.07 }}
                 className="flex flex-col gap-3 rounded-2xl bg-surface p-5"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-link-light">
-                  <p.icon size={20} strokeWidth={1.75} className="text-link" aria-hidden="true" />
+                  <p.icon
+                    size={20}
+                    strokeWidth={1.75}
+                    className="text-link"
+                    aria-hidden="true"
+                  />
                 </span>
                 <p className="text-sm font-bold text-ink-900">{p.title}</p>
                 <p className="text-sm leading-relaxed text-ink-500">{p.desc}</p>
@@ -607,7 +672,7 @@ function TrustSection({ reduceMotion }) {
           <motion.div
             initial={reduceMotion ? false : { opacity: 0, x: -20 }}
             whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, margin: '-60px' }}
+            viewport={{ once: true, margin: "-60px" }}
             transition={{ duration: 0.35 }}
             className="flex flex-col justify-between gap-6 overflow-hidden rounded-2xl bg-brand p-6 md:p-8"
           >
@@ -632,7 +697,7 @@ function TrustSection({ reduceMotion }) {
           <motion.div
             initial={reduceMotion ? false : { opacity: 0, x: 20 }}
             whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, margin: '-60px' }}
+            viewport={{ once: true, margin: "-60px" }}
             transition={{ duration: 0.35 }}
             className="flex flex-col justify-between gap-6 rounded-2xl bg-link-light p-6 md:p-8"
           >
@@ -655,10 +720,13 @@ function TrustSection({ reduceMotion }) {
                   Pasang Sekarang
                 </button>
               ) : isStandalone ? (
-                <p className="text-sm font-semibold text-success">Aplikasi sudah terpasang.</p>
+                <p className="text-sm font-semibold text-success">
+                  Aplikasi sudah terpasang.
+                </p>
               ) : (
                 <p className="text-sm text-ink-500">
-                  Buka di Chrome (Android) atau Safari (iOS) untuk memasang aplikasi.
+                  Buka di Chrome (Android) atau Safari (iOS) untuk memasang
+                  aplikasi.
                 </p>
               )}
             </div>
@@ -683,15 +751,37 @@ function LandingFooter() {
           <div className="flex items-center gap-2">
             <QiwLogo className="h-8 w-8" showBorder={false} />
             <div>
-              <p className="text-sm font-extrabold tracking-tight text-ink-900">QIW</p>
+              <p className="text-sm font-extrabold tracking-tight text-ink-900">
+                QIW
+              </p>
               <p className="text-xs text-ink-500">Jasa Harian On-Demand</p>
             </div>
           </div>
           <nav className="flex flex-wrap gap-x-6 gap-y-2" aria-label="Footer">
-            <Link to="/login" className="text-sm text-ink-500 hover:text-ink-900">Masuk</Link>
-            <Link to="/daftar" className="text-sm text-ink-500 hover:text-ink-900">Daftar Customer</Link>
-            <Link to="/daftar-mitra" className="text-sm text-ink-500 hover:text-ink-900">Daftar Mitra</Link>
-            <Link to="/syarat-ketentuan" className="text-sm text-ink-500 hover:text-ink-900">Syarat dan Ketentuan</Link>
+            <Link
+              to="/login"
+              className="text-sm text-ink-500 hover:text-ink-900"
+            >
+              Masuk
+            </Link>
+            <Link
+              to="/daftar"
+              className="text-sm text-ink-500 hover:text-ink-900"
+            >
+              Daftar Customer
+            </Link>
+            <Link
+              to="/daftar-mitra"
+              className="text-sm text-ink-500 hover:text-ink-900"
+            >
+              Daftar Mitra
+            </Link>
+            <Link
+              to="/syarat-ketentuan"
+              className="text-sm text-ink-500 hover:text-ink-900"
+            >
+              Syarat dan Ketentuan
+            </Link>
           </nav>
         </div>
       </div>
@@ -718,7 +808,9 @@ function IosGuide({ onClose }) {
         className="w-full rounded-t-3xl bg-canvas p-6"
       >
         <div className="mb-1 flex items-center justify-between">
-          <p className="text-base font-extrabold text-ink-900">Pasang di iPhone / iPad</p>
+          <p className="text-base font-extrabold text-ink-900">
+            Pasang di iPhone / iPad
+          </p>
           <button
             type="button"
             onClick={onClose}
@@ -730,7 +822,7 @@ function IosGuide({ onClose }) {
         </div>
         <ol className="mt-4 flex flex-col gap-3">
           {[
-            'Ketuk ikon Bagikan (kotak dengan panah ke atas) di bagian bawah Safari.',
+            "Ketuk ikon Bagikan (kotak dengan panah ke atas) di bagian bawah Safari.",
             'Gulir ke bawah dan pilih "Tambah ke Layar Utama".',
             'Ketuk "Tambah" di pojok kanan atas.',
           ].map((step, i) => (

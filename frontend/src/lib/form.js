@@ -1,8 +1,3 @@
-/**
- * Helper validasi form (Butir 12):
- * - Memetakan respons 422 Laravel ke objek { field: message }.
- * - Memindahkan fokus ke kolom bermasalah pertama saat submit.
- */
 export function mapValidationErrors(err) {
   const serverErrors = err?.response?.data?.errors;
   if (!serverErrors || typeof serverErrors !== 'object') return null;

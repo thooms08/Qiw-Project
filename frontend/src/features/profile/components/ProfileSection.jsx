@@ -2,10 +2,6 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle, ChevronDown, ChevronUp } from 'lucide-react';
 
-/**
- * Kartu section profil yang bisa dilipat.
- * Simpanan per section (tombol Simpan & status) dikelola di sini.
- */
 export default function ProfileSection({
   title,
   children,

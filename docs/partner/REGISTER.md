@@ -15,7 +15,7 @@ Jenis layanan, pertanyaan fisik, dan kebutuhan berkas dikonfigurasi melalui data
 ## Lihat juga
 
 - [Panduan login](../LOGIN.md).
-- [Alur pendaftaran dan operasional Mitra](./alur.md).
-- [Fitur Mitra](./fitur.md) dan [hak akses](./hak-akses.md).
+- [Alur pendaftaran dan operasional Mitra](./FLOW.md).
+- [Fitur Mitra](./FEATURES.md) dan [hak akses](./ACCESS-CONTROL.md).
 
 Diverifikasi terhadap commit: 8dbc80c

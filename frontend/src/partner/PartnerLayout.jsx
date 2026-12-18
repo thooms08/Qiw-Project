@@ -1,17 +1,23 @@
-import { useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Home, LogOut, MessageCircle, Package, Star, User, Wallet, Wrench } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
-import BottomNav from '../components/layout/BottomNav';
-import BottomSheet from '../components/ui/BottomSheet';
-import QiwLogo from '../components/ui/QiwLogo';
-import { useChatUnread } from '../hooks/useChatUnread';
-import { useOrderUnread } from '../hooks/useOrderUnread';
-import { useAuth } from '../features/auth/AuthContext';
+import { useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import {
+  Home,
+  LogOut,
+  MessageCircle,
+  Package,
+  Star,
+  User,
+  Wallet,
+  Wrench,
+} from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import BottomNav from "../components/layout/BottomNav";
+import BottomSheet from "../components/ui/BottomSheet";
+import QiwLogo from "../components/ui/QiwLogo";
+import { useChatUnread } from "../hooks/useChatUnread";
+import { useOrderUnread } from "../hooks/useOrderUnread";
+import { useAuth } from "../features/auth/AuthContext";
 
-/**
- * Kerangka area mitra: bottom nav (mobile) + top nav seimbang (desktop).
- */
 export default function PartnerLayout() {
   const { unread } = useChatUnread();
   const { unread: orderUnread } = useOrderUnread();
@@ -23,44 +29,75 @@ export default function PartnerLayout() {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const routeKey = location.pathname.split('/')[2] || 'partner-home';
-  const firstName = user?.name?.split(' ')[0] ?? 'Mitra';
-  const initials = (user?.name ?? 'M')
-    .split(' ')
+  const routeKey = location.pathname.split("/")[2] || "partner-home";
+  const firstName = user?.name?.split(" ")[0] ?? "Mitra";
+  const initials = (user?.name ?? "M")
+    .split(" ")
     .filter(Boolean)
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase())
-    .join('');
+    .join("");
 
   const handleLogout = async () => {
     setLoggingOut(true);
     try {
       await logout();
       setLogoutOpen(false);
-      navigate('/login', { replace: true });
+      navigate("/login", { replace: true });
     } finally {
       setLoggingOut(false);
     }
   };
 
   const navItems = [
-    { to: '/partner', label: 'Beranda', icon: <Home size={22} strokeWidth={1.75} />, end: true },
-    { to: '/partner/chat', label: 'Chat', icon: <MessageCircle size={22} strokeWidth={1.75} />, badge: unread },
-    { to: '/partner/pesanan', label: 'Pesanan', icon: <Package size={22} strokeWidth={1.75} />, badge: orderUnread },
-    { to: '/partner/saldo', label: 'Saldo', icon: <Wallet size={22} strokeWidth={1.75} /> },
-    { to: '/partner/ulasan', label: 'Ulasan', icon: <Star size={22} strokeWidth={1.75} /> },
-    { to: '/partner/layanan', label: 'Layanan', icon: <Wrench size={22} strokeWidth={1.75} /> },
-    { to: '/partner/profil', label: 'Profil', icon: <User size={22} strokeWidth={1.75} /> },
+    {
+      to: "/partner",
+      label: "Beranda",
+      icon: <Home size={22} strokeWidth={1.75} />,
+      end: true,
+    },
+    {
+      to: "/partner/chat",
+      label: "Chat",
+      icon: <MessageCircle size={22} strokeWidth={1.75} />,
+      badge: unread,
+    },
+    {
+      to: "/partner/pesanan",
+      label: "Pesanan",
+      icon: <Package size={22} strokeWidth={1.75} />,
+      badge: orderUnread,
+    },
+    {
+      to: "/partner/saldo",
+      label: "Saldo",
+      icon: <Wallet size={22} strokeWidth={1.75} />,
+    },
+    {
+      to: "/partner/ulasan",
+      label: "Ulasan",
+      icon: <Star size={22} strokeWidth={1.75} />,
+    },
+    {
+      to: "/partner/layanan",
+      label: "Layanan",
+      icon: <Wrench size={22} strokeWidth={1.75} />,
+    },
+    {
+      to: "/partner/profil",
+      label: "Profil",
+      icon: <User size={22} strokeWidth={1.75} />,
+    },
   ];
 
   const desktopItems = [
-    { to: '/partner', label: 'Beranda', end: true },
-    { to: '/partner/chat', label: 'Chat', badge: unread },
-    { to: '/partner/pesanan', label: 'Pesanan', badge: orderUnread },
-    { to: '/partner/saldo', label: 'Saldo' },
-    { to: '/partner/ulasan', label: 'Ulasan' },
-    { to: '/partner/layanan', label: 'Layanan' },
-    { to: '/partner/profil', label: 'Profil' },
+    { to: "/partner", label: "Beranda", end: true },
+    { to: "/partner/chat", label: "Chat", badge: unread },
+    { to: "/partner/pesanan", label: "Pesanan", badge: orderUnread },
+    { to: "/partner/saldo", label: "Saldo" },
+    { to: "/partner/ulasan", label: "Ulasan" },
+    { to: "/partner/layanan", label: "Layanan" },
+    { to: "/partner/profil", label: "Profil" },
   ];
 
   return (
@@ -69,7 +106,9 @@ export default function PartnerLayout() {
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-canvas/95 px-4 backdrop-blur-sm lg:hidden">
         <NavLink to="/partner" className="flex items-center gap-2">
           <QiwLogo className="h-8 w-8 shadow-sm" />
-          <span className="text-base font-extrabold tracking-tight text-ink-900">QIW Mitra</span>
+          <span className="text-base font-extrabold tracking-tight text-ink-900">
+            QIW Mitra
+          </span>
         </NavLink>
 
         <div className="flex items-center gap-1.5">
@@ -102,7 +141,9 @@ export default function PartnerLayout() {
             className="flex items-center gap-2.5 transition-transform active:scale-95"
           >
             <QiwLogo className="h-9 w-9 shadow-sm" />
-            <span className="text-lg font-extrabold tracking-tight text-ink-900">QIW Mitra</span>
+            <span className="text-lg font-extrabold tracking-tight text-ink-900">
+              QIW Mitra
+            </span>
           </NavLink>
           <nav
             aria-label="Navigasi mitra"
@@ -115,11 +156,11 @@ export default function PartnerLayout() {
                 end={item.end}
                 className={({ isActive }) =>
                   [
-                    'relative flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-sm font-semibold transition-colors active:scale-95',
+                    "relative flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-sm font-semibold transition-colors active:scale-95",
                     isActive
-                      ? 'text-link-dark'
-                      : 'text-ink-500 hover:text-ink-900',
-                  ].join(' ')
+                      ? "text-link-dark"
+                      : "text-ink-500 hover:text-ink-900",
+                  ].join(" ")
                 }
               >
                 {({ isActive }) => (
@@ -130,7 +171,7 @@ export default function PartnerLayout() {
                         transition={
                           reduceMotion
                             ? { duration: 0 }
-                            : { type: 'spring', stiffness: 420, damping: 34 }
+                            : { type: "spring", stiffness: 420, damping: 34 }
                         }
                         className="absolute inset-0 rounded-xl bg-canvas shadow-sm"
                         aria-hidden="true"
@@ -139,7 +180,7 @@ export default function PartnerLayout() {
                     <span className="relative z-10">{item.label}</span>
                     {item.badge > 0 && (
                       <span className="relative z-10 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-brand px-1.5 text-xs font-bold text-white">
-                        {item.badge > 99 ? '99+' : item.badge}
+                        {item.badge > 99 ? "99+" : item.badge}
                       </span>
                     )}
                   </>
@@ -175,7 +216,10 @@ export default function PartnerLayout() {
           key={routeKey}
           initial={reduceMotion ? false : { opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.32, 0.72, 0, 1] }}
+          transition={{
+            duration: reduceMotion ? 0 : 0.2,
+            ease: [0.32, 0.72, 0, 1],
+          }}
           className="min-h-full"
         >
           <Outlet />
@@ -204,13 +248,14 @@ export default function PartnerLayout() {
               onClick={handleLogout}
               className="h-12 flex-1 rounded-btn bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover active:scale-95 disabled:opacity-50"
             >
-              {loggingOut ? 'Keluar...' : 'Ya, keluar'}
+              {loggingOut ? "Keluar..." : "Ya, keluar"}
             </button>
           </div>
         }
       >
         <p className="text-sm text-ink-700">
-          Kamu harus masuk kembali dengan email dan password untuk mengakses akun Mitra.
+          Kamu harus masuk kembali dengan email dan password untuk mengakses
+          akun Mitra.
         </p>
       </BottomSheet>
     </div>

@@ -1,10 +1,6 @@
 import { useCallback, useState } from 'react';
 import { getProfileRequest } from '../api';
 
-/**
- * Hook untuk mengambil dan meng-cache profil pengguna.
- * Komponen profil dapat memanggil refresh() setelah simpan berhasil.
- */
 export function useProfile() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(false);

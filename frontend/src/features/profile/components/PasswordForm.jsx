@@ -1,6 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react";
-import { setPasswordRequest, updatePasswordRequest } from "../api";
+import {
+  setPasswordRequest,
+  updatePasswordRequest,
+  verifyCurrentPasswordRequest,
+} from "../api";
 import Alert from "../../../components/ui/Alert";
 
 function strength(pwd) {
@@ -21,9 +25,14 @@ function PasswordInput({
   value,
   onChange,
   error,
+  validationStatus,
+  validationMessage,
   visible,
   onToggle,
 }) {
+  const hasValidationError =
+    Boolean(error) || ["invalid", "error"].includes(validationStatus);
+
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-sm font-semibold text-ink-700">
@@ -40,7 +49,9 @@ function PasswordInput({
           onChange={onChange}
           className={[
             "h-12 w-full rounded-btn border px-4 pr-11 text-base text-ink-900 transition-colors focus:outline-none focus:ring-2 focus:ring-link",
-            error ? "border-danger" : "border-line bg-canvas focus:border-link",
+            hasValidationError
+              ? "border-danger"
+              : "border-line bg-canvas focus:border-link",
           ].join(" ")}
         />
         <button
@@ -61,6 +72,14 @@ function PasswordInput({
           {error}
         </p>
       )}
+      {!error && validationMessage && (
+        <p
+          role={hasValidationError ? "alert" : "status"}
+          className={`text-sm ${hasValidationError ? "text-danger" : validationStatus === "valid" ? "text-success" : "text-ink-500"}`}
+        >
+          {validationMessage}
+        </p>
+      )}
     </div>
   );
 }
@@ -75,15 +94,69 @@ export default function PasswordForm({ onSuccess, mode = "change" }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [generalError, setGeneralError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [currentPasswordStatus, setCurrentPasswordStatus] = useState("idle");
+  const [currentPasswordMessage, setCurrentPasswordMessage] = useState("");
   const [show, setShow] = useState({
     current: false,
     new: false,
     confirm: false,
   });
 
+  const currentPassword = form.current_password;
+
+  useEffect(() => {
+    if (isSet || !currentPassword) return undefined;
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(async () => {
+      try {
+        const result = await verifyCurrentPasswordRequest(
+          currentPassword,
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        const status = result.valid ? "valid" : "invalid";
+        setCurrentPasswordStatus(status);
+        setCurrentPasswordMessage(
+          result.valid
+            ? "Password saat ini benar."
+            : "Password saat ini tidak sesuai.",
+        );
+      } catch (error) {
+        if (
+          controller.signal.aborted ||
+          error.name === "CanceledError" ||
+          error.code === "ERR_CANCELED"
+        ) {
+          return;
+        }
+        setCurrentPasswordStatus("error");
+        setCurrentPasswordMessage(
+          error.response?.status === 429
+            ? "Terlalu banyak pemeriksaan. Tunggu sebentar lalu coba lagi."
+            : "Password saat ini tidak dapat diperiksa. Coba lagi.",
+        );
+      }
+    }, 600);
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [currentPassword, isSet]);
+
   const change = (field) => (e) => {
-    setForm((p) => ({ ...p, [field]: e.target.value }));
-    setFieldErrors((p) => ({ ...p, [field]: undefined }));
+    const value = e.target.value;
+    setForm((p) => ({ ...p, [field]: value }));
+    setFieldErrors((p) => ({
+      ...p,
+      [field]: undefined,
+      ...(field === "password" ? { password_confirmation: undefined } : {}),
+    }));
+    if (field === "current_password") {
+      setCurrentPasswordStatus(value ? "checking" : "idle");
+      setCurrentPasswordMessage("");
+    }
     setGeneralError("");
   };
 
@@ -91,6 +164,17 @@ export default function PasswordForm({ onSuccess, mode = "change" }) {
 
   const pwd = form.password;
   const str = strength(pwd);
+  const confirmationStatus = form.password_confirmation
+    ? form.password_confirmation === pwd
+      ? "valid"
+      : "invalid"
+    : "idle";
+  const confirmationMessage =
+    confirmationStatus === "valid"
+      ? "Konfirmasi password cocok."
+      : confirmationStatus === "invalid"
+        ? "Konfirmasi password belum sama."
+        : "";
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -100,6 +184,8 @@ export default function PasswordForm({ onSuccess, mode = "change" }) {
     const errors = {};
     if (!isSet && !form.current_password)
       errors.current_password = "Masukkan password saat ini.";
+    else if (!isSet && currentPasswordStatus === "invalid")
+      errors.current_password = "Password saat ini tidak sesuai.";
     if (!form.password) errors.password = "Masukkan password baru.";
     else if (form.password.length < 8)
       errors.password = "Password baru minimal 8 karakter.";
@@ -123,6 +209,8 @@ export default function PasswordForm({ onSuccess, mode = "change" }) {
         password: "",
         password_confirmation: "",
       });
+      setCurrentPasswordStatus("idle");
+      setCurrentPasswordMessage("");
       onSuccess?.(message);
     } catch (err) {
       const status = err.response?.status;
@@ -133,6 +221,10 @@ export default function PasswordForm({ onSuccess, mode = "change" }) {
           mapped[k] = Array.isArray(v) ? v[0] : v;
         }
         setFieldErrors(mapped);
+        if (mapped.current_password) {
+          setCurrentPasswordStatus("invalid");
+          setCurrentPasswordMessage("Password saat ini tidak sesuai.");
+        }
       } else if (status === 429) {
         setGeneralError("Terlalu banyak percobaan. Tunggu beberapa menit.");
       } else {
@@ -156,6 +248,8 @@ export default function PasswordForm({ onSuccess, mode = "change" }) {
           value={form.current_password}
           onChange={change("current_password")}
           error={fieldErrors.current_password}
+          validationStatus={currentPasswordStatus}
+          validationMessage={currentPasswordMessage}
           visible={show.current}
           onToggle={() => toggleShow("current")}
         />
@@ -196,6 +290,8 @@ export default function PasswordForm({ onSuccess, mode = "change" }) {
         value={form.password_confirmation}
         onChange={change("password_confirmation")}
         error={fieldErrors.password_confirmation}
+        validationStatus={confirmationStatus}
+        validationMessage={confirmationMessage}
         visible={show.confirm}
         onToggle={() => toggleShow("confirm")}
       />

@@ -68,6 +68,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/profile/location', [ProfileController::class, 'updateLocation'])->name('profile.location');
     Route::get('/profile/username/check', [ProfileUsernameController::class, 'check'])->name('profile.username.check');
     Route::patch('/profile/username', [ProfileUsernameController::class, 'update'])->name('profile.username.update');
+    Route::post('/profile/password/verify-current', [ProfilePasswordController::class, 'verifyCurrent'])->name('profile.password.verify-current');
     Route::patch('/profile/password', [ProfilePasswordController::class, 'update'])->name('profile.password');
     Route::patch('/profile/set-password', [ProfilePasswordController::class, 'set'])->name('profile.set-password');
     Route::post('/profile/photo', [ProfilePhotoController::class, 'upload'])->name('profile.photo.upload');

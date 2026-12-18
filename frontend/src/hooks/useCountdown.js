@@ -1,10 +1,5 @@
 import { useEffect, useState } from 'react';
 
-/**
- * Hitung mundur ke waktu target ISO string atau Date.
- * Mengembalikan { totalSeconds, minutes, seconds, isExpired, label }.
- * Update setiap detik selama komponen terpasang.
- */
 export function useCountdown(targetIso) {
   const getRemaining = () => {
     if (!targetIso) return 0;

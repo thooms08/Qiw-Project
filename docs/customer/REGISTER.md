@@ -14,7 +14,7 @@ Implementasi form berada di `frontend/src/auth/RegisterCustomer.jsx`; validasi d
 ## Lihat juga
 
 - [Panduan login](../LOGIN.md).
-- [Fitur Customer](./fitur.md) dan [alur pemesanan](./alur.md).
-- [Autentikasi umum](../autentikasi.md).
+- [Fitur Customer](./FEATURES.md) dan [alur pemesanan](./FLOW.md).
+- [Autentikasi umum](../AUTHENTICATION.md).
 
 Diverifikasi terhadap commit: 8dbc80c
