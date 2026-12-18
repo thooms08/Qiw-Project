@@ -17,3 +17,9 @@ skills-lock.json
 /.kiro
 /.agents
 /.vscode
+
+**/dist/
+**/build/
+**/out/
+/backend/public/assets/
+/backend/public/index.html
