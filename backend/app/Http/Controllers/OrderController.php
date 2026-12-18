@@ -32,9 +32,6 @@ use Illuminate\Support\Str;
  */
 class OrderController extends Controller
 {
-    // -------------------------------------------------------------------------
-    // Hitung ringkasan biaya (sumber kebenaran tunggal untuk frontend)
-    // -------------------------------------------------------------------------
 
     public function quote(Request $request): JsonResponse
     {
@@ -53,7 +50,6 @@ class OrderController extends Controller
             $validated['payment_method']
         );
 
-        // ETA: gunakan koordinat profil Customer (dari DB) — bukan dari frontend
         $eta = null;
         $customer = $request->user();
         $customerLat = $customer?->location_latitude;
@@ -78,7 +74,7 @@ class OrderController extends Controller
 
             $label = $totalMinutes < 60
                 ? "sekitar {$totalMinutes} menit"
-                : 'sekitar '.floor($totalMinutes / 60).' jam '.($totalMinutes % 60 > 0 ? ($totalMinutes % 60).' menit' : '');
+                : 'sekitar ' . floor($totalMinutes / 60) . ' jam ' . ($totalMinutes % 60 > 0 ? ($totalMinutes % 60) . ' menit' : '');
 
             $eta = [
                 'minutes' => $totalMinutes,
@@ -93,9 +89,7 @@ class OrderController extends Controller
         return response()->json(array_merge($pricing, ['eta' => $eta]));
     }
 
-    // -------------------------------------------------------------------------
     // Buat order baru
-    // -------------------------------------------------------------------------
 
     public function store(Request $request, XenditService $xendit): JsonResponse
     {
@@ -108,8 +102,7 @@ class OrderController extends Controller
             }
         }
 
-        // Rate limit: maks 5 order baru per 10 menit per Customer
-        if (RateLimiter::tooManyAttempts('order-create:'.$customer->id, 5)) {
+        if (RateLimiter::tooManyAttempts('order-create:' . $customer->id, 5)) {
             return response()->json(['message' => 'Terlalu banyak percobaan. Tunggu sebentar.'], 429);
         }
 
@@ -120,7 +113,6 @@ class OrderController extends Controller
             'price_unit' => ['prohibited'],
             'schedule_type' => ['required', 'in:asap,scheduled'],
             'scheduled_at' => ['required_if:schedule_type,scheduled', 'nullable', 'date', 'after:now'],
-            // Lokasi TIDAK diterima dari frontend — diambil dari profil Customer
             'location_notes' => ['nullable', 'string', 'max:500'],
             'tos_agreed' => ['required', 'accepted'],
             'client_request_id' => ['nullable', 'string', 'max:64'],
@@ -131,7 +123,6 @@ class OrderController extends Controller
         $customer = $request->user();
         $clientRequestId = $validated['client_request_id'] ?? null;
 
-        // Idempotensi klik ganda: kembalikan hasil order yang baru dibuat untuk kunci permintaan yang sama
         if ($clientRequestId) {
             $cached = Cache::get("order-req:{$customer->id}:{$clientRequestId}");
             if (is_array($cached)) {
@@ -139,7 +130,6 @@ class OrderController extends Controller
             }
         }
 
-        // Blokir jika lokasi profil Customer belum lengkap
         $customer->refresh();
         if (! $customer->hasCompleteLocation()) {
             return response()->json([
@@ -148,11 +138,9 @@ class OrderController extends Controller
             ], 422);
         }
 
-        // Pembatasan bisnis (nonaktif di mode development, aktifkan via app_settings)
         $restrictionsEnabled = filter_var(AppSetting::get('business_restrictions_enabled', 'false'), FILTER_VALIDATE_BOOLEAN);
 
         if ($restrictionsEnabled) {
-            // Batasi pembatalan harian
             $maxCancel = AppSetting::getInt('max_cancellations_per_day_per_customer', 3);
             $cancelToday = Order::where('customer_id', $customer->id)
                 ->where('status', 'cancelled')
@@ -165,21 +153,15 @@ class OrderController extends Controller
             }
         }
 
-        // Ambil layanan (backend hitung ulang tarif)
         $service = Service::with(['partner.profile'])->findOrFail($validated['service_id']);
-
-        // Pastikan Mitra sudah diverifikasi
         $partnerProfile = $service->partner?->profile;
         if (! $partnerProfile || ! in_array($partnerProfile->verification_status, ['verified', 'approved'], true)) {
             return response()->json(['message' => 'Mitra belum diverifikasi dan tidak dapat menerima pesanan.'], 422);
         }
-
-        // Tidak bisa memesan dari diri sendiri
         if ($service->user_id === $customer->id) {
             return response()->json(['message' => 'Tidak dapat memesan layanan milik sendiri.'], 422);
         }
 
-        // Hitung biaya (backend sumber kebenaran tunggal)
         $pricing = $this->calculatePricing(
             $service,
             $service->price_unit,
@@ -197,7 +179,7 @@ class OrderController extends Controller
             $minDp = $pricing['minimum_dp'];
 
             return response()->json([
-                'message' => 'Total biaya terlalu kecil untuk pembayaran DP via Xendit (minimum DP: Rp '.number_format($minDp, 0, ',', '.').'). Gunakan metode pembayaran tunai.',
+                'message' => 'Total biaya terlalu kecil untuk pembayaran DP via Xendit (minimum DP: Rp ' . number_format($minDp, 0, ',', '.') . '). Gunakan metode pembayaran tunai.',
                 'minimum_dp' => $minDp,
                 'dp_amount' => $pricing['dp_amount'],
             ], 422);
@@ -208,16 +190,13 @@ class OrderController extends Controller
         $dpAmount = $pricing['dp_amount'];
         $remainingAmount = $pricing['remaining_amount'];
         $paymentStatus = 'pending';
-
-        // Komisi
         $commissionRate = AppSetting::getInt('commission_rate', 10);
         $commissionAmount = (int) round($total * $commissionRate / 100);
 
         $partnerNet = $validated['payment_method'] === 'xendit'
-            ? $dpAmount - $commissionAmount  // Mitra dapat DP bersih
-            : $total - $commissionAmount;    // Tunai: dicatat sebagai kewajiban komisi
+            ? $dpAmount - $commissionAmount
+            : $total - $commissionAmount;
 
-        // Deadline
         $paymentTimeout = AppSetting::getInt('payment_timeout_minutes', 60);
         $responseTimeout = AppSetting::getInt('partner_response_timeout_minutes', 15);
         $tosVersion = AppSetting::get('tos_version', '1.0');
@@ -240,9 +219,23 @@ class OrderController extends Controller
             }
 
             $payload = DB::transaction(function () use (
-                $validated, $customer, $service, $pricing, $subtotal, $total, $commissionRate, $commissionAmount,
-                $dpAmount, $remainingAmount, $partnerNet, $paymentTimeout, $responseTimeout,
-                $tosVersion, $paymentStatus, $xendit, $redirectBase
+                $validated,
+                $customer,
+                $service,
+                $pricing,
+                $subtotal,
+                $total,
+                $commissionRate,
+                $commissionAmount,
+                $dpAmount,
+                $remainingAmount,
+                $partnerNet,
+                $paymentTimeout,
+                $responseTimeout,
+                $tosVersion,
+                $paymentStatus,
+                $xendit,
+                $redirectBase
             ) {
                 $initialStatus = $validated['payment_method'] === 'xendit' ? 'waiting_payment' : 'waiting_confirmation';
 
@@ -266,7 +259,6 @@ class OrderController extends Controller
                     'payment_status' => $paymentStatus,
                     'schedule_type' => $validated['schedule_type'],
                     'scheduled_at' => $validated['scheduled_at'] ?? null,
-                    // Snapshot lokasi dari profil Customer (tidak berubah bila profil diperbarui)
                     'location_province_code' => $customer->location_province_code,
                     'location_province_name' => $customer->location_province_name,
                     'location_regency_code' => $customer->location_regency_code,
@@ -286,11 +278,9 @@ class OrderController extends Controller
                     'payment_deadline' => $validated['payment_method'] === 'xendit' ? now()->addMinutes($paymentTimeout) : null,
                 ]);
 
-                // Buat invoice Xendit untuk pembayaran DP; jika gagal, exception akan membatalkan seluruh transaksi
                 $invoiceUrl = null;
                 if ($validated['payment_method'] === 'xendit') {
-                    $externalId = $order->code.'-'.Str::random(8);
-
+                    $externalId = $order->code . '-' . Str::random(8);
                     $invoice = $xendit->createInvoice([
                         'order_id' => $order->id,
                         'order_code' => $order->code,
@@ -309,7 +299,7 @@ class OrderController extends Controller
                         'order_id' => $order->id,
                         'xendit_invoice_id' => $invoice['id'],
                         'xendit_external_id' => $externalId,
-                        'idempotency_key' => 'pay_'.$externalId,
+                        'idempotency_key' => 'pay_' . $externalId,
                         'amount' => $dpAmount,
                         'status' => 'pending',
                         'expires_at' => now()->addMinutes($paymentTimeout),
@@ -320,8 +310,6 @@ class OrderController extends Controller
 
                     dispatch(new ExpireOrderJob($order->id))->delay(now()->addMinutes($paymentTimeout + 2));
                 }
-
-                // Beri tahu Mitra & Customer tentang order baru (jangan batalkan order jika broadcast gagal)
                 try {
                     broadcast(new NewOrderReceived($order));
                     broadcast(new \App\Events\OrderStatusChanged($order));
@@ -344,7 +332,7 @@ class OrderController extends Controller
                 ];
             });
 
-            RateLimiter::hit('order-create:'.$customer->id, 600);
+            RateLimiter::hit('order-create:' . $customer->id, 600);
 
             if ($clientRequestId) {
                 Cache::put("order-req:{$customer->id}:{$clientRequestId}", $payload, now()->addMinutes(10));
@@ -361,9 +349,7 @@ class OrderController extends Controller
         }
     }
 
-    // -------------------------------------------------------------------------
     // Daftar order Customer
-    // -------------------------------------------------------------------------
 
     public function index(Request $request, OrderStateService $stateService): JsonResponse
     {
@@ -372,7 +358,7 @@ class OrderController extends Controller
             ->where('payment_status', 'paid')
             ->where('status', 'waiting_payment')
             ->get()
-            ->each(fn (Order $order) => $stateService->reconcilePaidPayment($order));
+            ->each(fn(Order $order) => $stateService->reconcilePaidPayment($order));
 
         $tab = $request->query('tab', 'pending');
 
@@ -403,16 +389,20 @@ class OrderController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Detail order
-    // -------------------------------------------------------------------------
 
     public function show(Request $request, string $code, OrderStateService $stateService): JsonResponse
     {
         $order = Order::with([
-            'service', 'partner.profile', 'customer',
-            'statusHistories', 'activePayment', 'refund',
-            'customerProofs', 'partnerProof', 'review.reply',
+            'service',
+            'partner.profile',
+            'customer',
+            'statusHistories',
+            'activePayment',
+            'refund',
+            'customerProofs',
+            'partnerProof',
+            'review.reply',
         ])->where('code', $code)->firstOrFail();
 
         $this->authorize('view', $order);
@@ -421,8 +411,6 @@ class OrderController extends Controller
         $order->refresh();
 
         $isPartner = $request->user()->id === $order->partner_id;
-
-        // Sembunyikan alamat lengkap dari Mitra sebelum ia menerima dan setelah selesai
         $showFullAddress = ! $isPartner || in_array($order->status, ['on_the_way', 'partner_arrived', 'waiting_duration_approval', 'in_progress'], true);
 
         $eta = null;
@@ -435,9 +423,7 @@ class OrderController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Batalkan order (Customer)
-    // -------------------------------------------------------------------------
 
     public function cancel(Request $request, string $code, OrderStateService $stateService): JsonResponse
     {
@@ -453,20 +439,19 @@ class OrderController extends Controller
         $this->authorize('cancel', $order);
 
         $order = $stateService->transition(
-            $order, 'cancelled',
+            $order,
+            'cancelled',
             $request->user()->id,
             $validated['reason_code'],
             $validated['reason_text'] ?? null,
         );
 
-        // Expire invoice yang belum dibayar
         $payment = $order->activePayment;
         if ($payment && $payment->status === 'pending' && $payment->xendit_invoice_id) {
             app(XenditService::class)->expireInvoice($payment->xendit_invoice_id);
             $payment->update(['status' => 'expired']);
         }
 
-        // Proses refund bila DP sudah dibayar
         if ($order->needsRefund()) {
             $this->initRefund($order, 'ORDER_CANCELLED_BY_CUSTOMER');
         }
@@ -478,16 +463,13 @@ class OrderController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Lanjutkan pembayaran DP
-    // -------------------------------------------------------------------------
 
     public function continuePayment(Request $request, string $code, XenditService $xendit): JsonResponse
     {
         $order = Order::with('activePayment')->where('code', $code)->firstOrFail();
         $this->authorize('view', $order);
 
-        // DP sudah dibayar — tidak perlu lagi
         if ($order->payment_status === 'paid') {
             return response()->json(['message' => 'DP pesanan ini sudah dibayar.'], 422);
         }
@@ -496,7 +478,6 @@ class OrderController extends Controller
             return response()->json(['message' => 'Pesanan tidak dalam status menunggu pembayaran.'], 422);
         }
 
-        // Pengaman untuk order lama ber-DP 0 yang belum dibayar
         $minDp = (int) config('xendit.minimum_dp_amount', 10000);
         if ($order->dp_amount <= 0 && $order->total > 0) {
             $recalculatedDp = (int) floor($order->total * 0.4);
@@ -522,13 +503,12 @@ class OrderController extends Controller
             ]);
         }
 
-        // Invoice sudah kedaluwarsa atau nominal lama keliru, buat baru
         if (! $xendit->isConfigured()) {
             return response()->json(['message' => 'Layanan pembayaran belum dikonfigurasi.'], 503);
         }
 
         $paymentTimeout = AppSetting::getInt('payment_timeout_minutes', 60);
-        $externalId = $order->code.'-'.Str::random(8);
+        $externalId = $order->code . '-' . Str::random(8);
         $redirectBase = $this->resolveRedirectBaseUrl($request);
 
         try {
@@ -556,7 +536,7 @@ class OrderController extends Controller
             'order_id' => $order->id,
             'xendit_invoice_id' => $invoice['id'],
             'xendit_external_id' => $externalId,
-            'idempotency_key' => 'pay_'.$externalId,
+            'idempotency_key' => 'pay_' . $externalId,
             'amount' => $order->dp_amount,
             'status' => 'pending',
             'expires_at' => now()->addMinutes($paymentTimeout),
@@ -573,9 +553,7 @@ class OrderController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Helpers privat
-    // -------------------------------------------------------------------------
 
     private function tabCounts(int $customerId): array
     {
@@ -636,7 +614,6 @@ class OrderController extends Controller
                 'photo_url' => $partner?->photoUrl(),
                 'is_verified' => in_array($profile?->verification_status ?? '', ['verified', 'approved'], true),
             ],
-            // Alasan penolakan/pembatalan oleh Mitra — tampil sopan ke Customer
             'partner_rejection_reason' => $order->status === 'rejected' && $order->cancelled_by === $order->partner_id
                 ? ($order->cancel_reason_text ?? $this->rejectReasonLabel($order->cancel_reason_code))
                 : null,
@@ -660,13 +637,11 @@ class OrderController extends Controller
             'eta_arrival_at' => $order->eta_arrival_at?->toISOString(),
             'eta_minutes_stored' => $order->eta_minutes,
             'flagged_for_review' => $order->flagged_for_review,
-            // partner_arrived fields (untuk panel Customer)
             'partner_arrived_at' => $order->partner_arrived_at?->toISOString(),
             'waiting_timeout_at' => $order->waiting_timeout_at?->toISOString(),
             'customer_at_location' => (bool) $order->customer_at_location,
             'customer_absent_claimed' => $order->customer_absent_claimed_at !== null,
             'duration_change_request' => $this->formatDurationChangeRequest($order),
-            // Ulasan
             'review' => $order->review ? [
                 'id' => $order->review->id,
                 'rating' => $order->review->rating,
@@ -697,8 +672,6 @@ class OrderController extends Controller
 
         $roadFactor = AppSetting::getFloat('eta_road_factor', 1.3);
         $avgSpeedKmh = AppSetting::getFloat('eta_avg_speed_kmh', 30.0);
-
-        // Haversine
         $earthRadius = 6371.0;
         $dLat = deg2rad((float) $order->location_latitude - (float) $partnerLat);
         $dLng = deg2rad((float) $order->location_longitude - (float) $partnerLng);
@@ -712,7 +685,7 @@ class OrderController extends Controller
 
         $label = $minutes < 60
             ? "sekitar {$minutes} menit"
-            : 'sekitar '.floor($minutes / 60).' jam '.($minutes % 60 > 0 ? ($minutes % 60).' menit' : '');
+            : 'sekitar ' . floor($minutes / 60) . ' jam ' . ($minutes % 60 > 0 ? ($minutes % 60) . ' menit' : '');
 
         return [
             'minutes' => $minutes,
@@ -723,10 +696,7 @@ class OrderController extends Controller
         ];
     }
 
-    // -------------------------------------------------------------------------
-    // Verifikasi status pembayaran langsung ke Xendit (dipanggil saat Customer
-    // kembali dari halaman pembayaran). Idempoten — aman dipanggil berulang.
-    // -------------------------------------------------------------------------
+    // Verifikasi status pembayaran langsung ke Xendit (dipanggil saat Customer kembali dari halaman pembayaran).
 
     public function verifyPayment(Request $request, string $code, XenditService $xendit, OrderStateService $stateService): JsonResponse
     {
@@ -735,7 +705,6 @@ class OrderController extends Controller
 
         $order = $stateService->reconcilePaidPayment($order);
 
-        // Sudah terbayar — tidak perlu re-check
         if ($order->payment_status === 'paid') {
             return response()->json([
                 'paid' => true,
@@ -752,7 +721,6 @@ class OrderController extends Controller
 
         $payment = $order->activePayment;
 
-        // Invoice sudah expired
         if ($payment->status === 'expired' || ($payment->expires_at && $payment->expires_at->isPast())) {
             return response()->json(['paid' => false, 'status' => $order->status, 'invoice_expired' => true]);
         }
@@ -772,13 +740,12 @@ class OrderController extends Controller
         $invoiceStatus = strtolower($invoiceData['status'] ?? '');
 
         if (in_array($invoiceStatus, ['paid', 'settled'], true)) {
-            // Idempoten: update payment dan order hanya bila belum diproses
             DB::transaction(function () use ($order, $payment, $invoiceData, $stateService) {
                 $locked = Order::where('id', $order->id)->lockForUpdate()->first();
                 $lockedPay = Payment::where('id', $payment->id)->lockForUpdate()->first();
 
                 if ($locked->payment_status === 'paid') {
-                    return; // sudah diproses webhook
+                    return;
                 }
 
                 $lockedPay->update([
@@ -803,9 +770,7 @@ class OrderController extends Controller
         return response()->json(['paid' => false, 'status' => $order->status]);
     }
 
-    // -------------------------------------------------------------------------
     // Customer mengonfirmasi keberadaannya di lokasi (saat partner_arrived)
-    // -------------------------------------------------------------------------
 
     public function customerAtLocation(Request $request, string $code): JsonResponse
     {
@@ -822,7 +787,6 @@ class OrderController extends Controller
 
         $order->update(['customer_at_location' => true]);
 
-        // Notifikasi realtime ke Mitra
         try {
             UserNotification::sendTo(
                 userId: $order->partner_id,
@@ -969,31 +933,25 @@ class OrderController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Ubah metode pembayaran dari tunai ke DP (Xendit)
-    // -------------------------------------------------------------------------
 
     public function switchToDp(Request $request, string $code, XenditService $xendit): JsonResponse
     {
         $order = Order::with('activePayment')->where('code', $code)->firstOrFail();
         $this->authorize('view', $order);
 
-        // Hanya Customer pemilik yang boleh
         if ($request->user()->id !== $order->customer_id) {
             return response()->json(['message' => 'Aksi ini hanya bisa dilakukan oleh Customer pemilik pesanan.'], 403);
         }
 
-        // Sudah bermetode xendit dan DP sudah terbayar — tidak dapat diubah
         if ($order->payment_method === 'xendit' && $order->payment_status === 'paid') {
             return response()->json(['message' => 'DP pesanan ini sudah dibayar. Metode tidak dapat diubah.'], 422);
         }
 
-        // Sudah bermetode xendit (tapi belum bayar) — tidak perlu switch lagi
         if ($order->payment_method === 'xendit') {
             return response()->json(['message' => 'Pesanan ini sudah bermetode pembayaran DP.'], 422);
         }
 
-        // Hanya boleh pada status aktif sebelum selesai/batal
         $switchableStatuses = ['waiting_confirmation', 'on_the_way', 'in_progress'];
         if (! in_array($order->status, $switchableStatuses, true)) {
             return response()->json([
@@ -1001,14 +959,13 @@ class OrderController extends Controller
             ], 422);
         }
 
-        // Hitung DP
         $dpAmount = (int) floor($order->total * 0.4);
         $remainingAmount = $order->total - $dpAmount;
         $minDp = (int) config('xendit.minimum_dp_amount', 10000);
 
         if ($dpAmount < $minDp) {
             return response()->json([
-                'message' => 'Total biaya terlalu kecil untuk pembayaran DP via Xendit (minimum DP: Rp '.number_format($minDp, 0, ',', '.').').',
+                'message' => 'Total biaya terlalu kecil untuk pembayaran DP via Xendit (minimum DP: Rp ' . number_format($minDp, 0, ',', '.') . ').',
                 'minimum_dp' => $minDp,
             ], 422);
         }
@@ -1017,7 +974,6 @@ class OrderController extends Controller
             return response()->json(['message' => 'Layanan pembayaran belum dikonfigurasi.'], 503);
         }
 
-        // Idempoten: gunakan invoice yang masih aktif bila ada
         $existingPayment = $order->activePayment;
         if ($existingPayment && $existingPayment->status === 'pending' && $existingPayment->expires_at > now()) {
             return response()->json([
@@ -1032,17 +988,13 @@ class OrderController extends Controller
         $redirectBase = $this->resolveRedirectBaseUrl($request);
 
         return DB::transaction(function () use ($order, $xendit, $dpAmount, $remainingAmount, $paymentTimeout, $request, $redirectBase) {
-            // Kunci baris agar tidak ada race condition
             $order->refresh();
             if ($order->payment_method === 'xendit') {
                 return response()->json(['message' => 'Pesanan ini sudah bermetode pembayaran DP.'], 422);
             }
 
-            // Hitung komisi ulang berdasarkan DP
             $commissionAmount = (int) round($dpAmount * $order->commission_rate / 100);
             $partnerNet = $dpAmount - $commissionAmount;
-
-            // Simpan metode baru dan nominal
             $order->update([
                 'payment_method' => 'xendit',
                 'dp_amount' => $dpAmount,
@@ -1053,7 +1005,7 @@ class OrderController extends Controller
                 'payment_deadline' => now()->addMinutes($paymentTimeout),
             ]);
 
-            $externalId = $order->code.'-sw-'.Str::random(8);
+            $externalId = $order->code . '-sw-' . Str::random(8);
 
             try {
                 $invoice = $xendit->createInvoice([
@@ -1070,7 +1022,6 @@ class OrderController extends Controller
                     'expiry_minutes' => $paymentTimeout,
                 ]);
             } catch (XenditException $e) {
-                // Gagal buat invoice - batalkan perubahan metode
                 $order->update([
                     'payment_method' => 'cash',
                     'dp_amount' => 0,
@@ -1089,7 +1040,7 @@ class OrderController extends Controller
                 'order_id' => $order->id,
                 'xendit_invoice_id' => $invoice['id'],
                 'xendit_external_id' => $externalId,
-                'idempotency_key' => 'pay_'.$externalId,
+                'idempotency_key' => 'pay_' . $externalId,
                 'amount' => $dpAmount,
                 'status' => 'pending',
                 'expires_at' => now()->addMinutes($paymentTimeout),
@@ -1152,7 +1103,6 @@ class OrderController extends Controller
         ];
     }
 
-    /** Label ramah untuk kode alasan penolakan Mitra. */
     private function rejectReasonLabel(?string $code): ?string
     {
         if (! $code) {
@@ -1202,7 +1152,7 @@ class OrderController extends Controller
             ['order_id' => $order->id],
             [
                 'payment_id' => $payment->id,
-                'idempotency_key' => 'refund_'.$order->code.'_'.Str::random(8),
+                'idempotency_key' => 'refund_' . $order->code . '_' . Str::random(8),
                 'amount' => $order->dp_amount,
                 'reason' => $reason,
                 'status' => 'pending',

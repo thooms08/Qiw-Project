@@ -14,14 +14,11 @@ class PhysicalQuestionSeeder extends Seeder
 {
     public function run(): void
     {
-        // Pertanyaan umum semua jenis (tinggi/berat/golongan darah dihapus
-        // sesuai instruksi; kondisi kesehatan tetap wajib)
         $common = [
             ['key' => 'health_issues', 'label' => 'Ada kondisi kesehatan yang perlu diketahui? (asma, jantung, darah tinggi, dll)', 'type' => 'boolean'],
             ['key' => 'health_notes', 'label' => 'Jelaskan kondisi kesehatan tersebut', 'type' => 'text', 'required' => false],
         ];
 
-        // Pertanyaan khusus per jenis pekerjaan
         $specific = [
             'kuli-bangunan' => [
                 ['key' => 'experience_years', 'label' => 'Pengalaman kerja', 'type' => 'number', 'unit' => 'tahun'],
@@ -78,7 +75,6 @@ class PhysicalQuestionSeeder extends Seeder
 
         $typeIds = ServiceType::whereIn('slug', array_keys($specific))->pluck('id', 'slug');
 
-        // Pertanyaan umum: seed untuk semua jenis
         foreach ($typeIds as $slug => $typeId) {
             foreach ($common as $index => $q) {
                 $this->upsertQuestion($typeId, $q, $index, true);
@@ -94,7 +90,7 @@ class PhysicalQuestionSeeder extends Seeder
             }
         }
 
-        $this->command?->info('Pertanyaan data fisik: seed selesai ('.$typeIds->count().' jenis x pertanyaan umum + spesifik).');
+        $this->command?->info('Pertanyaan data fisik: seed selesai (' . $typeIds->count() . ' jenis x pertanyaan umum + spesifik).');
     }
 
     /** @param  array<string, mixed>  $q */

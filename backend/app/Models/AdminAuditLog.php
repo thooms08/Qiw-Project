@@ -6,10 +6,6 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/**
- * Jejak audit permanen tindakan Admin.
- * Catatan tidak dapat diubah atau dihapus.
- */
 #[Fillable([
     'admin_id',
     'action',

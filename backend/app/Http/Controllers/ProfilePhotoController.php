@@ -19,10 +19,10 @@ class ProfilePhotoController extends Controller
 {
     public function upload(Request $request): JsonResponse
     {
-        if (RateLimiter::tooManyAttempts('photo-upload:'.$request->user()->id, 10)) {
+        if (RateLimiter::tooManyAttempts('photo-upload:' . $request->user()->id, 10)) {
             return response()->json(['message' => 'Terlalu banyak unggahan. Tunggu sebentar.'], 429);
         }
-        RateLimiter::hit('photo-upload:'.$request->user()->id, 300);
+        RateLimiter::hit('photo-upload:' . $request->user()->id, 300);
 
         $request->validate([
             'photo' => ['required', 'file', 'max:2048'],
@@ -30,7 +30,6 @@ class ProfilePhotoController extends Controller
 
         $file = $request->file('photo');
 
-        // Validasi tipe isi file (bukan ekstensi)
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath());
         if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
             return response()->json(['message' => 'Foto harus berformat JPG, PNG, atau WebP.'], 422);
@@ -41,11 +40,8 @@ class ProfilePhotoController extends Controller
         }
 
         $user = $request->user();
-
-        // Simpan di lokasi privat assets/profiles/ (WebP, hapus EXIF, maks 800px)
         $webpPath = MediaStorage::savePrivateWebp($file->getRealPath(), $mime, 'profiles', 800, 82);
 
-        // Hapus foto lama
         MediaStorage::deletePrivate($user->photo_path);
 
         $oldPath = $user->photo_path;
@@ -63,7 +59,6 @@ class ProfilePhotoController extends Controller
     {
         $user = $request->user();
 
-        // Mitra tidak boleh menghapus foto profil
         if ($user->role->value === 'partner') {
             return response()->json([
                 'message' => 'Mitra tidak dapat menghapus foto profil. Gunakan fitur ganti foto.',

@@ -13,8 +13,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $requires_admin_verification
  */
 #[Fillable([
-    'name', 'slug', 'description', 'risk_level', 'requires_admin_verification',
-    'min_photos', 'min_videos', 'min_certificates', 'sort_order',
+    'name',
+    'slug',
+    'description',
+    'risk_level',
+    'requires_admin_verification',
+    'min_photos',
+    'min_videos',
+    'min_certificates',
+    'sort_order',
 ])]
 class Category extends Model
 {

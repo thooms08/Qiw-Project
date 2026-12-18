@@ -20,9 +20,7 @@ use Illuminate\Support\Str;
 class AdditionalProofController extends Controller
 {
     private const MAX_PHOTO_MB = 5;
-
     private const MAX_VIDEO_MB = 60;
-
     private const MIN_VIDEO_SECONDS = 15;
 
     public function index(Request $request): JsonResponse
@@ -32,7 +30,7 @@ class AdditionalProofController extends Controller
         $proofs = AdditionalProof::where('user_id', $user->id)->latest()->get();
 
         return response()->json([
-            'proofs' => $proofs->map(fn ($p) => $this->proofPayload($p)),
+            'proofs' => $proofs->map(fn($p) => $this->proofPayload($p)),
             'can_add' => $this->canAddProofs($user->id),
         ]);
     }
@@ -47,10 +45,10 @@ class AdditionalProofController extends Controller
             ], 403);
         }
 
-        if (RateLimiter::tooManyAttempts('proof-upload:'.$user->id, 20)) {
+        if (RateLimiter::tooManyAttempts('proof-upload:' . $user->id, 20)) {
             return response()->json(['message' => 'Terlalu banyak unggahan. Tunggu sebentar.'], 429);
         }
-        RateLimiter::hit('proof-upload:'.$user->id, 60);
+        RateLimiter::hit('proof-upload:' . $user->id, 60);
 
         $request->validate([
             'kind' => ['required', 'in:proof_photo,proof_video,certificate'],
@@ -61,8 +59,6 @@ class AdditionalProofController extends Controller
         $file = $request->file('file');
         $kind = $request->input('kind');
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath());
-
-        // Validasi tipe sesuai kind
         $isImage = in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true);
         $isPdf = $mime === 'application/pdf';
         $isVideo = in_array($mime, ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo'], true);
@@ -96,13 +92,10 @@ class AdditionalProofController extends Controller
         if ($kind === 'proof_video') {
             $durationSeconds = $this->getVideoDuration($file->getRealPath());
             if ($durationSeconds !== null && $durationSeconds < self::MIN_VIDEO_SECONDS) {
-                return response()->json(['message' => 'Durasi video minimal '.self::MIN_VIDEO_SECONDS.' detik.'], 422);
+                return response()->json(['message' => 'Durasi video minimal ' . self::MIN_VIDEO_SECONDS . ' detik.'], 422);
             }
         }
 
-        // Aturan lokasi (Butir 5):
-        // - proof_photo (foto bukti pekerjaan Mitra): PUBLIK di backend/public/uploads/partner-proofs/{user_id}/
-        // - certificate & proof_video: PRIVAT di backend/storage/app/private/assets/...
         if ($kind === 'proof_photo') {
             $storagePath = MediaStorage::savePublicWebp($file->getRealPath(), $mime, "partner-proofs/{$user->id}");
         } else {
@@ -138,7 +131,6 @@ class AdditionalProofController extends Controller
         $proof = AdditionalProof::where('id', $proofId)->where('user_id', $user->id)->firstOrFail();
 
         if (! $proof->isDeletable()) {
-            // Cek apakah penghapusan melanggar syarat minimum
             $profile = PartnerProfile::where('user_id', $user->id)->first();
             if ($proof->isApproved() && $profile) {
                 $risk = $profile->service_category_risk ?? 'low';
@@ -190,7 +182,6 @@ class AdditionalProofController extends Controller
             return response()->file($publicFile, ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=86400']);
         }
 
-        // Hanya pemilik (via signed URL yang diterbitkan API)
         if (! Storage::disk('local')->exists($proof->path)) {
             abort(404, 'Berkas tidak ditemukan.');
         }
@@ -205,9 +196,7 @@ class AdditionalProofController extends Controller
         );
     }
 
-    // -------------------------------------------------------------------------
     // Helpers
-    // -------------------------------------------------------------------------
 
     private function canAddProofs(int $userId): bool
     {

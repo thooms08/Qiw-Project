@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowUp,
   Briefcase,
@@ -22,41 +22,44 @@ import {
   Tag,
   Wrench,
   X,
-} from 'lucide-react';
-import { getCatalogRequest, getHomeRequest } from '../../features/catalog/api';
-import { useAuth } from '../../features/auth/AuthContext';
-import { useGeolocation } from '../../hooks/useGeolocation';
-import { useSearchHistory } from '../../hooks/useSearchHistory';
-import ServiceCard from '../../features/catalog/components/ServiceCard';
-import { CatalogGridSkeleton, ServiceCardSkeleton } from '../../features/catalog/components/Skeletons';
-import FilterSheet from '../../features/catalog/components/FilterSheet';
-import LocationSelectorSheet from '../../features/catalog/components/LocationSelectorSheet';
-import EmptyState from '../../features/catalog/components/EmptyState';
-import SegmentedControl from '../../components/ui/SegmentedControl';
-import { formatCompactRupiah } from '../../lib/format';
+} from "lucide-react";
+import { getCatalogRequest, getHomeRequest } from "../../features/catalog/api";
+import { useAuth } from "../../features/auth/AuthContext";
+import { useGeolocation } from "../../hooks/useGeolocation";
+import { useSearchHistory } from "../../hooks/useSearchHistory";
+import ServiceCard from "../../features/catalog/components/ServiceCard";
+import {
+  CatalogGridSkeleton,
+  ServiceCardSkeleton,
+} from "../../features/catalog/components/Skeletons";
+import FilterSheet from "../../features/catalog/components/FilterSheet";
+import LocationSelectorSheet from "../../features/catalog/components/LocationSelectorSheet";
+import EmptyState from "../../features/catalog/components/EmptyState";
+import SegmentedControl from "../../components/ui/SegmentedControl";
+import { formatCompactRupiah } from "../../lib/format";
 
 const SORTS = [
-  { value: 'popular', label: 'Populer', icon: Flame },
-  { value: 'nearest', label: 'Terdekat', icon: MapPin },
-  { value: 'cheapest', label: 'Termurah', icon: Tag },
-  { value: 'rating', label: 'Rating', icon: Star },
+  { value: "popular", label: "Populer", icon: Flame },
+  { value: "nearest", label: "Terdekat", icon: MapPin },
+  { value: "cheapest", label: "Termurah", icon: Tag },
+  { value: "rating", label: "Rating", icon: Star },
 ];
 
 const TYPE_ICONS = {
-  'hard-hat': HardHat,
+  "hard-hat": HardHat,
   shovel: Shovel,
   package: Package,
   sparkles: Sparkles,
   car: Car,
   wrench: Wrench,
-  'heart-pulse': HeartPulse,
+  "heart-pulse": HeartPulse,
   laptop: Laptop,
   briefcase: Briefcase,
 };
 
 const UNITS = [
-  { value: 'hour', label: 'Per jam' },
-  { value: 'day', label: 'Per hari' },
+  { value: "hour", label: "Per jam" },
+  { value: "day", label: "Per hari" },
 ];
 
 export default function CatalogPage() {
@@ -64,21 +67,23 @@ export default function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const reduceMotion = useReducedMotion();
   const { status, coords, areaLabel, request, selectArea } = useGeolocation();
-  const { history, addHistory, removeHistory, clearHistory } = useSearchHistory(user?.id);
+  const { history, addHistory, removeHistory, clearHistory } = useSearchHistory(
+    user?.id,
+  );
 
-  const urlQuery = searchParams.get('q') ?? '';
-  const sort = searchParams.get('sort') ?? 'popular';
-  const unit = searchParams.get('unit') === 'day' ? 'day' : 'hour';
-  const category = searchParams.get('category') ?? undefined;
-  const type = searchParams.get('type') ?? undefined;
-  const distance = searchParams.get('distance') ?? undefined;
-  const priceMin = searchParams.get('price_min') ?? undefined;
-  const priceMax = searchParams.get('price_max') ?? undefined;
-  const rating = searchParams.get('rating') ?? undefined;
+  const urlQuery = searchParams.get("q") ?? "";
+  const sort = searchParams.get("sort") ?? "popular";
+  const unit = searchParams.get("unit") === "day" ? "day" : "hour";
+  const category = searchParams.get("category") ?? undefined;
+  const type = searchParams.get("type") ?? undefined;
+  const distance = searchParams.get("distance") ?? undefined;
+  const priceMin = searchParams.get("price_min") ?? undefined;
+  const priceMax = searchParams.get("price_max") ?? undefined;
+  const rating = searchParams.get("rating") ?? undefined;
 
   const [searchInput, setSearchInput] = useState(urlQuery);
   const [searchFocused, setSearchFocused] = useState(false);
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
+  const [viewMode, setViewMode] = useState("grid"); // 'grid' | 'list'
   const [services, setServices] = useState([]);
   const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -97,12 +102,11 @@ export default function CatalogPage() {
       const trimmed = searchInput.trim();
       if (trimmed === urlQuery) return;
       const next = new URLSearchParams(searchParams);
-      if (trimmed) next.set('q', trimmed);
-      else next.delete('q');
+      if (trimmed) next.set("q", trimmed);
+      else next.delete("q");
       setSearchParams(next, { replace: true });
     }, 350);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchInput]);
 
   useEffect(() => {
@@ -133,7 +137,17 @@ export default function CatalogPage() {
       }
       return params;
     },
-    [urlQuery, sort, category, type, rating, priceMin, priceMax, distance, coords]
+    [
+      urlQuery,
+      sort,
+      category,
+      type,
+      rating,
+      priceMin,
+      priceMax,
+      distance,
+      coords,
+    ],
   );
 
   useEffect(() => {
@@ -153,7 +167,8 @@ export default function CatalogPage() {
           setMeta(data.meta);
         })
         .catch((err) => {
-          if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') setError(true);
+          if (err.name !== "CanceledError" && err.code !== "ERR_CANCELED")
+            setError(true);
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
@@ -163,7 +178,6 @@ export default function CatalogPage() {
     return () => controller.abort();
   }, [buildParams]);
 
-  // Simpan kata kunci pencarian katalog ke histori setelah hasil stabil
   useEffect(() => {
     if (!urlQuery || urlQuery.length < 2 || loading || error) return;
     const timer = window.setTimeout(() => {
@@ -172,7 +186,6 @@ export default function CatalogPage() {
     return () => window.clearTimeout(timer);
   }, [urlQuery, loading, error, addHistory]);
 
-  // Tutup dropdown histori saat klik di luar kotak pencarian
   useEffect(() => {
     if (!searchFocused) return;
     const onOutside = (e) => {
@@ -180,8 +193,8 @@ export default function CatalogPage() {
         setSearchFocused(false);
       }
     };
-    document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
+    document.addEventListener("mousedown", onOutside);
+    return () => document.removeEventListener("mousedown", onOutside);
   }, [searchFocused]);
 
   const loadMore = async () => {
@@ -219,7 +232,7 @@ export default function CatalogPage() {
   };
 
   const resetAllFilters = () => {
-    setSearchInput('');
+    setSearchInput("");
     updateParams({
       q: undefined,
       category: undefined,
@@ -232,7 +245,7 @@ export default function CatalogPage() {
   };
 
   const handleSortClick = (value) => {
-    if (value === 'nearest' && !coords) {
+    if (value === "nearest" && !coords) {
       setLocationSheetOpen(true);
       return;
     }
@@ -243,10 +256,13 @@ export default function CatalogPage() {
   const allTypes = categories.flatMap((c) => c.types ?? []);
   const activeTypeObj = allTypes.find((t) => t.slug === type);
 
-  const activeFilterCount = [category, type, distance, priceMin, rating].filter(Boolean).length;
+  const activeFilterCount = [category, type, distance, priceMin, rating].filter(
+    Boolean,
+  ).length;
   const hasAnyFilterOrQuery = activeFilterCount > 0 || Boolean(urlQuery);
 
-  const title = activeTypeObj?.name ?? activeCategoryObj?.name ?? 'Katalog layanan';
+  const title =
+    activeTypeObj?.name ?? activeCategoryObj?.name ?? "Katalog layanan";
 
   return (
     <div className="min-h-full bg-surface pb-24">
@@ -267,7 +283,9 @@ export default function CatalogPage() {
                 )}
               </div>
               <p className="mt-0.5 truncate text-xs text-ink-500 sm:text-sm">
-                {areaLabel ? `Area sekitar ${areaLabel}` : 'Menampilkan semua area layanan'}
+                {areaLabel
+                  ? `Area sekitar ${areaLabel}`
+                  : "Menampilkan semua area layanan"}
               </p>
             </div>
 
@@ -275,15 +293,27 @@ export default function CatalogPage() {
               type="button"
               onClick={() => setLocationSheetOpen(true)}
               className={[
-                'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-all active:scale-95 sm:text-sm',
+                "inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-all active:scale-95 sm:text-sm",
                 coords
-                  ? 'border-link/20 bg-link-light text-link-dark hover:bg-link-soft'
-                  : 'border-line bg-surface text-ink-700 hover:bg-line',
-              ].join(' ')}
+                  ? "border-link/20 bg-link-light text-link-dark hover:bg-link-soft"
+                  : "border-line bg-surface text-ink-700 hover:bg-line",
+              ].join(" ")}
             >
-              {coords && <span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden="true" />}
-              <MapPin size={14} strokeWidth={2} className={coords ? 'text-link' : 'text-ink-500'} aria-hidden="true" />
-              <span className="max-w-28 truncate sm:max-w-none">{areaLabel ?? 'Pilih lokasi'}</span>
+              {coords && (
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full bg-success"
+                  aria-hidden="true"
+                />
+              )}
+              <MapPin
+                size={14}
+                strokeWidth={2}
+                className={coords ? "text-link" : "text-ink-500"}
+                aria-hidden="true"
+              />
+              <span className="max-w-28 truncate sm:max-w-none">
+                {areaLabel ?? "Pilih lokasi"}
+              </span>
             </button>
           </div>
 
@@ -299,7 +329,12 @@ export default function CatalogPage() {
                 }}
                 className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-line bg-surface px-4 transition-colors focus-within:border-link focus-within:bg-canvas focus-within:ring-2 focus-within:ring-link/20 sm:h-12"
               >
-                <Search size={18} strokeWidth={1.85} className="shrink-0 text-ink-500" aria-hidden="true" />
+                <Search
+                  size={18}
+                  strokeWidth={1.85}
+                  className="shrink-0 text-ink-500"
+                  aria-hidden="true"
+                />
                 <input
                   type="search"
                   value={searchInput}
@@ -314,7 +349,7 @@ export default function CatalogPage() {
                     type="button"
                     aria-label="Hapus pencarian"
                     onClick={() => {
-                      setSearchInput('');
+                      setSearchInput("");
                       updateParams({ q: undefined });
                     }}
                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-line text-ink-500 transition-colors hover:bg-ink-300 active:scale-95"
@@ -324,7 +359,10 @@ export default function CatalogPage() {
                 )}
               </form>
 
-              <FilterPillButton onClick={() => setFilterOpen(true)} count={activeFilterCount} />
+              <FilterPillButton
+                onClick={() => setFilterOpen(true)}
+                count={activeFilterCount}
+              />
             </div>
 
             <AnimatePresence>
@@ -387,25 +425,41 @@ export default function CatalogPage() {
           {allTypes.length > 0 && (
             <div className="no-scrollbar -mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-0.5">
               {[
-                { slug: undefined, name: 'Semua', icon: null },
-                ...allTypes.map((t) => ({ slug: t.slug, name: t.name, icon: t.icon })),
+                { slug: undefined, name: "Semua", icon: null },
+                ...allTypes.map((t) => ({
+                  slug: t.slug,
+                  name: t.name,
+                  icon: t.icon,
+                })),
               ].map((tab) => {
-                const active = tab.slug === undefined ? !type && !category : type === tab.slug;
-                const TabIcon = tab.icon ? (TYPE_ICONS[tab.icon] ?? Briefcase) : LayoutGrid;
+                const active =
+                  tab.slug === undefined
+                    ? !type && !category
+                    : type === tab.slug;
+                const TabIcon = tab.icon
+                  ? (TYPE_ICONS[tab.icon] ?? Briefcase)
+                  : LayoutGrid;
                 return (
                   <button
-                    key={tab.slug ?? 'all'}
+                    key={tab.slug ?? "all"}
                     type="button"
                     onClick={() =>
                       updateParams({
-                        type: tab.slug === undefined ? undefined : active ? undefined : tab.slug,
+                        type:
+                          tab.slug === undefined
+                            ? undefined
+                            : active
+                              ? undefined
+                              : tab.slug,
                         category: undefined,
                       })
                     }
                     className={[
-                      'relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors active:scale-95 sm:text-sm',
-                      active ? 'text-white' : 'border border-line/70 bg-surface text-ink-700 hover:bg-line',
-                    ].join(' ')}
+                      "relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors active:scale-95 sm:text-sm",
+                      active
+                        ? "text-white"
+                        : "border border-line/70 bg-surface text-ink-700 hover:bg-line",
+                    ].join(" ")}
                   >
                     {active && (
                       <motion.span
@@ -413,21 +467,24 @@ export default function CatalogPage() {
                         transition={
                           reduceMotion
                             ? { duration: 0 }
-                            : { type: 'spring', stiffness: 420, damping: 34 }
+                            : { type: "spring", stiffness: 420, damping: 34 }
                         }
                         className="absolute inset-0 rounded-full bg-ink-900"
                         aria-hidden="true"
                       />
                     )}
-                    <TabIcon size={14} strokeWidth={2} className="relative z-10 shrink-0" aria-hidden="true" />
+                    <TabIcon
+                      size={14}
+                      strokeWidth={2}
+                      className="relative z-10 shrink-0"
+                      aria-hidden="true"
+                    />
                     <span className="relative z-10">{tab.name}</span>
                   </button>
                 );
               })}
             </div>
           )}
-
-
 
           {/* Baris 4: Urutkan + Satuan Tarif + Mode Tampilan (Grid/List) */}
           <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -448,28 +505,36 @@ export default function CatalogPage() {
               />
 
               {/* Toggle Grid / List */}
-              <div className="inline-flex rounded-full border border-line/70 bg-surface p-1" role="group" aria-label="Mode tampilan">
+              <div
+                className="inline-flex rounded-full border border-line/70 bg-surface p-1"
+                role="group"
+                aria-label="Mode tampilan"
+              >
                 <button
                   type="button"
-                  onClick={() => setViewMode('grid')}
+                  onClick={() => setViewMode("grid")}
                   aria-label="Tampilan grid"
-                  aria-pressed={viewMode === 'grid'}
+                  aria-pressed={viewMode === "grid"}
                   className={[
-                    'flex h-9 w-9 items-center justify-center rounded-full transition-colors',
-                    viewMode === 'grid' ? 'bg-canvas text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-700',
-                  ].join(' ')}
+                    "flex h-9 w-9 items-center justify-center rounded-full transition-colors",
+                    viewMode === "grid"
+                      ? "bg-canvas text-ink-900 shadow-sm"
+                      : "text-ink-500 hover:text-ink-700",
+                  ].join(" ")}
                 >
                   <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setViewMode('list')}
+                  onClick={() => setViewMode("list")}
                   aria-label="Tampilan list ringkas"
-                  aria-pressed={viewMode === 'list'}
+                  aria-pressed={viewMode === "list"}
                   className={[
-                    'flex h-9 w-9 items-center justify-center rounded-full transition-colors',
-                    viewMode === 'list' ? 'bg-canvas text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-700',
-                  ].join(' ')}
+                    "flex h-9 w-9 items-center justify-center rounded-full transition-colors",
+                    viewMode === "list"
+                      ? "bg-canvas text-ink-900 shadow-sm"
+                      : "text-ink-500 hover:text-ink-700",
+                  ].join(" ")}
                 >
                   <List size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
@@ -484,7 +549,7 @@ export default function CatalogPage() {
                 <ActiveChip
                   label={`"${urlQuery}"`}
                   onRemove={() => {
-                    setSearchInput('');
+                    setSearchInput("");
                     updateParams({ q: undefined });
                   }}
                 />
@@ -510,7 +575,9 @@ export default function CatalogPage() {
               {priceMin !== undefined && (
                 <ActiveChip
                   label={`${formatCompactRupiah(priceMin)} - ${formatCompactRupiah(priceMax ?? 10000000)}`}
-                  onRemove={() => updateParams({ price_min: undefined, price_max: undefined })}
+                  onRemove={() =>
+                    updateParams({ price_min: undefined, price_max: undefined })
+                  }
                 />
               )}
               {rating && (
@@ -534,7 +601,10 @@ export default function CatalogPage() {
       {/* Daftar katalog (Grid atau List ringkas) */}
       <div className="mx-auto max-w-6xl px-4 pt-5 md:px-6 md:pt-6 lg:px-8">
         {loading ? (
-          <CatalogGridSkeleton count={viewMode === 'list' ? 6 : 9} variant={viewMode} />
+          <CatalogGridSkeleton
+            count={viewMode === "list" ? 6 : 9}
+            variant={viewMode}
+          />
         ) : error ? (
           <EmptyState
             title="Gagal memuat katalog"
@@ -568,9 +638,9 @@ export default function CatalogPage() {
         ) : (
           <div
             className={
-              viewMode === 'list'
-                ? 'grid grid-cols-1 gap-3 lg:grid-cols-2'
-                : 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5'
+              viewMode === "list"
+                ? "grid grid-cols-1 gap-3 lg:grid-cols-2"
+                : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5"
             }
           >
             <AnimatePresence initial={false}>
@@ -582,7 +652,11 @@ export default function CatalogPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.16 }}
                 >
-                  <ServiceCard service={service} unit={unit} variant={viewMode} />
+                  <ServiceCard
+                    service={service}
+                    unit={unit}
+                    variant={viewMode}
+                  />
                 </motion.div>
               ))}
             </AnimatePresence>
@@ -599,7 +673,9 @@ export default function CatalogPage() {
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
                 <div
                   className="h-full rounded-full bg-link transition-all duration-300"
-                  style={{ width: `${Math.min(100, Math.round((services.length / Math.max(1, meta.total)) * 100))}%` }}
+                  style={{
+                    width: `${Math.min(100, Math.round((services.length / Math.max(1, meta.total)) * 100))}%`,
+                  }}
                 />
               </div>
             </div>
@@ -611,13 +687,15 @@ export default function CatalogPage() {
                   disabled={loadingMore}
                   className="h-11 rounded-btn bg-ink-900 px-6 text-sm font-semibold text-white transition-all hover:bg-ink-700 active:scale-95 disabled:opacity-50"
                 >
-                  {loadingMore ? 'Memuat...' : 'Muat lebih banyak'}
+                  {loadingMore ? "Memuat..." : "Muat lebih banyak"}
                 </button>
               )}
               {services.length > 6 && (
                 <button
                   type="button"
-                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                  onClick={() =>
+                    window.scrollTo({ top: 0, behavior: "smooth" })
+                  }
                   className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-line bg-canvas px-4 text-sm font-semibold text-ink-700 transition-colors hover:bg-surface active:scale-95"
                 >
                   <ArrowUp size={15} strokeWidth={2} aria-hidden="true" />
@@ -680,12 +758,12 @@ function FilterPillButton({ onClick, count }) {
       type="button"
       onClick={onClick}
       className={[
-        'flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-all active:scale-95 sm:px-4',
+        "flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-all active:scale-95 sm:px-4",
         count > 0
-          ? 'bg-ink-900 text-white'
-          : 'bg-surface text-ink-700 hover:bg-line',
-      ].join(' ')}
-      aria-label={`Buka filter${count > 0 ? `, ${count} aktif` : ''}`}
+          ? "bg-ink-900 text-white"
+          : "bg-surface text-ink-700 hover:bg-line",
+      ].join(" ")}
+      aria-label={`Buka filter${count > 0 ? `, ${count} aktif` : ""}`}
     >
       <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
       <span className="hidden sm:inline">Filter</span>
@@ -702,7 +780,8 @@ function SortChips({ sort, onChange, hasCoords, reduceMotion }) {
   return (
     <div className="no-scrollbar flex max-w-full gap-1.5 overflow-x-auto">
       {SORTS.map((option) => {
-        const active = sort === option.value && (option.value !== 'nearest' || hasCoords);
+        const active =
+          sort === option.value && (option.value !== "nearest" || hasCoords);
         const SortIcon = option.icon;
         return (
           <button
@@ -710,11 +789,9 @@ function SortChips({ sort, onChange, hasCoords, reduceMotion }) {
             type="button"
             onClick={() => onChange(option.value)}
             className={[
-              'relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors active:scale-95 sm:text-sm',
-              active
-                ? 'text-white'
-                : 'bg-surface text-ink-700 hover:bg-line',
-            ].join(' ')}
+              "relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors active:scale-95 sm:text-sm",
+              active ? "text-white" : "bg-surface text-ink-700 hover:bg-line",
+            ].join(" ")}
           >
             {active && (
               <motion.span
@@ -722,13 +799,18 @@ function SortChips({ sort, onChange, hasCoords, reduceMotion }) {
                 transition={
                   reduceMotion
                     ? { duration: 0 }
-                    : { type: 'spring', stiffness: 420, damping: 34 }
+                    : { type: "spring", stiffness: 420, damping: 34 }
                 }
                 className="absolute inset-0 rounded-full bg-link"
                 aria-hidden="true"
               />
             )}
-            <SortIcon size={13} strokeWidth={2} className="relative z-10 shrink-0" aria-hidden="true" />
+            <SortIcon
+              size={13}
+              strokeWidth={2}
+              className="relative z-10 shrink-0"
+              aria-hidden="true"
+            />
             <span className="relative z-10">{option.label}</span>
           </button>
         );

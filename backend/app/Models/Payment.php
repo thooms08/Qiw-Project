@@ -7,10 +7,20 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
-    'order_id', 'xendit_invoice_id', 'xendit_external_id', 'idempotency_key',
-    'amount', 'status', 'payment_channel', 'payment_method_detail',
-    'xendit_payment_id', 'paid_at', 'expires_at', 'invoice_url',
-    'webhook_data', 'webhook_event_id',
+    'order_id',
+    'xendit_invoice_id',
+    'xendit_external_id',
+    'idempotency_key',
+    'amount',
+    'status',
+    'payment_channel',
+    'payment_method_detail',
+    'xendit_payment_id',
+    'paid_at',
+    'expires_at',
+    'invoice_url',
+    'webhook_data',
+    'webhook_event_id',
 ])]
 class Payment extends Model
 {

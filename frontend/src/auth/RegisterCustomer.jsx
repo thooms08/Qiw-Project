@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   ChevronLeft,
@@ -14,30 +14,32 @@ import {
   ShieldCheck,
   User,
   Wallet,
-} from 'lucide-react';
-import Alert from '../components/ui/Alert';
-import Button from '../components/ui/Button';
-import QiwLogo from '../components/ui/QiwLogo';
-import HoverInputField from '../features/auth/components/HoverInputField';
-import GoogleButton, { OrDivider } from '../features/auth/components/GoogleButton';
-import { useAuth } from '../features/auth/AuthContext';
-import { registerCustomerRequest } from '../features/auth/api';
+} from "lucide-react";
+import Alert from "../components/ui/Alert";
+import Button from "../components/ui/Button";
+import QiwLogo from "../components/ui/QiwLogo";
+import HoverInputField from "../features/auth/components/HoverInputField";
+import GoogleButton, {
+  OrDivider,
+} from "../features/auth/components/GoogleButton";
+import { useAuth } from "../features/auth/AuthContext";
+import { registerCustomerRequest } from "../features/auth/api";
 
 const CUSTOMER_BENEFITS = [
   {
     icon: MapPin,
-    title: 'Cari mitra sesuai lokasi kamu',
-    desc: 'Temukan tenaga harian dan keahlian khusus terdekat secara real-time.',
+    title: "Cari mitra sesuai lokasi kamu",
+    desc: "Temukan tenaga harian dan keahlian khusus terdekat secara real-time.",
   },
   {
     icon: Clock,
-    title: 'Estimasi biaya transparan di awal',
-    desc: 'Lihat perkiraan tarif per jam atau harian sebelum mulai berdiskusi.',
+    title: "Estimasi biaya transparan di awal",
+    desc: "Lihat perkiraan tarif per jam atau harian sebelum mulai berdiskusi.",
   },
   {
     icon: Wallet,
-    title: 'Pembayaran fleksibel tunai & transfer',
-    desc: 'Bayar nyaman langsung di tempat maupun lewat transfer atau e-wallet.',
+    title: "Pembayaran fleksibel tunai & transfer",
+    desc: "Bayar nyaman langsung di tempat maupun lewat transfer atau e-wallet.",
   },
 ];
 
@@ -47,14 +49,14 @@ export default function RegisterCustomer() {
   const reduceMotion = useReducedMotion();
 
   const [form, setForm] = useState({
-    name: '',
-    email: '',
-    phone_whatsapp: '',
-    password: '',
-    password_confirmation: '',
+    name: "",
+    email: "",
+    phone_whatsapp: "",
+    password: "",
+    password_confirmation: "",
   });
   const [fieldErrors, setFieldErrors] = useState({});
-  const [generalError, setGeneralError] = useState('');
+  const [generalError, setGeneralError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -71,38 +73,39 @@ export default function RegisterCustomer() {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
     setFieldErrors((prev) => ({ ...prev, [name]: undefined }));
-    setGeneralError('');
+    setGeneralError("");
   };
 
   const validate = () => {
     const errors = {};
     if (!form.name.trim()) {
-      errors.name = 'Nama lengkap wajib diisi.';
+      errors.name = "Nama lengkap wajib diisi.";
     } else if (form.name.trim().length < 2) {
-      errors.name = 'Nama minimal 2 karakter.';
+      errors.name = "Nama minimal 2 karakter.";
     }
 
     if (!form.email.trim()) {
-      errors.email = 'Email wajib diisi.';
+      errors.email = "Email wajib diisi.";
     } else if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) {
-      errors.email = 'Format email belum benar. Contoh: nama@email.com';
+      errors.email = "Format email belum benar. Contoh: nama@email.com";
     }
 
     const rawPhone = form.phone_whatsapp.trim();
     if (rawPhone && !/^(\+?62|0|8)\d{8,14}$/.test(rawPhone)) {
-      errors.phone_whatsapp = 'Format nomor WhatsApp belum valid. Contoh: 081234567890';
+      errors.phone_whatsapp =
+        "Format nomor WhatsApp belum valid. Contoh: 081234567890";
     }
 
     if (!form.password) {
-      errors.password = 'Password wajib diisi.';
+      errors.password = "Password wajib diisi.";
     } else if (form.password.length < 8) {
-      errors.password = 'Password minimal 8 karakter.';
+      errors.password = "Password minimal 8 karakter.";
     }
 
     if (!form.password_confirmation) {
-      errors.password_confirmation = 'Konfirmasi password wajib diisi.';
+      errors.password_confirmation = "Konfirmasi password wajib diisi.";
     } else if (form.password !== form.password_confirmation) {
-      errors.password_confirmation = 'Konfirmasi password belum sama.';
+      errors.password_confirmation = "Konfirmasi password belum sama.";
     }
 
     return errors;
@@ -110,7 +113,7 @@ export default function RegisterCustomer() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setGeneralError('');
+    setGeneralError("");
     setFieldErrors({});
 
     const errors = validate();
@@ -135,7 +138,7 @@ export default function RegisterCustomer() {
         password_confirmation: form.password_confirmation,
       });
       login(data.user, data.token);
-      navigate('/beranda', { replace: true });
+      navigate("/beranda", { replace: true });
     } catch (err) {
       const status = err.response?.status;
       const serverErrors = err.response?.data?.errors;
@@ -148,11 +151,17 @@ export default function RegisterCustomer() {
         setFieldErrors(mapped);
         setShakeKey((k) => k + 1);
       } else if (status === 429) {
-        setGeneralError('Terlalu banyak percobaan pendaftaran. Tunggu sebentar lalu coba lagi.');
+        setGeneralError(
+          "Terlalu banyak percobaan pendaftaran. Tunggu sebentar lalu coba lagi.",
+        );
       } else if (!err.response) {
-        setGeneralError('Tidak bisa terhubung ke server. Periksa koneksi internet kamu.');
+        setGeneralError(
+          "Tidak bisa terhubung ke server. Periksa koneksi internet kamu.",
+        );
       } else {
-        setGeneralError('Terjadi kendala saat membuat akun. Coba lagi dalam beberapa saat.');
+        setGeneralError(
+          "Terjadi kendala saat membuat akun. Coba lagi dalam beberapa saat.",
+        );
       }
     } finally {
       setIsSubmitting(false);
@@ -169,9 +178,27 @@ export default function RegisterCustomer() {
           fill="none"
           aria-hidden="true"
         >
-          <circle cx="160" cy="160" r="146" stroke="currentColor" strokeWidth="2" />
-          <circle cx="160" cy="160" r="104" stroke="currentColor" strokeWidth="2" />
-          <circle cx="160" cy="160" r="62" stroke="currentColor" strokeWidth="22" />
+          <circle
+            cx="160"
+            cy="160"
+            r="146"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          <circle
+            cx="160"
+            cy="160"
+            r="104"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          <circle
+            cx="160"
+            cy="160"
+            r="62"
+            stroke="currentColor"
+            strokeWidth="22"
+          />
         </svg>
 
         <div className="relative">
@@ -179,25 +206,35 @@ export default function RegisterCustomer() {
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => navigate('/login')}
+                onClick={() => navigate("/login")}
                 aria-label="Kembali ke halaman masuk"
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 active:scale-95 lg:hidden"
               >
                 <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
               </button>
-              <Link to="/login" className="flex items-center gap-2.5 text-white hover:text-white">
+              <Link
+                to="/login"
+                className="flex items-center gap-2.5 text-white hover:text-white"
+              >
                 <QiwLogo className="h-10 w-10 shadow-sm" showBorder={false} />
                 <div>
                   <span className="block text-lg font-extrabold leading-none tracking-tight">
                     QIW
                   </span>
-                  <span className="text-xs font-medium text-white/80">qiw.biz.id</span>
+                  <span className="text-xs font-medium text-white/80">
+                    qiw.biz.id
+                  </span>
                 </div>
               </Link>
             </div>
 
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white">
-              <ShieldCheck size={14} strokeWidth={2} className="text-accent" aria-hidden="true" />
+              <ShieldCheck
+                size={14}
+                strokeWidth={2}
+                className="text-accent"
+                aria-hidden="true"
+              />
               Daftar gratis
             </span>
           </div>
@@ -205,13 +242,19 @@ export default function RegisterCustomer() {
           <div className="mt-6 lg:mt-10">
             <h1
               className="font-extrabold tracking-tight"
-              style={{ fontSize: 'clamp(1.6rem, 3vw, 2.35rem)', lineHeight: 1.15 }}
+              style={{
+                fontSize: "clamp(1.6rem, 3vw, 2.35rem)",
+                lineHeight: 1.15,
+              }}
             >
-              Buat akun Customer{' '}
-              <span className="mt-1 block text-accent">dalam hitungan detik</span>
+              Buat akun Customer{" "}
+              <span className="mt-1 block text-accent">
+                dalam hitungan detik
+              </span>
             </h1>
             <p className="mt-3 hidden max-w-md text-sm leading-relaxed text-white/85 lg:block">
-              Mulai temukan tenaga harian terpercaya di dekat lokasimu dengan estimasi biaya jelas dan chat langsung di aplikasi.
+              Mulai temukan tenaga harian terpercaya di dekat lokasimu dengan
+              estimasi biaya jelas dan chat langsung di aplikasi.
             </p>
           </div>
         </div>
@@ -223,7 +266,12 @@ export default function RegisterCustomer() {
               initial={reduceMotion ? false : { opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               whileHover={reduceMotion ? undefined : { x: 4 }}
-              transition={{ delay: idx * 0.05, type: 'spring', stiffness: 380, damping: 28 }}
+              transition={{
+                delay: idx * 0.05,
+                type: "spring",
+                stiffness: 380,
+                damping: 28,
+              }}
               className="group flex items-center gap-3.5 rounded-xl px-2 py-3.5 transition-colors hover:bg-white/10"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/15 text-accent transition-transform duration-200 group-hover:scale-105">
@@ -231,7 +279,9 @@ export default function RegisterCustomer() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold text-white">{item.title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-white/80">{item.desc}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-white/80">
+                  {item.desc}
+                </p>
               </div>
             </motion.li>
           ))}
@@ -301,10 +351,10 @@ export default function RegisterCustomer() {
               placeholder="Contoh: Budi Santoso"
               icon={User}
               value={form.name}
-              focused={focusedField === 'name'}
+              focused={focusedField === "name"}
               error={fieldErrors.name}
-              onFocus={() => setFocusedField('name')}
-              onBlur={() => setFocusedField((p) => (p === 'name' ? null : p))}
+              onFocus={() => setFocusedField("name")}
+              onBlur={() => setFocusedField((p) => (p === "name" ? null : p))}
               onChange={handleChange}
             />
 
@@ -318,10 +368,10 @@ export default function RegisterCustomer() {
               placeholder="nama@email.com"
               icon={Mail}
               value={form.email}
-              focused={focusedField === 'email'}
+              focused={focusedField === "email"}
               error={fieldErrors.email}
-              onFocus={() => setFocusedField('email')}
-              onBlur={() => setFocusedField((p) => (p === 'email' ? null : p))}
+              onFocus={() => setFocusedField("email")}
+              onBlur={() => setFocusedField((p) => (p === "email" ? null : p))}
               onChange={handleChange}
             />
 
@@ -336,10 +386,12 @@ export default function RegisterCustomer() {
               hint="Membantu mitra menghubungi kamu saat koordinasi layanan."
               icon={Phone}
               value={form.phone_whatsapp}
-              focused={focusedField === 'phone_whatsapp'}
+              focused={focusedField === "phone_whatsapp"}
               error={fieldErrors.phone_whatsapp}
-              onFocus={() => setFocusedField('phone_whatsapp')}
-              onBlur={() => setFocusedField((p) => (p === 'phone_whatsapp' ? null : p))}
+              onFocus={() => setFocusedField("phone_whatsapp")}
+              onBlur={() =>
+                setFocusedField((p) => (p === "phone_whatsapp" ? null : p))
+              }
               onChange={handleChange}
             />
 
@@ -347,22 +399,26 @@ export default function RegisterCustomer() {
               ref={passwordRef}
               id="password"
               name="password"
-              type={showPassword ? 'text' : 'password'}
+              type={showPassword ? "text" : "password"}
               label="Password"
               autoComplete="new-password"
               placeholder="Minimal 8 karakter"
               icon={Lock}
               value={form.password}
-              focused={focusedField === 'password'}
+              focused={focusedField === "password"}
               error={fieldErrors.password}
-              onFocus={() => setFocusedField('password')}
-              onBlur={() => setFocusedField((p) => (p === 'password' ? null : p))}
+              onFocus={() => setFocusedField("password")}
+              onBlur={() =>
+                setFocusedField((p) => (p === "password" ? null : p))
+              }
               onChange={handleChange}
               rightSlot={
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                  aria-label={
+                    showPassword ? "Sembunyikan password" : "Lihat password"
+                  }
                   className="flex h-10 w-10 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-surface hover:text-ink-900 active:scale-90"
                 >
                   {showPassword ? (
@@ -378,22 +434,30 @@ export default function RegisterCustomer() {
               ref={confirmRef}
               id="password_confirmation"
               name="password_confirmation"
-              type={showConfirm ? 'text' : 'password'}
+              type={showConfirm ? "text" : "password"}
               label="Konfirmasi password"
               autoComplete="new-password"
               placeholder="Ulangi password"
               icon={Lock}
               value={form.password_confirmation}
-              focused={focusedField === 'password_confirmation'}
+              focused={focusedField === "password_confirmation"}
               error={fieldErrors.password_confirmation}
-              onFocus={() => setFocusedField('password_confirmation')}
-              onBlur={() => setFocusedField((p) => (p === 'password_confirmation' ? null : p))}
+              onFocus={() => setFocusedField("password_confirmation")}
+              onBlur={() =>
+                setFocusedField((p) =>
+                  p === "password_confirmation" ? null : p,
+                )
+              }
               onChange={handleChange}
               rightSlot={
                 <button
                   type="button"
                   onClick={() => setShowConfirm((prev) => !prev)}
-                  aria-label={showConfirm ? 'Sembunyikan konfirmasi password' : 'Lihat konfirmasi password'}
+                  aria-label={
+                    showConfirm
+                      ? "Sembunyikan konfirmasi password"
+                      : "Lihat konfirmasi password"
+                  }
                   className="flex h-10 w-10 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-surface hover:text-ink-900 active:scale-90"
                 >
                   {showConfirm ? (
@@ -431,7 +495,8 @@ export default function RegisterCustomer() {
               className="group flex min-h-[44px] items-center justify-between rounded-2xl border border-line bg-canvas px-4 py-2.5 text-sm font-semibold text-ink-900 transition-all hover:-translate-y-0.5 hover:border-link/40 hover:bg-link-light/40 hover:text-link-dark active:scale-[0.98]"
             >
               <span>
-                Sudah punya akun? <span className="font-bold text-link">Masuk di sini</span>
+                Sudah punya akun?{" "}
+                <span className="font-bold text-link">Masuk di sini</span>
               </span>
               <ArrowRight
                 size={16}
@@ -446,8 +511,10 @@ export default function RegisterCustomer() {
               className="group flex min-h-[44px] items-center justify-between rounded-2xl bg-surface px-4 py-2.5 text-sm font-semibold text-ink-900 transition-all hover:-translate-y-0.5 hover:bg-link-light hover:text-link-dark active:scale-[0.98]"
             >
               <span>
-                Ingin menawarkan jasa?{' '}
-                <span className="font-bold text-link">Daftar sebagai Mitra</span>
+                Ingin menawarkan jasa?{" "}
+                <span className="font-bold text-link">
+                  Daftar sebagai Mitra
+                </span>
               </span>
               <ArrowRight
                 size={16}

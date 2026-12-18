@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 /**
  * CRUD layanan milik Mitra yang sedang login.
  *
- * Aturan (Butir 4, 5, 6):
+ * Aturan:
  * - Hanya Mitra berstatus disetujui yang dapat menambah/mengaktifkan layanan.
  * - Jenis layanan otomatis memakai jenis yang didaftarkan Mitra saat register
  *   (nilai service_type_id dari frontend diabaikan).
@@ -48,7 +48,7 @@ class PartnerServiceController extends Controller
             ->get();
 
         return response()->json([
-            'data' => $services->map(fn ($s) => $this->format($s)),
+            'data' => $services->map(fn($s) => $this->format($s)),
             'total' => $services->count(),
             'registered_service_type' => $registeredType ? [
                 'id' => $registeredType->id,
@@ -90,7 +90,7 @@ class PartnerServiceController extends Controller
     }
 
     /**
-     * Tambah layanan baru (Butir 4, 5, 6):
+     * Tambah layanan baru:
      * - Jenis layanan diambil dari data pendaftaran Mitra (mengabaikan input frontend).
      * - Mendukung unggah banyak foto sekaligus (photos[]) saat pembuatan.
      * - Langsung berstatus tayang (is_published = true).
@@ -118,7 +118,7 @@ class PartnerServiceController extends Controller
             'price_unit' => ['required', 'in:minute,hour,day'],
             'min_duration' => ['required', 'integer', 'min:1', 'max:1440'],
             'area' => ['nullable', 'string', 'max:150'],
-            'photos' => ['sometimes', 'array', 'max:'.self::MAX_PHOTOS],
+            'photos' => ['sometimes', 'array', 'max:' . self::MAX_PHOTOS],
             'photos.*' => ['file'],
         ], [
             'title.required' => 'Nama layanan wajib diisi.',
@@ -130,10 +130,9 @@ class PartnerServiceController extends Controller
             'price_unit.required' => 'Satuan tarif wajib dipilih.',
             'min_duration.required' => 'Durasi awal pengerjaan wajib diisi.',
             'min_duration.min' => 'Durasi awal pengerjaan minimal 1.',
-            'photos.max' => 'Maksimal '.self::MAX_PHOTOS.' foto per layanan.',
+            'photos.max' => 'Maksimal ' . self::MAX_PHOTOS . ' foto per layanan.',
         ]);
 
-        // Validasi semua foto sebelum membuat record layanan agar atomik
         $uploadedFiles = $request->file('photos', []);
         if (! is_array($uploadedFiles)) {
             $uploadedFiles = $uploadedFiles ? [$uploadedFiles] : [];
@@ -143,14 +142,14 @@ class PartnerServiceController extends Controller
             $mime = MediaStorage::detectMime($file->getRealPath());
             if (! MediaStorage::isAllowedImageMime($mime)) {
                 return response()->json([
-                    'message' => 'Foto ke-'.($idx + 1).' harus berupa gambar JPG, PNG, atau WebP.',
-                    'errors' => ['photos' => ['Foto ke-'.($idx + 1).' harus berupa gambar JPG, PNG, atau WebP.']],
+                    'message' => 'Foto ke-' . ($idx + 1) . ' harus berupa gambar JPG, PNG, atau WebP.',
+                    'errors' => ['photos' => ['Foto ke-' . ($idx + 1) . ' harus berupa gambar JPG, PNG, atau WebP.']],
                 ], 422);
             }
             if ($file->getSize() > self::MAX_PHOTO_MB * 1024 * 1024) {
                 return response()->json([
-                    'message' => 'Ukuran foto ke-'.($idx + 1).' maksimal '.self::MAX_PHOTO_MB.' MB.',
-                    'errors' => ['photos' => ['Ukuran foto ke-'.($idx + 1).' maksimal '.self::MAX_PHOTO_MB.' MB.']],
+                    'message' => 'Ukuran foto ke-' . ($idx + 1) . ' maksimal ' . self::MAX_PHOTO_MB . ' MB.',
+                    'errors' => ['photos' => ['Ukuran foto ke-' . ($idx + 1) . ' maksimal ' . self::MAX_PHOTO_MB . ' MB.']],
                 ], 422);
             }
             $validatedPhotos[] = ['file' => $file, 'mime' => $mime];
@@ -168,7 +167,7 @@ class PartnerServiceController extends Controller
             'price_unit' => $validated['price_unit'],
             'min_duration' => $validated['min_duration'],
             'area' => ($validated['area'] ?? null) ?: ($profile->domicile_regency_name ?: ($profile->ktp_regency_name ?: 'Indonesia')),
-            'is_published' => true, // Butir 6: langsung tayang di katalog
+            'is_published' => true,
         ]);
 
         if ($validatedPhotos !== []) {
@@ -212,12 +211,11 @@ class PartnerServiceController extends Controller
             'min_duration.min' => 'Durasi awal pengerjaan minimal 1.',
         ]);
 
-        // Izinkan mengubah urutan foto (termasuk menentukan foto sampul) hanya dari foto yang sudah dimiliki
         if (isset($validated['photos_order'])) {
             $existing = array_values((array) $service->photos);
             $reordered = array_values(array_filter(
                 $validated['photos_order'],
-                fn (string $url) => in_array($url, $existing, true),
+                fn(string $url) => in_array($url, $existing, true),
             ));
             if (count($reordered) === count($existing)) {
                 $validated['photos'] = $reordered;
@@ -274,7 +272,6 @@ class PartnerServiceController extends Controller
 
         $existingPhotos = array_values((array) $service->photos);
 
-        // Mendukung satu file ('photo') maupun banyak file sekaligus ('photos[]')
         $files = [];
         if ($request->hasFile('photos')) {
             $raw = $request->file('photos');
@@ -292,8 +289,8 @@ class PartnerServiceController extends Controller
 
         if (count($existingPhotos) + count($files) > self::MAX_PHOTOS) {
             return response()->json([
-                'message' => 'Maksimal '.self::MAX_PHOTOS.' foto per layanan.',
-                'errors' => ['photo' => ['Maksimal '.self::MAX_PHOTOS.' foto per layanan.']],
+                'message' => 'Maksimal ' . self::MAX_PHOTOS . ' foto per layanan.',
+                'errors' => ['photo' => ['Maksimal ' . self::MAX_PHOTOS . ' foto per layanan.']],
             ], 422);
         }
 
@@ -308,8 +305,8 @@ class PartnerServiceController extends Controller
             }
             if ($file->getSize() > self::MAX_PHOTO_MB * 1024 * 1024) {
                 return response()->json([
-                    'message' => 'Ukuran foto maksimal '.self::MAX_PHOTO_MB.' MB.',
-                    'errors' => ['photo' => ['Ukuran foto maksimal '.self::MAX_PHOTO_MB.' MB.']],
+                    'message' => 'Ukuran foto maksimal ' . self::MAX_PHOTO_MB . ' MB.',
+                    'errors' => ['photo' => ['Ukuran foto maksimal ' . self::MAX_PHOTO_MB . ' MB.']],
                 ], 422);
             }
             $validated[] = ['file' => $file, 'mime' => $mime];
@@ -390,10 +387,9 @@ class PartnerServiceController extends Controller
             }
         }
 
-        // Fallback terakhir untuk akun uji/seed yang hanya memiliki service_category_risk
         if ($profile?->service_category_risk) {
             return ServiceType::with('category')
-                ->whereHas('category', fn ($q) => $q->where('risk_level', $profile->service_category_risk))
+                ->whereHas('category', fn($q) => $q->where('risk_level', $profile->service_category_risk))
                 ->orderBy('sort_order')
                 ->first();
         }

@@ -40,7 +40,7 @@ class AuthController extends Controller
             ]);
         }
 
-        $throttleKey = 'login:'.$identifier.'|'.$request->ip();
+        $throttleKey = 'login:' . $identifier . '|' . $request->ip();
         if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
             return response()->json([
                 'message' => 'Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.',
@@ -52,7 +52,6 @@ class AuthController extends Controller
             ? User::whereRaw('LOWER(email) = ?', [$identifier])->first()
             : User::whereRaw('LOWER(username) = ?', [$identifier])->first();
 
-        // Butir 12: jangan membocorkan apakah email/username terdaftar atau password yang salah.
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             RateLimiter::hit($throttleKey, 60);
 
@@ -64,17 +63,13 @@ class AuthController extends Controller
 
         RateLimiter::clear($throttleKey);
 
-        // Tolak akun yang ditangguhkan
         if ($user->is_suspended) {
             return response()->json([
                 'message' => 'Akun Anda sedang ditangguhkan. Hubungi layanan bantuan QIW untuk informasi lebih lanjut.',
             ], 403);
         }
 
-        // Hapus token lama (single-session per perangkat)
         $user->tokens()->delete();
-
-        // remember=true → 30 hari, remember=false/tidak dikirim → 24 jam
         $remember = (bool) ($credentials['remember'] ?? false);
         $expiresAt = $remember ? now()->addDays(30) : now()->addHours(24);
 
@@ -97,7 +92,7 @@ class AuthController extends Controller
      */
     public function register(Request $request): JsonResponse
     {
-        if (RateLimiter::tooManyAttempts('register-ip:'.$request->ip(), 30)) {
+        if (RateLimiter::tooManyAttempts('register-ip:' . $request->ip(), 30)) {
             return response()->json([
                 'message' => 'Terlalu banyak percobaan pendaftaran. Tunggu sebentar lalu coba lagi.',
             ], 429);
@@ -122,7 +117,7 @@ class AuthController extends Controller
             ]
         );
 
-        RateLimiter::hit('register-ip:'.$request->ip(), 300);
+        RateLimiter::hit('register-ip:' . $request->ip(), 300);
 
         $email = mb_strtolower(trim($validated['email']));
         if (User::whereRaw('LOWER(email) = ?', [$email])->exists()) {

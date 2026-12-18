@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -11,32 +11,32 @@ import {
   Search,
   Trash2,
   X,
-} from 'lucide-react';
-import { getCatalogRequest, getHomeRequest } from '../../features/catalog/api';
-import { useAuth } from '../../features/auth/AuthContext';
-import { useGeolocation } from '../../hooks/useGeolocation';
-import { useSearchHistory } from '../../hooks/useSearchHistory';
-import ServiceCard from '../../features/catalog/components/ServiceCard';
-import { CatalogGridSkeleton } from '../../features/catalog/components/Skeletons';
-import LocationSelectorSheet from '../../features/catalog/components/LocationSelectorSheet';
-import EmptyState from '../../features/catalog/components/EmptyState';
-import SegmentedControl from '../../components/ui/SegmentedControl';
+} from "lucide-react";
+import { getCatalogRequest, getHomeRequest } from "../../features/catalog/api";
+import { useAuth } from "../../features/auth/AuthContext";
+import { useGeolocation } from "../../hooks/useGeolocation";
+import { useSearchHistory } from "../../hooks/useSearchHistory";
+import ServiceCard from "../../features/catalog/components/ServiceCard";
+import { CatalogGridSkeleton } from "../../features/catalog/components/Skeletons";
+import LocationSelectorSheet from "../../features/catalog/components/LocationSelectorSheet";
+import EmptyState from "../../features/catalog/components/EmptyState";
+import SegmentedControl from "../../components/ui/SegmentedControl";
 
 const UNITS = [
-  { value: 'hour', label: 'Per jam' },
-  { value: 'day', label: 'Per hari' },
+  { value: "hour", label: "Per jam" },
+  { value: "day", label: "Per hari" },
 ];
 
 const QUICK_KEYWORDS = [
-  'Tukang Bangunan',
-  'Servis AC',
-  'Tukang Urut',
-  'Bersih Rumah',
-  'Angkut Barang',
-  'Supir Pribadi',
-  'Servis Laptop',
-  'Makeup Wisuda',
-  'Atap Bocor',
+  "Tukang Bangunan",
+  "Servis AC",
+  "Tukang Urut",
+  "Bersih Rumah",
+  "Angkut Barang",
+  "Supir Pribadi",
+  "Servis Laptop",
+  "Makeup Wisuda",
+  "Atap Bocor",
 ];
 
 export default function SearchPage() {
@@ -44,9 +44,11 @@ export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const reduceMotion = useReducedMotion();
   const { status, coords, areaLabel, request, selectArea } = useGeolocation();
-  const { history, addHistory, removeHistory, clearHistory } = useSearchHistory(user?.id);
+  const { history, addHistory, removeHistory, clearHistory } = useSearchHistory(
+    user?.id,
+  );
 
-  const urlQuery = searchParams.get('q') ?? '';
+  const urlQuery = searchParams.get("q") ?? "";
   const [input, setInput] = useState(urlQuery);
   const [debounced, setDebounced] = useState(urlQuery);
   const [results, setResults] = useState([]);
@@ -54,8 +56,8 @@ export default function SearchPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [categories, setCategories] = useState([]);
-  const [unit, setUnit] = useState('hour');
-  const [viewMode, setViewMode] = useState('grid');
+  const [unit, setUnit] = useState("hour");
+  const [viewMode, setViewMode] = useState("grid");
   const [locationSheetOpen, setLocationSheetOpen] = useState(false);
 
   const inputRef = useRef(null);
@@ -69,14 +71,13 @@ export default function SearchPage() {
     const timer = window.setTimeout(() => {
       setDebounced(input.trim());
       const next = new URLSearchParams(searchParams);
-      if (input.trim()) next.set('q', input.trim());
-      else next.delete('q');
+      if (input.trim()) next.set("q", input.trim());
+      else next.delete("q");
       if (next.toString() !== searchParams.toString()) {
         setSearchParams(next, { replace: true });
       }
     }, 350);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [input]);
 
   useEffect(() => {
@@ -117,17 +118,17 @@ export default function SearchPage() {
         {
           q: debounced,
           per_page: 9,
-          sort: coords ? 'nearest' : 'popular',
+          sort: coords ? "nearest" : "popular",
           ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
         },
-        controller.signal
+        controller.signal,
       )
         .then((data) => {
           setResults(data.data);
           setMeta(data.meta);
         })
         .catch((err) => {
-          if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
+          if (err.name !== "CanceledError" && err.code !== "ERR_CANCELED") {
             setError(true);
           }
         })
@@ -139,7 +140,6 @@ export default function SearchPage() {
     return () => controller.abort();
   }, [debounced, coords]);
 
-  // Simpan kata kunci ke histori hanya setelah pengguna berhenti mengetik (1,2 detik) dan hasil selesai dimuat
   useEffect(() => {
     if (!debounced || debounced.length < 2 || loading || error) return;
     const timer = window.setTimeout(() => {
@@ -179,7 +179,12 @@ export default function SearchPage() {
               <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
             </button>
             <div className="flex h-12 flex-1 items-center gap-3 rounded-full bg-surface px-4 transition-colors focus-within:bg-canvas focus-within:ring-2 focus-within:ring-link">
-              <Search size={20} strokeWidth={1.75} className="shrink-0 text-ink-500" aria-hidden="true" />
+              <Search
+                size={20}
+                strokeWidth={1.75}
+                className="shrink-0 text-ink-500"
+                aria-hidden="true"
+              />
               <input
                 ref={inputRef}
                 type="search"
@@ -194,7 +199,7 @@ export default function SearchPage() {
                   type="button"
                   aria-label="Hapus pencarian"
                   onClick={() => {
-                    setInput('');
+                    setInput("");
                     inputRef.current?.focus();
                   }}
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-line text-ink-500 transition-colors hover:bg-ink-300 active:scale-95"
@@ -211,9 +216,16 @@ export default function SearchPage() {
               onClick={() => setLocationSheetOpen(true)}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-500 transition-colors hover:text-link"
             >
-              <MapPin size={13} strokeWidth={2} className="text-link" aria-hidden="true" />
+              <MapPin
+                size={13}
+                strokeWidth={2}
+                className="text-link"
+                aria-hidden="true"
+              />
               <span>
-                {areaLabel ? `Prioritas dekat ${areaLabel}` : 'Pilih lokasi untuk urutan terdekat'}
+                {areaLabel
+                  ? `Prioritas dekat ${areaLabel}`
+                  : "Pilih lokasi untuk urutan terdekat"}
               </span>
             </button>
           </div>
@@ -234,8 +246,15 @@ export default function SearchPage() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Clock size={16} strokeWidth={2} className="text-ink-500" aria-hidden="true" />
-                      <p className="text-sm font-bold text-ink-900">Pencarian terakhir</p>
+                      <Clock
+                        size={16}
+                        strokeWidth={2}
+                        className="text-ink-500"
+                        aria-hidden="true"
+                      />
+                      <p className="text-sm font-bold text-ink-900">
+                        Pencarian terakhir
+                      </p>
                     </div>
                     <button
                       type="button"
@@ -253,9 +272,15 @@ export default function SearchPage() {
                         <motion.div
                           key={term}
                           layout={!reduceMotion}
-                          initial={reduceMotion ? false : { opacity: 0, scale: 0.94 }}
+                          initial={
+                            reduceMotion ? false : { opacity: 0, scale: 0.94 }
+                          }
                           animate={{ opacity: 1, scale: 1 }}
-                          exit={reduceMotion ? undefined : { opacity: 0, scale: 0.9 }}
+                          exit={
+                            reduceMotion
+                              ? undefined
+                              : { opacity: 0, scale: 0.9 }
+                          }
                           transition={{ duration: 0.15 }}
                           className="inline-flex h-9 items-center overflow-hidden rounded-full bg-surface text-sm font-semibold text-ink-700"
                         >
@@ -264,7 +289,12 @@ export default function SearchPage() {
                             onClick={() => applyKeyword(term)}
                             className="flex h-full items-center gap-1.5 pl-3.5 pr-2 transition-colors hover:bg-link-light hover:text-link-dark active:scale-95"
                           >
-                            <Clock size={13} strokeWidth={2} className="text-ink-500" aria-hidden="true" />
+                            <Clock
+                              size={13}
+                              strokeWidth={2}
+                              className="text-ink-500"
+                              aria-hidden="true"
+                            />
                             <span>{term}</span>
                           </button>
                           <button
@@ -273,7 +303,11 @@ export default function SearchPage() {
                             aria-label={`Hapus histori ${term}`}
                             className="flex h-full items-center pl-1 pr-2.5 text-ink-500 transition-colors hover:bg-brand-light hover:text-danger"
                           >
-                            <X size={13} strokeWidth={2.25} aria-hidden="true" />
+                            <X
+                              size={13}
+                              strokeWidth={2.25}
+                              aria-hidden="true"
+                            />
                           </button>
                         </motion.div>
                       ))}
@@ -285,7 +319,9 @@ export default function SearchPage() {
 
             {/* Pencarian populer */}
             <section className="rounded-2xl bg-canvas p-4 shadow-sm sm:p-5">
-              <p className="text-sm font-bold text-ink-900">Pencarian populer</p>
+              <p className="text-sm font-bold text-ink-900">
+                Pencarian populer
+              </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {QUICK_KEYWORDS.map((keyword) => (
                   <button
@@ -304,8 +340,13 @@ export default function SearchPage() {
             {suggestions.length > 0 && (
               <section className="rounded-2xl bg-canvas p-4 shadow-sm sm:p-5">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-bold text-ink-900">Jenis layanan di QIW</p>
-                  <Link to="/beranda/katalog" className="text-sm font-semibold text-link hover:underline">
+                  <p className="text-sm font-bold text-ink-900">
+                    Jenis layanan di QIW
+                  </p>
+                  <Link
+                    to="/beranda/katalog"
+                    className="text-sm font-semibold text-link hover:underline"
+                  >
                     Buka katalog
                   </Link>
                 </div>
@@ -334,11 +375,14 @@ export default function SearchPage() {
         {debounced && (
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <p className="text-sm font-medium text-ink-700" aria-live="polite">
+              <p
+                className="text-sm font-medium text-ink-700"
+                aria-live="polite"
+              >
                 {loading
-                  ? 'Mencari layanan...'
+                  ? "Mencari layanan..."
                   : error
-                    ? 'Gagal memuat hasil.'
+                    ? "Gagal memuat hasil."
                     : `${meta?.total ?? 0} hasil untuk "${debounced}"`}
               </p>
 
@@ -350,28 +394,36 @@ export default function SearchPage() {
                   size="sm"
                   layoutId="search-unit"
                 />
-                <div className="inline-flex rounded-full bg-canvas p-1 shadow-sm" role="group" aria-label="Mode tampilan">
+                <div
+                  className="inline-flex rounded-full bg-canvas p-1 shadow-sm"
+                  role="group"
+                  aria-label="Mode tampilan"
+                >
                   <button
                     type="button"
-                    onClick={() => setViewMode('grid')}
+                    onClick={() => setViewMode("grid")}
                     aria-label="Tampilan grid"
-                    aria-pressed={viewMode === 'grid'}
+                    aria-pressed={viewMode === "grid"}
                     className={[
-                      'flex h-9 w-9 items-center justify-center rounded-full transition-colors',
-                      viewMode === 'grid' ? 'bg-surface text-ink-900' : 'text-ink-500 hover:text-ink-700',
-                    ].join(' ')}
+                      "flex h-9 w-9 items-center justify-center rounded-full transition-colors",
+                      viewMode === "grid"
+                        ? "bg-surface text-ink-900"
+                        : "text-ink-500 hover:text-ink-700",
+                    ].join(" ")}
                   >
                     <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => setViewMode('list')}
+                    onClick={() => setViewMode("list")}
                     aria-label="Tampilan list ringkas"
-                    aria-pressed={viewMode === 'list'}
+                    aria-pressed={viewMode === "list"}
                     className={[
-                      'flex h-9 w-9 items-center justify-center rounded-full transition-colors',
-                      viewMode === 'list' ? 'bg-surface text-ink-900' : 'text-ink-500 hover:text-ink-700',
-                    ].join(' ')}
+                      "flex h-9 w-9 items-center justify-center rounded-full transition-colors",
+                      viewMode === "list"
+                        ? "bg-surface text-ink-900"
+                        : "text-ink-500 hover:text-ink-700",
+                    ].join(" ")}
                   >
                     <List size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
@@ -394,7 +446,7 @@ export default function SearchPage() {
                   action={
                     <button
                       type="button"
-                      onClick={() => setInput('')}
+                      onClick={() => setInput("")}
                       className="h-11 rounded-btn bg-brand px-6 text-sm font-semibold text-white transition-all hover:bg-brand-hover active:scale-95"
                     >
                       Lihat histori & saran
@@ -404,9 +456,9 @@ export default function SearchPage() {
               ) : (
                 <div
                   className={
-                    viewMode === 'list'
-                      ? 'grid grid-cols-1 gap-3 lg:grid-cols-2'
-                      : 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'
+                    viewMode === "list"
+                      ? "grid grid-cols-1 gap-3 lg:grid-cols-2"
+                      : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
                   }
                 >
                   {results.map((service, index) => (
@@ -414,9 +466,16 @@ export default function SearchPage() {
                       key={`${viewMode}-${service.slug}`}
                       initial={reduceMotion ? false : { opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: Math.min(index * 0.03, 0.18), duration: 0.18 }}
+                      transition={{
+                        delay: Math.min(index * 0.03, 0.18),
+                        duration: 0.18,
+                      }}
                     >
-                      <ServiceCard service={service} unit={unit} variant={viewMode} />
+                      <ServiceCard
+                        service={service}
+                        unit={unit}
+                        variant={viewMode}
+                      />
                     </motion.div>
                   ))}
                 </div>

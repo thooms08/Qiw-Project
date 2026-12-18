@@ -9,7 +9,6 @@ use Pusher\Pusher;
 
 /**
  * Otorisasi private channel broadcasting untuk frontend terpisah (API).
- *
  * Pusher auth: client POST channel_name + socket_id, server memverifikasi
  * lewat routes/channels.php lalu menandatangani response dengan secret
  * (secret tidak pernah dikirim ke client).
@@ -26,8 +25,6 @@ class BroadcastController extends Controller
         $channelName = $validated['channel_name'];
         $socketId = $validated['socket_id'];
 
-        // Cek otorisasi lewat channel routes (closure di routes/channels.php)
-        // Broadcast::auth butuh user terautentikasi (Sanctum via request).
         try {
             $result = Broadcast::auth($request);
         } catch (\Throwable $e) {
@@ -36,7 +33,6 @@ class BroadcastController extends Controller
             ], 403);
         }
 
-        // Jika channel privat dan user bukan peserta, auth melempar 403 response
         if (! is_array($result) || ! isset($result['auth'])) {
             return response()->json([
                 'message' => 'Tidak berhak mengikuti channel ini.',

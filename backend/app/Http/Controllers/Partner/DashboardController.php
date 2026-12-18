@@ -30,7 +30,7 @@ class DashboardController extends Controller
             ->get();
 
         $totalReviews = (int) $services->sum('reviews_count');
-        $weightedRatingSum = $services->sum(fn (Service $s) => (float) $s->rating_avg * (int) $s->reviews_count);
+        $weightedRatingSum = $services->sum(fn(Service $s) => (float) $s->rating_avg * (int) $s->reviews_count);
         $ratingAvg = $totalReviews > 0 ? round($weightedRatingSum / $totalReviews, 1) : 0.0;
 
         $recentConversations = Conversation::query()
@@ -42,7 +42,7 @@ class DashboardController extends Controller
             ->get();
 
         $unreadMessages = Message::query()
-            ->whereHas('conversation', fn ($q) => $q->where('partner_id', $user->id))
+            ->whereHas('conversation', fn($q) => $q->where('partner_id', $user->id))
             ->where('sender_id', '!=', $user->id)
             ->whereNull('read_at')
             ->count();
@@ -71,7 +71,7 @@ class DashboardController extends Controller
                 'conversations_count' => $conversationsCount,
                 'completed_jobs' => (int) ($profile?->completed_jobs ?? 0),
             ],
-            'services' => $services->map(fn ($service) => [
+            'services' => $services->map(fn($service) => [
                 'id' => $service->id,
                 'slug' => $service->slug,
                 'title' => $service->title,

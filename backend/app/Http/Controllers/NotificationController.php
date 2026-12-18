@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 
 /**
  * Notifikasi dalam aplikasi untuk pengguna yang sedang login.
- * Menyertakan ringkasan pesanan terkait (bila ada) untuk modal detail notifikasi (Butir 11).
+ * Menyertakan ringkasan pesanan terkait (bila ada) untuk modal detail notifikasi.
  */
 class NotificationController extends Controller
 {
@@ -22,7 +22,6 @@ class NotificationController extends Controller
             ->limit(25)
             ->get();
 
-        // Kumpulkan kode/ID order yang dirujuk notifikasi untuk batch query (hindari N+1)
         $orderCodes = [];
         $orderIds = [];
         foreach ($rawNotifications as $n) {

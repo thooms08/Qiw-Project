@@ -12,9 +12,14 @@ use Illuminate\Support\Facades\Crypt;
  * Nomor rekening disimpan terenkripsi; hanya 4 digit terakhir untuk tampilan.
  */
 #[Fillable([
-    'user_id', 'channel_code', 'channel_category',
-    'account_number_encrypted', 'account_number_last4',
-    'account_holder_name', 'name_mismatch_flagged', 'is_default',
+    'user_id',
+    'channel_code',
+    'channel_category',
+    'account_number_encrypted',
+    'account_number_last4',
+    'account_holder_name',
+    'name_mismatch_flagged',
+    'is_default',
 ])]
 class PartnerBankAccount extends Model
 {
@@ -59,7 +64,7 @@ class PartnerBankAccount extends Model
             'id' => $this->id,
             'channel_code' => $this->channel_code,
             'channel_category' => $this->channel_category,
-            'account_number_masked' => '****'.$this->account_number_last4,
+            'account_number_masked' => '****' . $this->account_number_last4,
             'account_holder_name' => $this->account_holder_name,
             'is_default' => $this->is_default,
             'name_mismatch_flagged' => $this->name_mismatch_flagged,

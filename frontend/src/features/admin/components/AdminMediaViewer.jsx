@@ -1,19 +1,24 @@
-import { useEffect, useState } from 'react';
-import { ExternalLink, FileText, Maximize2, X } from 'lucide-react';
-import { fetchAdminBlobUrl } from '../api';
+import { useEffect, useState } from "react";
+import { ExternalLink, FileText, Maximize2, X } from "lucide-react";
+import { fetchAdminBlobUrl } from "../api";
 
 /**
  * Penampil berkas privat Admin: foto (dengan pembesaran), video, dan PDF.
  * Berkas diambil lewat endpoint terautentikasi sebagai blob agar token tetap terjaga.
  */
-export default function AdminMediaViewer({ fileUrl, mime = '', label = 'Berkas', compact = false }) {
+export default function AdminMediaViewer({
+  fileUrl,
+  mime = "",
+  label = "Berkas",
+  compact = false,
+}) {
   const [blobUrl, setBlobUrl] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
 
-  const isVideo = mime.startsWith('video/');
-  const isPdf = mime === 'application/pdf';
+  const isVideo = mime.startsWith("video/");
+  const isPdf = mime === "application/pdf";
 
   useEffect(() => {
     let active = true;
@@ -45,7 +50,9 @@ export default function AdminMediaViewer({ fileUrl, mime = '', label = 'Berkas',
 
   if (loading) {
     return (
-      <div className={`w-full animate-pulse rounded-2xl bg-surface ${compact ? 'h-36' : 'h-48'}`} />
+      <div
+        className={`w-full animate-pulse rounded-2xl bg-surface ${compact ? "h-36" : "h-48"}`}
+      />
     );
   }
 
@@ -65,7 +72,7 @@ export default function AdminMediaViewer({ fileUrl, mime = '', label = 'Berkas',
           src={blobUrl}
           controls
           preload="metadata"
-          className={`w-full bg-ink-900 object-contain ${compact ? 'max-h-48' : 'max-h-64'}`}
+          className={`w-full bg-ink-900 object-contain ${compact ? "max-h-48" : "max-h-64"}`}
         />
       </div>
     );
@@ -79,7 +86,9 @@ export default function AdminMediaViewer({ fileUrl, mime = '', label = 'Berkas',
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-link-light text-link-dark">
               <FileText size={18} strokeWidth={1.75} aria-hidden="true" />
             </span>
-            <span className="text-sm font-semibold text-ink-900">{label} (PDF)</span>
+            <span className="text-sm font-semibold text-ink-900">
+              {label} (PDF)
+            </span>
           </div>
           <a
             href={blobUrl}
@@ -106,7 +115,7 @@ export default function AdminMediaViewer({ fileUrl, mime = '', label = 'Berkas',
         <img
           src={blobUrl}
           alt={label}
-          className={`w-full object-cover ${compact ? 'h-36' : 'h-48'}`}
+          className={`w-full object-cover ${compact ? "h-36" : "h-48"}`}
         />
         <button
           type="button"

@@ -1,43 +1,47 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Search, UserCheck } from 'lucide-react';
-import { getAdminRegistrationsRequest } from '../api';
-import AdminStatusBadge from '../components/AdminStatusBadge';
-import Alert from '../../../components/ui/Alert';
-import { formatWibDateTime } from '../../../lib/format';
+import { useCallback, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ChevronLeft, ChevronRight, Search, UserCheck } from "lucide-react";
+import { getAdminRegistrationsRequest } from "../api";
+import AdminStatusBadge from "../components/AdminStatusBadge";
+import Alert from "../../../components/ui/Alert";
+import { formatWibDateTime } from "../../../lib/format";
 
 const STATUS_TABS = [
-  { key: 'pending', label: 'Menunggu' },
-  { key: 'approved', label: 'Disetujui' },
-  { key: 'rejected', label: 'Ditolak' },
-  { key: 'all', label: 'Semua' },
+  { key: "pending", label: "Menunggu" },
+  { key: "approved", label: "Disetujui" },
+  { key: "rejected", label: "Ditolak" },
+  { key: "all", label: "Semua" },
 ];
 
 const TIER_CHIPS = [
-  { key: '', label: 'Semua tingkat' },
-  { key: 'low', label: 'Umum' },
-  { key: 'medium', label: 'Menengah' },
-  { key: 'high', label: 'Tinggi' },
+  { key: "", label: "Semua tingkat" },
+  { key: "low", label: "Umum" },
+  { key: "medium", label: "Menengah" },
+  { key: "high", label: "Tinggi" },
 ];
 
 export default function AdminRegistrationsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const status = searchParams.get('status') || 'pending';
-  const riskLevel = searchParams.get('risk_level') || '';
-  const page = Number(searchParams.get('page') || 1);
+  const status = searchParams.get("status") || "pending";
+  const riskLevel = searchParams.get("risk_level") || "";
+  const page = Number(searchParams.get("page") || 1);
 
-  const [searchInput, setSearchInput] = useState(searchParams.get('q') || '');
+  const [searchInput, setSearchInput] = useState(searchParams.get("q") || "");
   const [items, setItems] = useState([]);
-  const [counts, setCounts] = useState({ pending: 0, approved: 0, rejected: 0 });
+  const [counts, setCounts] = useState({
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+  });
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
-  const queryText = searchParams.get('q') || '';
+  const queryText = searchParams.get("q") || "";
 
   const load = useCallback(() => {
     setLoading(true);
-    setError('');
+    setError("");
     getAdminRegistrationsRequest({
       status,
       risk_level: riskLevel || undefined,
@@ -49,7 +53,7 @@ export default function AdminRegistrationsPage() {
         setCounts(res.counts ?? { pending: 0, approved: 0, rejected: 0 });
         setMeta(res.meta ?? { current_page: 1, last_page: 1, total: 0 });
       })
-      .catch(() => setError('Gagal memuat daftar pendaftaran Mitra.'))
+      .catch(() => setError("Gagal memuat daftar pendaftaran Mitra."))
       .finally(() => setLoading(false));
   }, [status, riskLevel, queryText, page]);
 
@@ -60,7 +64,7 @@ export default function AdminRegistrationsPage() {
   const updateParam = (updates) => {
     const next = new URLSearchParams(searchParams);
     for (const [k, v] of Object.entries(updates)) {
-      if (v === '' || v === null || v === undefined) {
+      if (v === "" || v === null || v === undefined) {
         next.delete(k);
       } else {
         next.set(k, String(v));
@@ -81,9 +85,9 @@ export default function AdminRegistrationsPage() {
           Verifikasi Pendaftaran Mitra
         </h1>
         <p className="mt-1 text-sm text-ink-500">
-          {status === 'pending'
-            ? 'Diurutkan dari pendaftar terlama yang menunggu peninjauan.'
-            : 'Daftar pengajuan akun Mitra berdasarkan status dan tingkat risiko.'}
+          {status === "pending"
+            ? "Diurutkan dari pendaftar terlama yang menunggu peninjauan."
+            : "Daftar pengajuan akun Mitra berdasarkan status dan tingkat risiko."}
         </p>
       </div>
 
@@ -98,14 +102,18 @@ export default function AdminRegistrationsPage() {
               type="button"
               onClick={() => updateParam({ status: tab.key, page: 1 })}
               className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors active:scale-95 ${
-                active ? 'bg-ink-900 text-white' : 'bg-canvas text-ink-700 hover:bg-line'
+                active
+                  ? "bg-ink-900 text-white"
+                  : "bg-canvas text-ink-700 hover:bg-line"
               }`}
             >
               {tab.label}
-              {typeof count === 'number' && (
+              {typeof count === "number" && (
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums ${
-                    active ? 'bg-canvas/20 text-white' : 'bg-surface text-ink-700'
+                    active
+                      ? "bg-canvas/20 text-white"
+                      : "bg-surface text-ink-700"
                   }`}
                 >
                   {count}
@@ -123,11 +131,13 @@ export default function AdminRegistrationsPage() {
             const active = riskLevel === chip.key;
             return (
               <button
-                key={chip.key || 'all-tier'}
+                key={chip.key || "all-tier"}
                 type="button"
                 onClick={() => updateParam({ risk_level: chip.key, page: 1 })}
                 className={`h-9 rounded-full px-3.5 text-xs font-semibold transition-colors active:scale-95 ${
-                  active ? 'bg-link text-white' : 'bg-canvas text-ink-700 hover:bg-link-light'
+                  active
+                    ? "bg-link text-white"
+                    : "bg-canvas text-ink-700 hover:bg-link-light"
                 }`}
               >
                 {chip.label}
@@ -166,7 +176,9 @@ export default function AdminRegistrationsPage() {
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-link-light text-link-dark">
             <UserCheck size={24} strokeWidth={1.75} aria-hidden="true" />
           </span>
-          <p className="mt-3 text-base font-bold text-ink-900">Tidak ada pendaftaran</p>
+          <p className="mt-3 text-base font-bold text-ink-900">
+            Tidak ada pendaftaran
+          </p>
           <p className="mt-1 text-sm text-ink-500">
             Belum ada pendaftaran Mitra yang sesuai dengan filter saat ini.
           </p>
@@ -183,16 +195,22 @@ export default function AdminRegistrationsPage() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-base font-bold text-ink-900">{item.full_name}</p>
-                    <p className="text-xs text-ink-500">NIK: {item.nik_masked ?? '-'}</p>
+                    <p className="text-base font-bold text-ink-900">
+                      {item.full_name}
+                    </p>
+                    <p className="text-xs text-ink-500">
+                      NIK: {item.nik_masked ?? "-"}
+                    </p>
                   </div>
                   <AdminStatusBadge status={item.status} />
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="rounded-full bg-link-light px-2.5 py-1 font-semibold text-link-dark">
-                    {item.service_type?.risk_label ?? '-'}
+                    {item.service_type?.risk_label ?? "-"}
                   </span>
-                  <span className="text-ink-700">{item.service_type?.name ?? '-'}</span>
+                  <span className="text-ink-700">
+                    {item.service_type?.name ?? "-"}
+                  </span>
                 </div>
                 <p className="text-xs text-ink-500">
                   Dikirim: {formatWibDateTime(item.submitted_at)}
@@ -217,16 +235,20 @@ export default function AdminRegistrationsPage() {
               <tbody className="divide-y divide-line">
                 {items.map((item) => (
                   <tr key={item.id} className="hover:bg-surface/60">
-                    <td className="px-5 py-4 font-semibold text-ink-900">{item.full_name}</td>
+                    <td className="px-5 py-4 font-semibold text-ink-900">
+                      {item.full_name}
+                    </td>
                     <td className="px-5 py-4 font-mono text-xs text-ink-700">
-                      {item.nik_masked ?? '-'}
+                      {item.nik_masked ?? "-"}
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-2">
                         <span className="rounded-full bg-link-light px-2.5 py-0.5 text-xs font-semibold text-link-dark">
-                          {item.service_type?.risk_label ?? '-'}
+                          {item.service_type?.risk_label ?? "-"}
                         </span>
-                        <span className="text-ink-700">{item.service_type?.name ?? '-'}</span>
+                        <span className="text-ink-700">
+                          {item.service_type?.name ?? "-"}
+                        </span>
                       </div>
                     </td>
                     <td className="px-5 py-4 text-xs text-ink-500">
@@ -253,7 +275,8 @@ export default function AdminRegistrationsPage() {
           {meta.last_page > 1 && (
             <div className="flex items-center justify-between pt-2">
               <p className="text-xs text-ink-500">
-                Halaman {meta.current_page} dari {meta.last_page} ({meta.total} data)
+                Halaman {meta.current_page} dari {meta.last_page} ({meta.total}{" "}
+                data)
               </p>
               <div className="flex items-center gap-2">
                 <button

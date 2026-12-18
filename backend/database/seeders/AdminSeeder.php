@@ -7,10 +7,6 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
-/**
- * Akun Admin dummy untuk pengembangan.
- * Idempoten: hanya membuat bila belum ada.
- */
 class AdminSeeder extends Seeder
 {
     public function run(): void

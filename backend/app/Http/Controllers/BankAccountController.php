@@ -14,16 +14,28 @@ use Illuminate\Support\Facades\Hash;
  */
 class BankAccountController extends Controller
 {
-    // Channel yang didukung Xendit untuk disbursement (bank transfer & e-wallet)
-    // Referensi: https://developers.xendit.co/api-reference/#disbursement-channels
+
     private const SUPPORTED_CHANNELS = [
-        // Bank umum Indonesia
-        'BCA', 'MANDIRI', 'BRI', 'BNI', 'PERMATA', 'CIMB', 'DANAMON',
-        'MAYBANK', 'OCBC', 'PANIN', 'BTN', 'BSI', 'BNC',
-        // E-wallet / dompet digital
-        'OVO', 'DANA', 'LINKAJA', 'SHOPEEPAY',
-        // Bank digital
-        'JAGO', 'NEO_COMMERCE', 'SEABANK',
+        'BCA',
+        'MANDIRI',
+        'BRI',
+        'BNI',
+        'PERMATA',
+        'CIMB',
+        'DANAMON',
+        'MAYBANK',
+        'OCBC',
+        'PANIN',
+        'BTN',
+        'BSI',
+        'BNC',
+        'OVO',
+        'DANA',
+        'LINKAJA',
+        'SHOPEEPAY',
+        'JAGO',
+        'NEO_COMMERCE',
+        'SEABANK',
     ];
 
     private const EWALLET_CHANNELS = ['OVO', 'DANA', 'LINKAJA', 'SHOPEEPAY'];
@@ -50,7 +62,7 @@ class BankAccountController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'channel_code' => ['required', 'string', 'in:'.implode(',', self::SUPPORTED_CHANNELS)],
+            'channel_code' => ['required', 'string', 'in:' . implode(',', self::SUPPORTED_CHANNELS)],
             'account_number' => ['required', 'string', 'min:5', 'max:30'],
             'account_holder_name' => ['required', 'string', 'max:100'],
             'password' => ['required', 'string'],
@@ -59,18 +71,15 @@ class BankAccountController extends Controller
             'channel_code.in' => 'Channel yang dipilih tidak didukung.',
         ]);
 
-        // Konfirmasi password
         if (! Hash::check($validated['password'], $request->user()->password)) {
             return response()->json(['message' => 'Password salah.'], 422);
         }
 
         $partner = $request->user();
-
-        // Bandingkan nama rekening dengan nama KTP (abaikan huruf besar/kecil dan spasi)
         $profile = PartnerProfile::where('user_id', $partner->id)->first();
         $nameMismatch = false;
         if ($profile && $profile->legal_name) {
-            $normalize = fn (string $s): string => strtolower(preg_replace('/\s+/', ' ', trim($s)));
+            $normalize = fn(string $s): string => strtolower(preg_replace('/\s+/', ' ', trim($s)));
             $nameMismatch = $normalize($validated['account_holder_name']) !== $normalize($profile->legal_name);
         }
 
@@ -83,7 +92,6 @@ class BankAccountController extends Controller
             $last4 = str_pad($last4, 4, '0', STR_PAD_LEFT);
         }
 
-        // Jadikan default bila ini yang pertama atau diminta
         $isFirst = PartnerBankAccount::where('user_id', $partner->id)->doesntExist();
         $setDefault = $isFirst || ($validated['set_as_default'] ?? false);
 
@@ -146,8 +154,6 @@ class BankAccountController extends Controller
         }
 
         $account = PartnerBankAccount::where('user_id', $request->user()->id)->findOrFail($id);
-
-        // Jangan hapus bila ada withdrawal pending yang merujuk rekening ini
         $hasPending = $account->partner()
             ->first()
             ->withdrawals()
@@ -172,16 +178,26 @@ class BankAccountController extends Controller
     private function channelList(): array
     {
         $labels = [
-            'BCA' => 'Bank Central Asia (BCA)', 'MANDIRI' => 'Bank Mandiri',
-            'BRI' => 'Bank BRI', 'BNI' => 'Bank BNI',
-            'PERMATA' => 'Bank Permata', 'CIMB' => 'CIMB Niaga',
-            'DANAMON' => 'Bank Danamon', 'MAYBANK' => 'Maybank',
-            'OCBC' => 'OCBC NISP', 'PANIN' => 'Bank Panin',
-            'BTN' => 'Bank BTN', 'BSI' => 'Bank Syariah Indonesia (BSI)',
-            'BNC' => 'Bank Neo Commerce', 'JAGO' => 'Bank Jago',
-            'NEO_COMMERCE' => 'Bank Neo Commerce', 'SEABANK' => 'SeaBank',
-            'OVO' => 'OVO', 'DANA' => 'DANA',
-            'LINKAJA' => 'LinkAja', 'SHOPEEPAY' => 'ShopeePay',
+            'BCA' => 'Bank Central Asia (BCA)',
+            'MANDIRI' => 'Bank Mandiri',
+            'BRI' => 'Bank BRI',
+            'BNI' => 'Bank BNI',
+            'PERMATA' => 'Bank Permata',
+            'CIMB' => 'CIMB Niaga',
+            'DANAMON' => 'Bank Danamon',
+            'MAYBANK' => 'Maybank',
+            'OCBC' => 'OCBC NISP',
+            'PANIN' => 'Bank Panin',
+            'BTN' => 'Bank BTN',
+            'BSI' => 'Bank Syariah Indonesia (BSI)',
+            'BNC' => 'Bank Neo Commerce',
+            'JAGO' => 'Bank Jago',
+            'NEO_COMMERCE' => 'Bank Neo Commerce',
+            'SEABANK' => 'SeaBank',
+            'OVO' => 'OVO',
+            'DANA' => 'DANA',
+            'LINKAJA' => 'LinkAja',
+            'SHOPEEPAY' => 'ShopeePay',
         ];
 
         return array_map(function (string $code) use ($labels): array {

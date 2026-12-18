@@ -16,19 +16,48 @@ use Illuminate\Support\Facades\Crypt;
  * @property string|null $legal_name nama sesuai KTP (terkunci)
  */
 #[Fillable([
-    'user_id', 'service_type', 'service_category', 'service_category_risk',
-    'verification_status', 'verified_at', 'rejection_reason',
-    'nik_encrypted', 'nik_hash', 'legal_name', 'birth_place', 'birth_date', 'gender',
-    'ktp_province_code', 'ktp_province_name', 'ktp_regency_code', 'ktp_regency_name',
-    'ktp_district_code', 'ktp_district_name', 'ktp_village_code', 'ktp_village_name',
-    'ktp_address_detail', 'ktp_postal_code',
+    'user_id',
+    'service_type',
+    'service_category',
+    'service_category_risk',
+    'verification_status',
+    'verified_at',
+    'rejection_reason',
+    'nik_encrypted',
+    'nik_hash',
+    'legal_name',
+    'birth_place',
+    'birth_date',
+    'gender',
+    'ktp_province_code',
+    'ktp_province_name',
+    'ktp_regency_code',
+    'ktp_regency_name',
+    'ktp_district_code',
+    'ktp_district_name',
+    'ktp_village_code',
+    'ktp_village_name',
+    'ktp_address_detail',
+    'ktp_postal_code',
     'domicile_same_as_ktp',
-    'domicile_province_code', 'domicile_province_name', 'domicile_regency_code', 'domicile_regency_name',
-    'domicile_district_code', 'domicile_district_name', 'domicile_village_code', 'domicile_village_name',
-    'domicile_address_detail', 'domicile_postal_code',
-    'latitude', 'longitude', 'physical_answers',
-    'ktp_photo_path', 'selfie_photo_path',
-    'rating_avg', 'completed_jobs', 'experience_years',
+    'domicile_province_code',
+    'domicile_province_name',
+    'domicile_regency_code',
+    'domicile_regency_name',
+    'domicile_district_code',
+    'domicile_district_name',
+    'domicile_village_code',
+    'domicile_village_name',
+    'domicile_address_detail',
+    'domicile_postal_code',
+    'latitude',
+    'longitude',
+    'physical_answers',
+    'ktp_photo_path',
+    'selfie_photo_path',
+    'rating_avg',
+    'completed_jobs',
+    'experience_years',
 ])]
 class PartnerProfile extends Model
 {
@@ -90,20 +119,37 @@ class PartnerProfile extends Model
     /** Hash deterministik NIK untuk cek keunikan. */
     public static function nikHash(string $nik): string
     {
-        return hash('sha256', config('app.key').$nik);
+        return hash('sha256', config('app.key') . $nik);
     }
 
     /** Kolom identitas KTP yang terkunci (tidak boleh diubah via profil). */
     public static function lockedFields(): array
     {
         return [
-            'nik_encrypted', 'nik_hash', 'legal_name', 'birth_place', 'birth_date', 'gender',
-            'ktp_province_code', 'ktp_province_name', 'ktp_regency_code', 'ktp_regency_name',
-            'ktp_district_code', 'ktp_district_name', 'ktp_village_code', 'ktp_village_name',
-            'ktp_address_detail', 'ktp_postal_code',
-            'ktp_photo_path', 'selfie_photo_path',
-            'verification_status', 'verified_at', 'rejection_reason',
-            'service_type', 'service_category', 'service_category_risk',
+            'nik_encrypted',
+            'nik_hash',
+            'legal_name',
+            'birth_place',
+            'birth_date',
+            'gender',
+            'ktp_province_code',
+            'ktp_province_name',
+            'ktp_regency_code',
+            'ktp_regency_name',
+            'ktp_district_code',
+            'ktp_district_name',
+            'ktp_village_code',
+            'ktp_village_name',
+            'ktp_address_detail',
+            'ktp_postal_code',
+            'ktp_photo_path',
+            'selfie_photo_path',
+            'verification_status',
+            'verified_at',
+            'rejection_reason',
+            'service_type',
+            'service_category',
+            'service_category_risk',
         ];
     }
 }

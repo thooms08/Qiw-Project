@@ -59,7 +59,7 @@ class AdminRegistrationController extends Controller
 
         if (! empty($validated['risk_level'])) {
             $riskLevel = $validated['risk_level'];
-            $query->whereHas('serviceType.category', fn ($q) => $q->where('risk_level', $riskLevel));
+            $query->whereHas('serviceType.category', fn($q) => $q->where('risk_level', $riskLevel));
         }
 
         if (! empty($validated['q'])) {
@@ -83,7 +83,7 @@ class AdminRegistrationController extends Controller
         ];
 
         return response()->json([
-            'data' => collect($paginated->items())->map(fn (PartnerRegistration $reg): array => [
+            'data' => collect($paginated->items())->map(fn(PartnerRegistration $reg): array => [
                 'id' => $reg->id,
                 'user_id' => $reg->user_id,
                 'full_name' => $reg->full_name,
@@ -129,7 +129,6 @@ class AdminRegistrationController extends Controller
             $reviewerName = $reviewer?->displayName();
         }
 
-        // Catat akses ke data identitas sensitif di jejak audit
         AdminAuditLog::record(
             admin: $request->user(),
             action: 'partner_registration.viewed_identity',
@@ -144,9 +143,9 @@ class AdminRegistrationController extends Controller
         $checklist = $this->buildChecklist($registration);
         $questions = $registration->service_type_id
             ? PhysicalQuestion::where('service_type_id', $registration->service_type_id)
-                ->orderBy('sort_order')
-                ->get()
-                ->keyBy('key')
+            ->orderBy('sort_order')
+            ->get()
+            ->keyBy('key')
             : collect();
 
         $physicalFormatted = [];
@@ -197,7 +196,7 @@ class AdminRegistrationController extends Controller
                 ] : null,
                 'physical_answers' => $physicalFormatted,
                 'checklist' => $checklist,
-                'files' => $registration->files->map(fn (RegistrationFile $file): array => [
+                'files' => $registration->files->map(fn(RegistrationFile $file): array => [
                     'id' => $file->id,
                     'kind' => $file->kind,
                     'mime' => $file->mime,
@@ -257,7 +256,7 @@ class AdminRegistrationController extends Controller
     }
 
     /**
-     * Setujui pendaftaran Mitra (aman terhadap klik ganda & kondisi balapan).
+     * Setujui pendaftaran Mitra.
      */
     public function approve(Request $request, int $id): JsonResponse
     {
@@ -272,7 +271,7 @@ class AdminRegistrationController extends Controller
                 ->firstOrFail();
 
             if ($registration->status !== 'pending') {
-                return ['error' => 'Pendaftaran ini sudah ditinjau sebelumnya dengan status '.$registration->status.'.', 'status' => 422];
+                return ['error' => 'Pendaftaran ini sudah ditinjau sebelumnya dengan status ' . $registration->status . '.', 'status' => 422];
             }
 
             $checklist = $this->buildChecklist($registration);
@@ -353,8 +352,6 @@ class AdminRegistrationController extends Controller
                     'name' => $registration->full_name,
                     'display_name' => $user->display_name ?: $registration->full_name,
                 ];
-
-                // Pasang foto profil dari selfie pendaftaran bila belum punya foto profil (privat assets/profiles)
                 if (! $user->photo_path && $selfieFile && Storage::disk('local')->exists($selfieFile->path)) {
                     $profilePhotoPath = MediaStorage::copyPrivate($selfieFile->path, 'profiles');
                     if ($profilePhotoPath) {
@@ -420,7 +417,7 @@ class AdminRegistrationController extends Controller
                 ->firstOrFail();
 
             if ($registration->status !== 'pending') {
-                return ['error' => 'Pendaftaran ini sudah ditinjau sebelumnya dengan status '.$registration->status.'.', 'status' => 422];
+                return ['error' => 'Pendaftaran ini sudah ditinjau sebelumnya dengan status ' . $registration->status . '.', 'status' => 422];
             }
 
             $oldStatus = $registration->status;
@@ -487,7 +484,7 @@ class AdminRegistrationController extends Controller
         $counts = $registration->fileCountByKind();
         $videos = $registration->files->where('kind', 'proof_video');
         $validVideosCount = $videos->filter(
-            fn (RegistrationFile $v): bool => $v->duration_seconds === null || $v->duration_seconds >= self::MIN_VIDEO_SECONDS
+            fn(RegistrationFile $v): bool => $v->duration_seconds === null || $v->duration_seconds >= self::MIN_VIDEO_SECONDS
         )->count();
 
         $nik = $this->safeDecryptNik($registration);
@@ -527,7 +524,7 @@ class AdminRegistrationController extends Controller
             ],
             [
                 'key' => 'proof_video',
-                'label' => 'Video bukti (min. '.self::MIN_VIDEO_SECONDS.' detik)',
+                'label' => 'Video bukti (min. ' . self::MIN_VIDEO_SECONDS . ' detik)',
                 'required' => $reqVideos,
                 'actual' => $validVideosCount,
                 'total_uploaded' => $counts['proof_video'],
@@ -542,7 +539,7 @@ class AdminRegistrationController extends Controller
             ],
         ];
 
-        $allMet = collect($items)->every(fn (array $item): bool => $item['met']);
+        $allMet = collect($items)->every(fn(array $item): bool => $item['met']);
 
         return [
             'risk_level' => $risk,
@@ -577,7 +574,7 @@ class AdminRegistrationController extends Controller
             return null;
         }
 
-        return str_repeat('*', max(0, strlen($nik) - 4)).substr($nik, -4);
+        return str_repeat('*', max(0, strlen($nik) - 4)) . substr($nik, -4);
     }
 
     private function tierLabel(?string $riskLevel): string

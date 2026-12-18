@@ -1,57 +1,68 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye } from 'lucide-react';
-import { approveProofRequest, getAdminProofDetailRequest, getAdminProofsRequest, rejectProofRequest } from '../api';
-import AdminMediaViewer from '../components/AdminMediaViewer';
-import AdminStatusBadge from '../components/AdminStatusBadge';
-import ConfirmActionDialog from '../components/ConfirmActionDialog';
-import Alert from '../../../components/ui/Alert';
-import Button from '../../../components/ui/Button';
-import { formatWibDateTime } from '../../../lib/format';
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Eye } from "lucide-react";
+import {
+  approveProofRequest,
+  getAdminProofDetailRequest,
+  getAdminProofsRequest,
+  rejectProofRequest,
+} from "../api";
+import AdminMediaViewer from "../components/AdminMediaViewer";
+import AdminStatusBadge from "../components/AdminStatusBadge";
+import ConfirmActionDialog from "../components/ConfirmActionDialog";
+import Alert from "../../../components/ui/Alert";
+import Button from "../../../components/ui/Button";
+import { formatWibDateTime } from "../../../lib/format";
 
 const STATUS_TABS = [
-  { key: 'pending', label: 'Menunggu' },
-  { key: 'approved', label: 'Disetujui' },
-  { key: 'rejected', label: 'Ditolak' },
-  { key: 'all', label: 'Semua' },
+  { key: "pending", label: "Menunggu" },
+  { key: "approved", label: "Disetujui" },
+  { key: "rejected", label: "Ditolak" },
+  { key: "all", label: "Semua" },
 ];
 
 const KIND_LABELS = {
-  proof_photo: 'Foto Bukti',
-  proof_video: 'Video Bukti',
-  certificate: 'Sertifikat',
+  proof_photo: "Foto Bukti",
+  proof_video: "Video Bukti",
+  certificate: "Sertifikat",
 };
 
 export default function AdminProofsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const status = searchParams.get('status') || 'pending';
-  const kind = searchParams.get('kind') || '';
-  const q = searchParams.get('q') || '';
+  const status = searchParams.get("status") || "pending";
+  const kind = searchParams.get("kind") || "";
+  const q = searchParams.get("q") || "";
 
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [page, setPage] = useState(1);
 
   // Detail drawer
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState('');
+  const [detailError, setDetailError] = useState("");
   const [approveOpen, setApproveOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [actionError, setActionError] = useState('');
-  const [toast, setToast] = useState('');
+  const [actionError, setActionError] = useState("");
+  const [toast, setToast] = useState("");
 
   const load = useCallback(() => {
     setLoading(true);
-    setError('');
-    getAdminProofsRequest({ status, kind: kind || undefined, q: q || undefined, page, per_page: 15 })
+    setError("");
+    getAdminProofsRequest({
+      status,
+      kind: kind || undefined,
+      q: q || undefined,
+      page,
+      per_page: 15,
+    })
       .then(setResult)
-      .catch(() => setError('Gagal memuat daftar bukti tambahan.'))
+      .catch(() => setError("Gagal memuat daftar bukti tambahan."))
       .finally(() => setLoading(false));
   }, [status, kind, q, page]);
 
@@ -66,14 +77,14 @@ export default function AdminProofsPage() {
   const openDetail = async (id) => {
     setSelectedId(id);
     setDetail(null);
-    setDetailError('');
+    setDetailError("");
     setDetailLoading(true);
-    setActionError('');
+    setActionError("");
     try {
       const d = await getAdminProofDetailRequest(id);
       setDetail(d);
     } catch {
-      setDetailError('Gagal memuat detail bukti.');
+      setDetailError("Gagal memuat detail bukti.");
     } finally {
       setDetailLoading(false);
     }
@@ -81,16 +92,16 @@ export default function AdminProofsPage() {
 
   const handleApprove = async () => {
     setSubmitting(true);
-    setActionError('');
+    setActionError("");
     try {
       await approveProofRequest(selectedId);
       setApproveOpen(false);
       setSelectedId(null);
       setDetail(null);
-      setToast('Bukti tambahan disetujui.');
+      setToast("Bukti tambahan disetujui.");
       load();
     } catch (err) {
-      setActionError(err.response?.data?.message ?? 'Gagal menyetujui bukti.');
+      setActionError(err.response?.data?.message ?? "Gagal menyetujui bukti.");
     } finally {
       setSubmitting(false);
     }
@@ -98,19 +109,19 @@ export default function AdminProofsPage() {
 
   const handleReject = async (reason) => {
     setSubmitting(true);
-    setActionError('');
+    setActionError("");
     try {
       await rejectProofRequest(selectedId, reason);
       setRejectOpen(false);
       setSelectedId(null);
       setDetail(null);
-      setToast('Bukti tambahan ditolak.');
+      setToast("Bukti tambahan ditolak.");
       load();
     } catch (err) {
       setActionError(
         err.response?.data?.errors?.reason?.[0] ??
           err.response?.data?.message ??
-          'Gagal menolak bukti.',
+          "Gagal menolak bukti.",
       );
     } finally {
       setSubmitting(false);
@@ -136,7 +147,8 @@ export default function AdminProofsPage() {
           Bukti Tambahan Mitra
         </h1>
         <p className="mt-1 text-sm text-ink-500">
-          Tinjau foto bukti, video, dan sertifikasi tambahan yang diajukan Mitra.
+          Tinjau foto bukti, video, dan sertifikasi tambahan yang diajukan
+          Mitra.
         </p>
       </div>
 
@@ -151,15 +163,15 @@ export default function AdminProofsPage() {
             <button
               key={tab.key}
               type="button"
-              onClick={() => setParam('status', tab.key)}
+              onClick={() => setParam("status", tab.key)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                 status === tab.key
-                  ? 'bg-canvas text-ink-900 shadow-sm'
-                  : 'text-ink-500 hover:text-ink-900'
+                  ? "bg-canvas text-ink-900 shadow-sm"
+                  : "text-ink-500 hover:text-ink-900"
               }`}
             >
               {tab.label}
-              {result?.counts && tab.key !== 'all' && (
+              {result?.counts && tab.key !== "all" && (
                 <span className="ml-1.5 tabular-nums text-ink-400">
                   ({result.counts[tab.key] ?? 0})
                 </span>
@@ -171,12 +183,14 @@ export default function AdminProofsPage() {
         {/* Filter jenis */}
         <select
           value={kind}
-          onChange={(e) => setParam('kind', e.target.value)}
+          onChange={(e) => setParam("kind", e.target.value)}
           className="h-9 rounded-btn border border-line bg-canvas px-3 text-sm text-ink-700 focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
         >
           <option value="">Semua jenis</option>
           {Object.entries(KIND_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>{v}</option>
+            <option key={k} value={k}>
+              {v}
+            </option>
           ))}
         </select>
 
@@ -184,8 +198,8 @@ export default function AdminProofsPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            const val = new FormData(e.target).get('q');
-            setParam('q', val);
+            const val = new FormData(e.target).get("q");
+            setParam("q", val);
           }}
           className="flex items-center gap-2"
         >
@@ -195,7 +209,13 @@ export default function AdminProofsPage() {
             placeholder="Cari nama Mitra..."
             className="h-9 w-44 rounded-btn border border-line bg-canvas px-3 text-sm placeholder:text-ink-300 focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
           />
-          <Button type="submit" variant="secondary" className="h-9 px-3 text-xs">Cari</Button>
+          <Button
+            type="submit"
+            variant="secondary"
+            className="h-9 px-3 text-xs"
+          >
+            Cari
+          </Button>
         </form>
       </div>
 
@@ -228,12 +248,14 @@ export default function AdminProofsPage() {
                 {result.data.map((proof) => (
                   <tr key={proof.id} className="hover:bg-surface">
                     <td className="px-4 py-3 font-semibold text-ink-900">
-                      {proof.partner_name ?? '-'}
+                      {proof.partner_name ?? "-"}
                     </td>
                     <td className="px-4 py-3 text-ink-700">
                       {KIND_LABELS[proof.kind] ?? proof.kind}
                     </td>
-                    <td className="px-4 py-3 text-ink-700">{proof.title ?? '-'}</td>
+                    <td className="px-4 py-3 text-ink-700">
+                      {proof.title ?? "-"}
+                    </td>
                     <td className="px-4 py-3">
                       <AdminStatusBadge status={proof.review_status} />
                     </td>
@@ -262,10 +284,18 @@ export default function AdminProofsPage() {
                 Halaman {result.meta.current_page} dari {result.meta.last_page}
               </span>
               <div className="flex gap-2">
-                <Button variant="secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                <Button
+                  variant="secondary"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => p - 1)}
+                >
                   Sebelumnya
                 </Button>
-                <Button variant="secondary" disabled={page >= result.meta.last_page} onClick={() => setPage((p) => p + 1)}>
+                <Button
+                  variant="secondary"
+                  disabled={page >= result.meta.last_page}
+                  onClick={() => setPage((p) => p + 1)}
+                >
                   Berikutnya
                 </Button>
               </div>
@@ -285,7 +315,9 @@ export default function AdminProofsPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-              <h2 className="text-base font-extrabold text-ink-900">Detail Bukti Tambahan</h2>
+              <h2 className="text-base font-extrabold text-ink-900">
+                Detail Bukti Tambahan
+              </h2>
               <button
                 type="button"
                 onClick={() => setSelectedId(null)}
@@ -307,24 +339,40 @@ export default function AdminProofsPage() {
                 <div className="flex flex-col gap-4">
                   <div className="grid grid-cols-2 gap-3 text-sm">
                     <div>
-                      <p className="text-xs font-semibold text-ink-500">Mitra</p>
-                      <p className="font-semibold text-ink-900">{detail.partner_name}</p>
+                      <p className="text-xs font-semibold text-ink-500">
+                        Mitra
+                      </p>
+                      <p className="font-semibold text-ink-900">
+                        {detail.partner_name}
+                      </p>
                     </div>
                     <div>
-                      <p className="text-xs font-semibold text-ink-500">Jenis</p>
-                      <p className="text-ink-900">{KIND_LABELS[detail.kind] ?? detail.kind}</p>
+                      <p className="text-xs font-semibold text-ink-500">
+                        Jenis
+                      </p>
+                      <p className="text-ink-900">
+                        {KIND_LABELS[detail.kind] ?? detail.kind}
+                      </p>
                     </div>
                     <div>
-                      <p className="text-xs font-semibold text-ink-500">Status</p>
+                      <p className="text-xs font-semibold text-ink-500">
+                        Status
+                      </p>
                       <AdminStatusBadge status={detail.review_status} />
                     </div>
                     <div>
-                      <p className="text-xs font-semibold text-ink-500">Dikirim</p>
-                      <p className="text-ink-700">{formatWibDateTime(detail.created_at)}</p>
+                      <p className="text-xs font-semibold text-ink-500">
+                        Dikirim
+                      </p>
+                      <p className="text-ink-700">
+                        {formatWibDateTime(detail.created_at)}
+                      </p>
                     </div>
                     {detail.rejection_reason && (
                       <div className="col-span-2">
-                        <p className="text-xs font-semibold text-ink-500">Alasan penolakan</p>
+                        <p className="text-xs font-semibold text-ink-500">
+                          Alasan penolakan
+                        </p>
                         <p className="mt-1 rounded-btn bg-brand-light p-2 text-sm text-danger">
                           {detail.rejection_reason}
                         </p>
@@ -341,13 +389,15 @@ export default function AdminProofsPage() {
                   )}
 
                   {detail.duration_seconds && (
-                    <p className="text-xs text-ink-500">Durasi: {detail.duration_seconds} detik</p>
+                    <p className="text-xs text-ink-500">
+                      Durasi: {detail.duration_seconds} detik
+                    </p>
                   )}
                 </div>
               )}
             </div>
 
-            {detail?.review_status === 'pending' && (
+            {detail?.review_status === "pending" && (
               <div className="border-t border-line p-4">
                 {actionError && (
                   <p className="mb-3 rounded-btn bg-brand-light px-3 py-2 text-sm font-medium text-danger">
@@ -358,14 +408,20 @@ export default function AdminProofsPage() {
                   <Button
                     variant="destructive"
                     className="flex-1"
-                    onClick={() => { setActionError(''); setRejectOpen(true); }}
+                    onClick={() => {
+                      setActionError("");
+                      setRejectOpen(true);
+                    }}
                   >
                     Tolak
                   </Button>
                   <Button
                     variant="primary"
                     className="flex-1"
-                    onClick={() => { setActionError(''); setApproveOpen(true); }}
+                    onClick={() => {
+                      setActionError("");
+                      setApproveOpen(true);
+                    }}
                   >
                     Setujui
                   </Button>

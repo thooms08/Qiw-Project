@@ -98,7 +98,6 @@ class CatalogSeeder extends Seeder
             }
         }
 
-        // Butir 2: pastikan jenis Manajemen & Akuntansi nonaktif dan bersihkan layanan dummy yang tidak punya order
         $removed = ServiceType::where('slug', 'manajemen-akuntansi')->first();
         if ($removed) {
             $removed->update(['is_active' => false]);

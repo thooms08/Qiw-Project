@@ -62,7 +62,7 @@ class AdminUserController extends Controller
         $paginated = $query->paginate($perPage)->withQueryString();
 
         return response()->json([
-            'data' => collect($paginated->items())->map(fn (User $user): array => $this->formatUser($user))->values(),
+            'data' => collect($paginated->items())->map(fn(User $user): array => $this->formatUser($user))->values(),
             'meta' => [
                 'current_page' => $paginated->currentPage(),
                 'last_page' => $paginated->lastPage(),
@@ -147,7 +147,6 @@ class AdminUserController extends Controller
                 'suspended_at' => now(),
             ]);
 
-            // Cabut semua token (paksa logout)
             $user->tokens()->delete();
 
             AdminAuditLog::record(
@@ -155,7 +154,7 @@ class AdminUserController extends Controller
                 action: 'user.suspended',
                 targetType: 'user',
                 targetId: $user->id,
-                targetLabel: $user->displayName().' ('.$user->role->value.')',
+                targetLabel: $user->displayName() . ' (' . $user->role->value . ')',
                 reason: $reason,
                 oldValues: ['is_suspended' => false],
                 newValues: ['is_suspended' => true, 'suspended_at' => now()->toISOString()],
@@ -208,7 +207,7 @@ class AdminUserController extends Controller
                 action: 'user.unsuspended',
                 targetType: 'user',
                 targetId: $user->id,
-                targetLabel: $user->displayName().' ('.$user->role->value.')',
+                targetLabel: $user->displayName() . ' (' . $user->role->value . ')',
                 oldValues: ['is_suspended' => true],
                 newValues: ['is_suspended' => false],
                 ipAddress: $request->ip(),

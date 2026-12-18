@@ -23,7 +23,7 @@ use Illuminate\Support\Str;
 /** Aksi Mitra: terima, tolak, mulai, konfirmasi selesai. */
 class PartnerOrderController extends Controller
 {
-    // Daftar pesanan Mitra
+
     public function index(Request $request, OrderStateService $stateService): JsonResponse
     {
         Order::where('partner_id', $request->user()->id)
@@ -31,7 +31,7 @@ class PartnerOrderController extends Controller
             ->where('payment_status', 'paid')
             ->where('status', 'waiting_payment')
             ->get()
-            ->each(fn (Order $order) => $stateService->reconcilePaidPayment($order));
+            ->each(fn(Order $order) => $stateService->reconcilePaidPayment($order));
 
         $tab = $request->query('tab', 'new');
 
@@ -91,8 +91,6 @@ class PartnerOrderController extends Controller
         $this->authorize('partnerAction', $order);
 
         $order = $stateService->transition($order, 'on_the_way', $request->user()->id);
-
-        // Hitung dan simpan ETA berdasarkan koordinat domisili Mitra
         $partner = $request->user()->load('profile');
         $partnerLat = $partner->profile?->latitude;
         $partnerLng = $partner->profile?->longitude;
@@ -127,8 +125,11 @@ class PartnerOrderController extends Controller
         $this->authorize('partnerAction', $order);
 
         $order = $stateService->transition(
-            $order, 'rejected', $request->user()->id,
-            $validated['reason_code'], $validated['reason_text'] ?? null
+            $order,
+            'rejected',
+            $request->user()->id,
+            $validated['reason_code'],
+            $validated['reason_text'] ?? null
         );
 
         if ($order->needsRefund()) {
@@ -160,8 +161,10 @@ class PartnerOrderController extends Controller
 
         if (isset($validated['latitude'], $validated['longitude'], $order->location_latitude, $order->location_longitude)) {
             $distance = $this->haversineMeters(
-                (float) $validated['latitude'], (float) $validated['longitude'],
-                (float) $order->location_latitude, (float) $order->location_longitude
+                (float) $validated['latitude'],
+                (float) $validated['longitude'],
+                (float) $order->location_latitude,
+                (float) $order->location_longitude
             );
             $flagged = $distance > $threshold;
         }
@@ -173,8 +176,6 @@ class PartnerOrderController extends Controller
         ]);
 
         $order = $stateService->transition($order, 'in_progress', $request->user()->id);
-
-        // Jadwalkan batas waktu foto Customer
         $proofTimeout = AppSetting::getInt('customer_proof_timeout_minutes', 60);
         $order->update(['customer_proof_deadline' => now()->addMinutes($proofTimeout)]);
 
@@ -183,9 +184,7 @@ class PartnerOrderController extends Controller
         return response()->json(['message' => 'Pekerjaan dimulai.', 'flagged_for_review' => $flagged]);
     }
 
-    /**
-     * Mitra meminta persetujuan Customer untuk tambahan durasi dan biaya.
-     */
+
     public function requestDurationChange(
         Request $request,
         string $code,
@@ -311,25 +310,19 @@ class PartnerOrderController extends Controller
         $cashInfo = '';
         if (! $order->isBothSidesConfirmed()) {
             $cashInfo = $order->payment_method === 'cash'
-                ? ' Terima pembayaran tunai Rp '.number_format($order->total, 0, ',', '.').' dari Customer.'
-                : ' Terima sisa pembayaran tunai Rp '.number_format($order->remaining_amount, 0, ',', '.').' dari Customer.';
+                ? ' Terima pembayaran tunai Rp ' . number_format($order->total, 0, ',', '.') . ' dari Customer.'
+                : ' Terima sisa pembayaran tunai Rp ' . number_format($order->remaining_amount, 0, ',', '.') . ' dari Customer.';
         }
 
         return response()->json([
-            'message' => 'Konfirmasi diterima.'.$cashInfo,
+            'message' => 'Konfirmasi diterima.' . $cashInfo,
             'both_confirmed' => $order->isBothSidesConfirmed(),
             'partner_confirmed' => true,
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Mitra tiba di lokasi
-    // -------------------------------------------------------------------------
 
-    /**
-     * Mitra menekan "Saya Sudah Tiba".
-     * Cek radius lokasi, transisi ke partner_arrived, mulai hitung mundur.
-     */
     public function arrive(Request $request, string $code, OrderStateService $stateService): JsonResponse
     {
         $validated = $request->validate([
@@ -375,19 +368,17 @@ class PartnerOrderController extends Controller
 
         $order = $stateService->transition($order, 'partner_arrived', $request->user()->id);
 
-        // Notifikasi realtime ke Customer
         try {
             UserNotification::sendTo(
                 userId: $order->customer_id,
                 type: 'partner_arrived',
                 title: 'Mitra sudah tiba di lokasimu!',
-                message: 'Mitra sudah tiba. Segera temui Mitra atau tekan "Saya sudah di lokasi". Mitra akan menunggu '.$waitMinutes.' menit.',
+                message: 'Mitra sudah tiba. Segera temui Mitra atau tekan "Saya sudah di lokasi". Mitra akan menunggu ' . $waitMinutes . ' menit.',
                 data: ['order_code' => $order->code, 'wait_minutes' => $waitMinutes],
             );
         } catch (\Throwable) {
         }
 
-        // Auto-cancel setelah waiting_timeout + no_show_auto_cancel_minutes bila tidak ada tindakan
         dispatch(new AutoCancelNoShowOrderJob($order->id))
             ->delay($waitingTimeoutAt->copy()->addMinutes($autoMinutes));
 
@@ -400,10 +391,6 @@ class PartnerOrderController extends Controller
         ]);
     }
 
-    /**
-     * Mitra mengajukan klaim "Customer tidak ada di lokasi".
-     * Hanya bisa setelah hitung mundur habis dan Mitra masih dalam radius.
-     */
     public function claimAbsent(Request $request, string $code, OrderStateService $stateService): JsonResponse
     {
         $validated = $request->validate([
@@ -426,7 +413,6 @@ class PartnerOrderController extends Controller
             return response()->json(['message' => 'Klaim sudah pernah diajukan untuk order ini.'], 422);
         }
 
-        // Hitung mundur harus sudah habis
         if ($order->waiting_timeout_at && $order->waiting_timeout_at->isFuture()) {
             $remainingSeconds = (int) now()->diffInSeconds($order->waiting_timeout_at, false);
             $remainingMinutes = (int) ceil($remainingSeconds / 60);
@@ -437,12 +423,10 @@ class PartnerOrderController extends Controller
             ], 422);
         }
 
-        // Cek ulang: Mitra masih dalam radius
         $partnerLat = (float) $validated['latitude'];
         $partnerLng = (float) $validated['longitude'];
         $orderLat = (float) ($order->location_latitude ?? 0);
         $orderLng = (float) ($order->location_longitude ?? 0);
-
         $distanceMeters = (int) $this->haversineMeters($partnerLat, $partnerLng, $orderLat, $orderLng);
         $radiusMeters = AppSetting::getInt('partner_arrival_radius_meters', 200);
 
@@ -478,7 +462,6 @@ class PartnerOrderController extends Controller
             $refundAmount = 0;
 
             if ($locked->payment_method === 'xendit' && $locked->dp_amount > 0) {
-                // Kompensasi = persentase DP (tidak melebihi DP)
                 $compensationPct = AppSetting::getInt('compensation_percent_of_dp', 50);
                 $compensationAmount = (int) min(
                     round($locked->dp_amount * $compensationPct / 100),
@@ -486,7 +469,6 @@ class PartnerOrderController extends Controller
                 );
                 $refundAmount = $locked->dp_amount - $compensationAmount;
 
-                // Kredit kompensasi ke saldo Mitra
                 try {
                     PartnerLedger::addEntry(
                         partnerId: $locked->partner_id,
@@ -499,7 +481,6 @@ class PartnerOrderController extends Controller
                 } catch (\Throwable) {
                 }
 
-                // Refund sisa DP ke Customer (parsial atau penuh jika kompensasi = 0)
                 if ($refundAmount > 0) {
                     $payment = $locked->payments()->where('status', 'paid')->latest()->first();
                     if ($payment) {
@@ -507,7 +488,7 @@ class PartnerOrderController extends Controller
                             ['order_id' => $locked->id],
                             [
                                 'payment_id' => $payment->id,
-                                'idempotency_key' => 'refund_absent_'.$locked->code,
+                                'idempotency_key' => 'refund_absent_' . $locked->code,
                                 'amount' => $refundAmount,
                                 'reason' => 'CUSTOMER_ABSENT',
                                 'status' => 'pending',
@@ -519,13 +500,11 @@ class PartnerOrderController extends Controller
                     }
                 }
             }
-            // Order tunai: batalkan tanpa kompensasi, tidak ada uang yang perlu dikembalikan
 
-            // Notifikasi Customer
             try {
                 $customerMsg = $locked->payment_method === 'xendit' && $locked->dp_amount > 0
-                    ? 'Pesanan '.($locked->code).' dibatalkan karena Customer tidak ada di lokasi. Sebagian DP dikembalikan ke kamu.'
-                    : 'Pesanan '.($locked->code).' dibatalkan karena kamu tidak ada di lokasi saat Mitra tiba.';
+                    ? 'Pesanan ' . ($locked->code) . ' dibatalkan karena Customer tidak ada di lokasi. Sebagian DP dikembalikan ke kamu.'
+                    : 'Pesanan ' . ($locked->code) . ' dibatalkan karena kamu tidak ada di lokasi saat Mitra tiba.';
 
                 UserNotification::sendTo(
                     userId: $locked->customer_id,
@@ -553,10 +532,10 @@ class PartnerOrderController extends Controller
 
         $msg = 'Klaim diajukan. Pesanan dibatalkan.';
         if ($order->payment_method === 'xendit' && $result['compensation_amount'] > 0) {
-            $msg .= ' Kompensasi Rp '.number_format($result['compensation_amount'], 0, ',', '.').' dikreditkan ke saldo kamu.';
+            $msg .= ' Kompensasi Rp ' . number_format($result['compensation_amount'], 0, ',', '.') . ' dikreditkan ke saldo kamu.';
         }
         if ($result['refund_amount'] > 0) {
-            $msg .= ' Sisa DP Rp '.number_format($result['refund_amount'], 0, ',', '.').' dikembalikan ke Customer.';
+            $msg .= ' Sisa DP Rp ' . number_format($result['refund_amount'], 0, ',', '.') . ' dikembalikan ke Customer.';
         }
 
         return response()->json([
@@ -566,9 +545,8 @@ class PartnerOrderController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Batalkan karena kendala (saat on_the_way atau partner_arrived)
-    // -------------------------------------------------------------------------
+
     public function cancelByPartner(Request $request, string $code, OrderStateService $stateService): JsonResponse
     {
         $validated = $request->validate([
@@ -583,7 +561,11 @@ class PartnerOrderController extends Controller
         }
 
         $order = $stateService->transition(
-            $order, 'cancelled', $request->user()->id, 'partner_obstacle', $validated['reason_text']
+            $order,
+            'cancelled',
+            $request->user()->id,
+            'partner_obstacle',
+            $validated['reason_text']
         );
 
         if ($order->needsRefund()) {
@@ -593,9 +575,7 @@ class PartnerOrderController extends Controller
         return response()->json(['message' => 'Pesanan dibatalkan. DP Customer akan dikembalikan.']);
     }
 
-    // -------------------------------------------------------------------------
     // Helpers
-    // -------------------------------------------------------------------------
 
     private function formatForPartner(Order $order, bool $showFullAddress, ?array $eta): array
     {
@@ -633,7 +613,6 @@ class PartnerOrderController extends Controller
                 'province_name' => $order->location_province_name,
                 'regency_name' => $order->location_regency_name,
             ],
-            // Email & nomor telepon Customer tidak pernah dikirim ke Mitra
             'customer' => [
                 'name' => $customer?->display_name ?? $customer?->name,
                 'photo_url' => $customer?->photoUrl(),
@@ -649,7 +628,6 @@ class PartnerOrderController extends Controller
             'eta_arrival_at' => $order->eta_arrival_at?->toISOString(),
             'eta_minutes_stored' => $order->eta_minutes,
             'flagged_for_review' => $order->flagged_for_review,
-            // partner_arrived fields
             'partner_arrived_at' => $order->partner_arrived_at?->toISOString(),
             'waiting_timeout_at' => $order->waiting_timeout_at?->toISOString(),
             'customer_at_location' => (bool) $order->customer_at_location,
@@ -712,7 +690,7 @@ class PartnerOrderController extends Controller
 
         $label = $minutes < 60
             ? "sekitar {$minutes} menit"
-            : 'sekitar '.floor($minutes / 60).' jam '.($minutes % 60 > 0 ? ($minutes % 60).' menit' : '');
+            : 'sekitar ' . floor($minutes / 60) . ' jam ' . ($minutes % 60 > 0 ? ($minutes % 60) . ' menit' : '');
 
         return [
             'minutes' => $minutes,
@@ -723,9 +701,7 @@ class PartnerOrderController extends Controller
         ];
     }
 
-    // -------------------------------------------------------------------------
     // Buka / temukan percakapan dengan Customer terkait order
-    // -------------------------------------------------------------------------
 
     /**
      * Mitra membuka percakapan dengan Customer dari halaman detail order.
@@ -746,7 +722,6 @@ class PartnerOrderController extends Controller
             return response()->json(['message' => 'Data Customer tidak ditemukan.'], 422);
         }
 
-        // Cari percakapan yang sudah ada (keunikan: customer_id + partner_id)
         $conversation = Conversation::with(['customer.profile', 'partner.profile', 'service.serviceType'])
             ->where('customer_id', $customer->id)
             ->where('partner_id', $partner->id)
@@ -787,7 +762,7 @@ class PartnerOrderController extends Controller
             ['order_id' => $order->id],
             [
                 'payment_id' => $payment->id,
-                'idempotency_key' => 'refund_'.$order->code.'_'.Str::random(8),
+                'idempotency_key' => 'refund_' . $order->code . '_' . Str::random(8),
                 'amount' => $order->dp_amount,
                 'reason' => $reason,
                 'status' => 'pending',

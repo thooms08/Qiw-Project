@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDownToLine,
   ClipboardList,
@@ -15,28 +15,38 @@ import {
   UserCheck,
   Users,
   X,
-} from 'lucide-react';
-import { useAuth } from '../auth/AuthContext';
-import ConfirmActionDialog from './components/ConfirmActionDialog';
-import { getAdminDashboardRequest } from './api';
-import { getEcho } from '../../lib/echo';
+} from "lucide-react";
+import { useAuth } from "../auth/AuthContext";
+import ConfirmActionDialog from "./components/ConfirmActionDialog";
+import { getAdminDashboardRequest } from "./api";
+import { getEcho } from "../../lib/echo";
 
 export const ADMIN_NAV_ITEMS = [
-  { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/admin/verifikasi-mitra', label: 'Verifikasi Mitra', icon: UserCheck },
-  { to: '/admin/bukti-tambahan', label: 'Bukti Tambahan', icon: FileCheck2 },
-  { to: '/admin/ubah-alamat', label: 'Ubah Alamat Mitra', icon: MapPin },
-  { to: '/admin/pengguna', label: 'Kelola Pengguna', icon: Users },
-  { to: '/admin/order', label: 'Pemantauan Order', icon: ClipboardList },
-  { to: '/admin/refund', label: 'Refund Manual', icon: RefreshCcw, countKey: 'refunds' },
-  { to: '/admin/penarikan', label: 'Persetujuan Penarikan', icon: ArrowDownToLine, countKey: 'withdrawals' },
-  { to: '/admin/pengaturan', label: 'Pengaturan Sistem', icon: Settings2 },
-  { to: '/admin/audit', label: 'Jejak Audit', icon: History },
+  { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
+  { to: "/admin/verifikasi-mitra", label: "Verifikasi Mitra", icon: UserCheck },
+  { to: "/admin/bukti-tambahan", label: "Bukti Tambahan", icon: FileCheck2 },
+  { to: "/admin/ubah-alamat", label: "Ubah Alamat Mitra", icon: MapPin },
+  { to: "/admin/pengguna", label: "Kelola Pengguna", icon: Users },
+  { to: "/admin/order", label: "Pemantauan Order", icon: ClipboardList },
+  {
+    to: "/admin/refund",
+    label: "Refund Manual",
+    icon: RefreshCcw,
+    countKey: "refunds",
+  },
+  {
+    to: "/admin/penarikan",
+    label: "Persetujuan Penarikan",
+    icon: ArrowDownToLine,
+    countKey: "withdrawals",
+  },
+  { to: "/admin/pengaturan", label: "Pengaturan Sistem", icon: Settings2 },
+  { to: "/admin/audit", label: "Jejak Audit", icon: History },
 ];
 
 function AdminNavItemContent({ item, pendingCounts }) {
   const Icon = item.icon;
-  const count = item.countKey ? pendingCounts?.[item.countKey] ?? 0 : 0;
+  const count = item.countKey ? (pendingCounts?.[item.countKey] ?? 0) : 0;
 
   return (
     <>
@@ -47,7 +57,7 @@ function AdminNavItemContent({ item, pendingCounts }) {
           aria-label={`${count} pengajuan menunggu`}
           className="inline-flex min-w-5 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white"
         >
-          {count > 99 ? '99+' : count}
+          {count > 99 ? "99+" : count}
         </span>
       )}
     </>
@@ -63,20 +73,24 @@ export default function AdminLayout() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pendingCounts, setPendingCounts] = useState(null);
-  const [pendingCountsError, setPendingCountsError] = useState('');
+  const [pendingCountsError, setPendingCountsError] = useState("");
 
-  const refreshPendingCounts = useCallback(() => getAdminDashboardRequest()
-    .then((summary) => {
-      setPendingCounts({
-        refunds: Number(summary.pending_manual_refunds_count ?? 0),
-        withdrawals: Number(summary.pending_withdrawals_count ?? 0),
-      });
-      setPendingCountsError('');
-    })
-    .catch((error) => {
-      console.error('Gagal memuat indikator antrean Admin.', error);
-      setPendingCountsError('Angka antrean belum dapat dimuat.');
-    }), []);
+  const refreshPendingCounts = useCallback(
+    () =>
+      getAdminDashboardRequest()
+        .then((summary) => {
+          setPendingCounts({
+            refunds: Number(summary.pending_manual_refunds_count ?? 0),
+            withdrawals: Number(summary.pending_withdrawals_count ?? 0),
+          });
+          setPendingCountsError("");
+        })
+        .catch((error) => {
+          console.error("Gagal memuat indikator antrean Admin.", error);
+          setPendingCountsError("Angka antrean belum dapat dimuat.");
+        }),
+    [],
+  );
 
   useEffect(() => {
     refreshPendingCounts();
@@ -88,25 +102,31 @@ export default function AdminLayout() {
     const echo = getEcho();
     const channel = echo.private(`user.${user.id}`);
     const onPendingRequest = (notification) => {
-      if (['refund_manual_pending', 'withdrawal_submitted'].includes(notification.type)) {
+      if (
+        ["refund_manual_pending", "withdrawal_submitted"].includes(
+          notification.type,
+        )
+      ) {
         refreshPendingCounts();
       }
     };
-    channel.listen('.UserNotificationCreated', onPendingRequest);
+    channel.listen(".UserNotificationCreated", onPendingRequest);
 
     const connection = echo.connector?.pusher?.connection;
     const onConnected = () => refreshPendingCounts();
-    connection?.bind('connected', onConnected);
+    connection?.bind("connected", onConnected);
 
     return () => {
       window.clearInterval(timer);
-      channel.stopListening('.UserNotificationCreated', onPendingRequest);
-      connection?.unbind('connected', onConnected);
+      channel.stopListening(".UserNotificationCreated", onPendingRequest);
+      connection?.unbind("connected", onConnected);
     };
   }, [refreshPendingCounts, user?.id]);
 
   const currentNav = ADMIN_NAV_ITEMS.find((item) =>
-    item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
+    item.end
+      ? location.pathname === item.to
+      : location.pathname.startsWith(item.to),
   );
 
   const handleConfirmLogout = async () => {
@@ -114,7 +134,7 @@ export default function AdminLayout() {
     try {
       await logout();
       setLogoutOpen(false);
-      navigate('/login', { replace: true });
+      navigate("/login", { replace: true });
     } finally {
       setLoggingOut(false);
     }
@@ -122,21 +142,29 @@ export default function AdminLayout() {
 
   return (
     <div className="flex min-h-dvh bg-surface lg:h-dvh lg:overflow-hidden">
-      {/* Sidebar desktop: tetap diam di tempat (height penuh + scroll sendiri di nav — Butir 13) */}
+      {/* Sidebar desktop: tetap diam di tempat (height penuh + scroll sendiri di nav) */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-line bg-canvas lg:flex lg:h-dvh">
         <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-line px-4">
           <span className="flex h-8 w-8 items-center justify-center rounded-btn bg-brand text-sm font-extrabold text-white">
             Q
           </span>
           <div>
-            <p className="text-sm font-extrabold tracking-tight text-ink-900">QIW Admin</p>
+            <p className="text-sm font-extrabold tracking-tight text-ink-900">
+              QIW Admin
+            </p>
             <p className="text-xs font-medium text-ink-500">Panel Internal</p>
           </div>
         </div>
 
-        <nav aria-label="Navigasi panel admin" className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2.5">
+        <nav
+          aria-label="Navigasi panel admin"
+          className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2.5"
+        >
           {pendingCountsError && (
-            <p role="status" className="px-3 py-2 text-[10px] font-medium text-danger">
+            <p
+              role="status"
+              className="px-3 py-2 text-[10px] font-medium text-danger"
+            >
               {pendingCountsError}
             </p>
           )}
@@ -148,14 +176,17 @@ export default function AdminLayout() {
                 end={item.end}
                 className={({ isActive }) =>
                   [
-                    'flex items-center gap-2.5 rounded-btn px-3 py-2.5 text-xs font-semibold transition-colors',
+                    "flex items-center gap-2.5 rounded-btn px-3 py-2.5 text-xs font-semibold transition-colors",
                     isActive
-                      ? 'bg-link-light text-link-dark'
-                      : 'text-ink-700 hover:bg-surface hover:text-ink-900',
-                  ].join(' ')
+                      ? "bg-link-light text-link-dark"
+                      : "text-ink-700 hover:bg-surface hover:text-ink-900",
+                  ].join(" ")
                 }
               >
-                <AdminNavItemContent item={item} pendingCounts={pendingCounts} />
+                <AdminNavItemContent
+                  item={item}
+                  pendingCounts={pendingCounts}
+                />
               </NavLink>
             );
           })}
@@ -167,7 +198,9 @@ export default function AdminLayout() {
               <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-xs font-bold text-ink-900">{user?.name ?? 'Admin'}</p>
+              <p className="truncate text-xs font-bold text-ink-900">
+                {user?.name ?? "Admin"}
+              </p>
               <p className="text-[10px] text-ink-500">Administrator</p>
             </div>
           </div>
@@ -182,9 +215,8 @@ export default function AdminLayout() {
         </div>
       </aside>
 
-      {/* Main content area — hanya area ini yang bergulir di desktop */}
+      {/* Main content area - hanya area ini yang bergulir di desktop */}
       <div className="flex min-w-0 flex-1 flex-col lg:h-dvh lg:overflow-y-auto">
-        {/* Top bar sticky (mobile, tablet, dan desktop) */}
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between border-b border-line bg-canvas/90 px-4 backdrop-blur-md lg:px-8">
           <div className="flex items-center gap-2.5">
             <button
@@ -199,13 +231,13 @@ export default function AdminLayout() {
               Q
             </span>
             <span className="text-sm font-extrabold tracking-tight text-ink-900">
-              {currentNav?.label ?? 'QIW Admin'}
+              {currentNav?.label ?? "QIW Admin"}
             </span>
           </div>
 
           <div className="flex items-center gap-2">
             <span className="hidden rounded-full bg-surface px-3 py-1 text-xs font-semibold text-ink-700 sm:inline-flex">
-              {user?.name ?? 'Admin'}
+              {user?.name ?? "Admin"}
             </span>
             <button
               type="button"
@@ -238,9 +270,9 @@ export default function AdminLayout() {
                 end={item.end}
                 className={({ isActive }) =>
                   [
-                    'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-btn py-1 text-[10px] font-semibold transition-colors',
-                    isActive ? 'text-link' : 'text-ink-500 hover:text-ink-900',
-                  ].join(' ')
+                    "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-btn py-1 text-[10px] font-semibold transition-colors",
+                    isActive ? "text-link" : "text-ink-500 hover:text-ink-900",
+                  ].join(" ")
                 }
               >
                 <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
@@ -269,7 +301,9 @@ export default function AdminLayout() {
                 <span className="flex h-8 w-8 items-center justify-center rounded-btn bg-brand text-sm font-extrabold text-white">
                   Q
                 </span>
-                <span className="text-sm font-extrabold text-ink-900">QIW Admin</span>
+                <span className="text-sm font-extrabold text-ink-900">
+                  QIW Admin
+                </span>
               </div>
               <button
                 type="button"
@@ -282,7 +316,10 @@ export default function AdminLayout() {
             </div>
             <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-3">
               {pendingCountsError && (
-                <p role="status" className="px-3 py-2 text-xs font-medium text-danger">
+                <p
+                  role="status"
+                  className="px-3 py-2 text-xs font-medium text-danger"
+                >
                   {pendingCountsError}
                 </p>
               )}
@@ -295,14 +332,17 @@ export default function AdminLayout() {
                     onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>
                       [
-                        'flex items-center gap-2.5 rounded-btn px-3 py-2.5 text-sm font-semibold transition-colors',
+                        "flex items-center gap-2.5 rounded-btn px-3 py-2.5 text-sm font-semibold transition-colors",
                         isActive
-                          ? 'bg-link-light text-link-dark'
-                          : 'text-ink-700 hover:bg-surface hover:text-ink-900',
-                      ].join(' ')
+                          ? "bg-link-light text-link-dark"
+                          : "text-ink-700 hover:bg-surface hover:text-ink-900",
+                      ].join(" ")
                     }
                   >
-                    <AdminNavItemContent item={item} pendingCounts={pendingCounts} />
+                    <AdminNavItemContent
+                      item={item}
+                      pendingCounts={pendingCounts}
+                    />
                   </NavLink>
                 );
               })}
@@ -324,7 +364,7 @@ export default function AdminLayout() {
         </div>
       )}
 
-      {/* Dialog konfirmasi logout Admin (Butir 15) */}
+      {/* Dialog konfirmasi logout Admin */}
       <ConfirmActionDialog
         open={logoutOpen}
         onClose={() => !loggingOut && setLogoutOpen(false)}

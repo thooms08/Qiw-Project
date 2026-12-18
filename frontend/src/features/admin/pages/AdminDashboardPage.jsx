@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   ArrowRight,
   BadgeCheck,
@@ -10,23 +10,23 @@ import {
   RotateCcw,
   Users,
   Wallet,
-} from 'lucide-react';
-import { getAdminDashboardRequest } from '../api';
-import { formatRupiah } from '../../../lib/format';
-import Alert from '../../../components/ui/Alert';
-import Button from '../../../components/ui/Button';
+} from "lucide-react";
+import { getAdminDashboardRequest } from "../api";
+import { formatRupiah } from "../../../lib/format";
+import Alert from "../../../components/ui/Alert";
+import Button from "../../../components/ui/Button";
 
 export default function AdminDashboardPage() {
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
   const load = useCallback(() => {
     setLoading(true);
-    setError('');
+    setError("");
     getAdminDashboardRequest()
       .then(setSummary)
-      .catch(() => setError('Gagal memuat ringkasan dashboard.'))
+      .catch(() => setError("Gagal memuat ringkasan dashboard."))
       .finally(() => setLoading(false));
   }, []);
 
@@ -37,63 +37,63 @@ export default function AdminDashboardPage() {
   const cards = summary
     ? [
         {
-          title: 'Pendaftaran Mitra menunggu',
+          title: "Pendaftaran Mitra menunggu",
           value: summary.pending_registrations_count,
-          to: '/admin/verifikasi-mitra?status=pending',
+          to: "/admin/verifikasi-mitra?status=pending",
           icon: Clock,
-          tint: 'bg-accent-light text-accent-dark',
+          tint: "bg-accent-light text-accent-dark",
           highlight: summary.pending_registrations_count > 0,
         },
         {
-          title: 'Bukti tambahan menunggu',
+          title: "Bukti tambahan menunggu",
           value: summary.pending_proofs_count,
-          to: '/admin/bukti-tambahan?status=pending',
+          to: "/admin/bukti-tambahan?status=pending",
           icon: FileCheck2,
-          tint: 'bg-link-light text-link-dark',
+          tint: "bg-link-light text-link-dark",
           highlight: summary.pending_proofs_count > 0,
         },
         {
-          title: 'Customer aktif',
+          title: "Customer aktif",
           value: summary.active_customers_count,
-          to: '/admin/pengguna?role=customer&status=active',
+          to: "/admin/pengguna?role=customer&status=active",
           icon: Users,
-          tint: 'bg-link-light text-link-dark',
+          tint: "bg-link-light text-link-dark",
         },
         {
-          title: 'Mitra aktif terverifikasi',
+          title: "Mitra aktif terverifikasi",
           value: summary.active_partners_count,
-          to: '/admin/pengguna?role=partner&status=active',
+          to: "/admin/pengguna?role=partner&status=active",
           icon: BadgeCheck,
-          tint: 'bg-green-50 text-success',
+          tint: "bg-green-50 text-success",
         },
         {
-          title: 'Order aktif berjalan',
+          title: "Order aktif berjalan",
           value: summary.active_orders_count,
-          to: '/admin/order',
+          to: "/admin/order",
           icon: Briefcase,
-          tint: 'bg-link-light text-link-dark',
+          tint: "bg-link-light text-link-dark",
         },
         {
-          title: 'Order selesai',
+          title: "Order selesai",
           value: summary.completed_orders_count,
-          to: '/admin/order?status=completed',
+          to: "/admin/order?status=completed",
           icon: CheckCircle2,
-          tint: 'bg-green-50 text-success',
+          tint: "bg-green-50 text-success",
         },
         {
-          title: 'Refund manual menunggu',
+          title: "Refund manual menunggu",
           value: summary.pending_manual_refunds_count,
-          to: '/admin/refund?status=manual',
+          to: "/admin/refund?status=manual",
           icon: RotateCcw,
-          tint: 'bg-brand-light text-danger',
+          tint: "bg-brand-light text-danger",
           highlight: summary.pending_manual_refunds_count > 0,
         },
         {
-          title: 'Total komisi tercatat',
+          title: "Total komisi tercatat",
           value: formatRupiah(summary.total_commission_amount),
-          to: '/admin/order?status=completed',
+          to: "/admin/order?status=completed",
           icon: Wallet,
-          tint: 'bg-accent-light text-accent-dark',
+          tint: "bg-accent-light text-accent-dark",
           isCurrency: true,
         },
       ]
@@ -106,7 +106,8 @@ export default function AdminDashboardPage() {
           Dashboard Admin
         </h1>
         <p className="mt-1 text-sm text-ink-500">
-          Pantau verifikasi Mitra, aktivitas pesanan, dan status pengembalian dana QIW.
+          Pantau verifikasi Mitra, aktivitas pesanan, dan status pengembalian
+          dana QIW.
         </p>
       </div>
 
@@ -134,18 +135,26 @@ export default function AdminDashboardPage() {
             const inner = (
               <div className="flex h-full flex-col justify-between gap-4 rounded-2xl bg-canvas p-5 shadow-sm transition-all">
                 <div className="flex items-start justify-between gap-3">
-                  <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${card.tint}`}>
+                  <span
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${card.tint}`}
+                  >
                     <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
                   </span>
                   {card.to && (
-                    <ArrowRight size={16} className="text-ink-400" aria-hidden="true" />
+                    <ArrowRight
+                      size={16}
+                      className="text-ink-400"
+                      aria-hidden="true"
+                    />
                   )}
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-ink-500">{card.title}</p>
+                  <p className="text-xs font-semibold text-ink-500">
+                    {card.title}
+                  </p>
                   <p
                     className={`mt-1 font-extrabold tracking-tight tabular-nums text-ink-900 ${
-                      card.isCurrency ? 'text-xl' : 'text-2xl'
+                      card.isCurrency ? "text-xl" : "text-2xl"
                     }`}
                   >
                     {card.value}

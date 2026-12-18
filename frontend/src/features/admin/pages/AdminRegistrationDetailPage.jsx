@@ -1,42 +1,44 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, CheckCircle2, XCircle } from "lucide-react";
 import {
   approveRegistrationRequest,
   getAdminRegistrationDetailRequest,
   rejectRegistrationRequest,
-} from '../api';
-import AdminMediaViewer from '../components/AdminMediaViewer';
-import AdminStatusBadge from '../components/AdminStatusBadge';
-import ConfirmActionDialog from '../components/ConfirmActionDialog';
-import Alert from '../../../components/ui/Alert';
-import Button from '../../../components/ui/Button';
-import { formatWibDateTime } from '../../../lib/format';
+} from "../api";
+import AdminMediaViewer from "../components/AdminMediaViewer";
+import AdminStatusBadge from "../components/AdminStatusBadge";
+import ConfirmActionDialog from "../components/ConfirmActionDialog";
+import Alert from "../../../components/ui/Alert";
+import Button from "../../../components/ui/Button";
+import { formatWibDateTime } from "../../../lib/format";
 
 const FILE_GROUPS = [
-  { key: 'ktp', title: 'Foto KTP' },
-  { key: 'selfie', title: 'Foto Wajah (Selfie)' },
-  { key: 'proof_photo', title: 'Foto Bukti Pekerjaan' },
-  { key: 'proof_video', title: 'Video Bukti Pekerjaan' },
-  { key: 'certificate', title: 'Sertifikasi Keahlian' },
+  { key: "ktp", title: "Foto KTP" },
+  { key: "selfie", title: "Foto Wajah (Selfie)" },
+  { key: "proof_photo", title: "Foto Bukti Pekerjaan" },
+  { key: "proof_video", title: "Video Bukti Pekerjaan" },
+  { key: "certificate", title: "Sertifikasi Keahlian" },
 ];
 
 function formatAddress(addr) {
-  if (!addr) return '-';
-  return [
-    addr.address_detail,
-    addr.village_name,
-    addr.district_name,
-    addr.regency_name,
-    addr.province_name,
-    addr.postal_code,
-  ]
-    .filter(Boolean)
-    .join(', ') || '-';
+  if (!addr) return "-";
+  return (
+    [
+      addr.address_detail,
+      addr.village_name,
+      addr.district_name,
+      addr.regency_name,
+      addr.province_name,
+      addr.postal_code,
+    ]
+      .filter(Boolean)
+      .join(", ") || "-"
+  );
 }
 
 function formatBytes(bytes) {
-  if (!bytes) return '0 KB';
+  if (!bytes) return "0 KB";
   if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`;
   return `${Math.round(bytes / 1024)} KB`;
 }
@@ -47,20 +49,22 @@ export default function AdminRegistrationDetailPage() {
 
   const [reg, setReg] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
 
   const [approveOpen, setApproveOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [actionError, setActionError] = useState('');
+  const [actionError, setActionError] = useState("");
 
   const load = useCallback(() => {
     setLoading(true);
-    setError('');
+    setError("");
     getAdminRegistrationDetailRequest(id)
       .then(setReg)
-      .catch(() => setError('Detail pendaftaran tidak ditemukan atau gagal dimuat.'))
+      .catch(() =>
+        setError("Detail pendaftaran tidak ditemukan atau gagal dimuat."),
+      )
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -70,14 +74,16 @@ export default function AdminRegistrationDetailPage() {
 
   const handleApprove = async () => {
     setSubmitting(true);
-    setActionError('');
+    setActionError("");
     try {
       const res = await approveRegistrationRequest(id);
       setApproveOpen(false);
-      setToast(res.message ?? 'Pendaftaran Mitra disetujui.');
+      setToast(res.message ?? "Pendaftaran Mitra disetujui.");
       load();
     } catch (err) {
-      setActionError(err.response?.data?.message ?? 'Gagal menyetujui pendaftaran.');
+      setActionError(
+        err.response?.data?.message ?? "Gagal menyetujui pendaftaran.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -85,17 +91,17 @@ export default function AdminRegistrationDetailPage() {
 
   const handleReject = async (reason) => {
     setSubmitting(true);
-    setActionError('');
+    setActionError("");
     try {
       const res = await rejectRegistrationRequest(id, reason);
       setRejectOpen(false);
-      setToast(res.message ?? 'Pendaftaran Mitra ditolak.');
+      setToast(res.message ?? "Pendaftaran Mitra ditolak.");
       load();
     } catch (err) {
       const serverMsg =
         err.response?.data?.errors?.reason?.[0] ??
         err.response?.data?.message ??
-        'Gagal menolak pendaftaran.';
+        "Gagal menolak pendaftaran.";
       setActionError(serverMsg);
     } finally {
       setSubmitting(false);
@@ -115,15 +121,19 @@ export default function AdminRegistrationDetailPage() {
   if (error || !reg) {
     return (
       <div className="flex flex-col gap-4">
-        <Button variant="ghost" onClick={() => navigate('/admin/verifikasi-mitra')} className="self-start px-0">
+        <Button
+          variant="ghost"
+          onClick={() => navigate("/admin/verifikasi-mitra")}
+          className="self-start px-0"
+        >
           <ArrowLeft size={18} /> Kembali ke daftar
         </Button>
-        <Alert variant="error">{error || 'Data tidak tersedia.'}</Alert>
+        <Alert variant="error">{error || "Data tidak tersedia."}</Alert>
       </div>
     );
   }
 
-  const isPending = reg.status === 'pending';
+  const isPending = reg.status === "pending";
 
   return (
     <div className="flex flex-col gap-6 pb-8">
@@ -132,7 +142,7 @@ export default function AdminRegistrationDetailPage() {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate('/admin/verifikasi-mitra')}
+            onClick={() => navigate("/admin/verifikasi-mitra")}
             aria-label="Kembali ke daftar pendaftaran"
             className="flex h-10 w-10 items-center justify-center rounded-full bg-canvas text-ink-700 shadow-sm hover:bg-line active:scale-95"
           >
@@ -156,7 +166,7 @@ export default function AdminRegistrationDetailPage() {
             <Button
               variant="destructive"
               onClick={() => {
-                setActionError('');
+                setActionError("");
                 setRejectOpen(true);
               }}
             >
@@ -166,7 +176,7 @@ export default function AdminRegistrationDetailPage() {
               variant="primary"
               disabled={!reg.checklist?.all_met}
               onClick={() => {
-                setActionError('');
+                setActionError("");
                 setApproveOpen(true);
               }}
             >
@@ -178,16 +188,17 @@ export default function AdminRegistrationDetailPage() {
 
       {toast && <Alert variant="success">{toast}</Alert>}
 
-      {reg.status === 'rejected' && reg.rejection_reason && (
-        <Alert variant="error">
-          Alasan penolakan: {reg.rejection_reason}
-        </Alert>
+      {reg.status === "rejected" && reg.rejection_reason && (
+        <Alert variant="error">Alasan penolakan: {reg.rejection_reason}</Alert>
       )}
 
       {reg.reviewed_at && (
         <div className="rounded-2xl bg-canvas p-4 text-sm text-ink-700 shadow-sm">
-          Ditinjau pada <span className="font-semibold text-ink-900">{formatWibDateTime(reg.reviewed_at)}</span>
-          {reg.reviewed_by_name ? ` oleh ${reg.reviewed_by_name}` : ''}.
+          Ditinjau pada{" "}
+          <span className="font-semibold text-ink-900">
+            {formatWibDateTime(reg.reviewed_at)}
+          </span>
+          {reg.reviewed_by_name ? ` oleh ${reg.reviewed_by_name}` : ""}.
         </div>
       )}
 
@@ -200,30 +211,50 @@ export default function AdminRegistrationDetailPage() {
             </h2>
             <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-xs font-semibold text-ink-500">Nama Lengkap</dt>
-                <dd className="mt-0.5 font-semibold text-ink-900">{reg.full_name || '-'}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold text-ink-500">NIK Lengkap</dt>
-                <dd className="mt-0.5 font-mono font-bold text-ink-900">{reg.nik || '-'}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold text-ink-500">Tempat, Tanggal Lahir</dt>
-                <dd className="mt-0.5 text-ink-900">
-                  {[reg.birth_place, reg.birth_date].filter(Boolean).join(', ') || '-'}
+                <dt className="text-xs font-semibold text-ink-500">
+                  Nama Lengkap
+                </dt>
+                <dd className="mt-0.5 font-semibold text-ink-900">
+                  {reg.full_name || "-"}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold text-ink-500">Jenis Kelamin</dt>
+                <dt className="text-xs font-semibold text-ink-500">
+                  NIK Lengkap
+                </dt>
+                <dd className="mt-0.5 font-mono font-bold text-ink-900">
+                  {reg.nik || "-"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold text-ink-500">
+                  Tempat, Tanggal Lahir
+                </dt>
                 <dd className="mt-0.5 text-ink-900">
-                  {reg.gender === 'L' ? 'Laki-laki' : reg.gender === 'P' ? 'Perempuan' : '-'}
+                  {[reg.birth_place, reg.birth_date]
+                    .filter(Boolean)
+                    .join(", ") || "-"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold text-ink-500">
+                  Jenis Kelamin
+                </dt>
+                <dd className="mt-0.5 text-ink-900">
+                  {reg.gender === "L"
+                    ? "Laki-laki"
+                    : reg.gender === "P"
+                      ? "Perempuan"
+                      : "-"}
                 </dd>
               </div>
               <div className="sm:col-span-2">
-                <dt className="text-xs font-semibold text-ink-500">Bidang Layanan & Tingkat</dt>
+                <dt className="text-xs font-semibold text-ink-500">
+                  Bidang Layanan & Tingkat
+                </dt>
                 <dd className="mt-1 flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-link-light px-2.5 py-1 text-xs font-semibold text-link-dark">
-                    Tingkat {reg.service_type?.risk_label ?? '-'}
+                    Tingkat {reg.service_type?.risk_label ?? "-"}
                   </span>
                   <span className="font-semibold text-ink-900">
                     {reg.service_type?.category_name} - {reg.service_type?.name}
@@ -239,13 +270,21 @@ export default function AdminRegistrationDetailPage() {
             </h2>
             <div className="mt-4 flex flex-col gap-4 text-sm">
               <div>
-                <p className="text-xs font-semibold text-ink-500">Alamat Sesuai KTP</p>
-                <p className="mt-1 leading-relaxed text-ink-900">{formatAddress(reg.ktp)}</p>
+                <p className="text-xs font-semibold text-ink-500">
+                  Alamat Sesuai KTP
+                </p>
+                <p className="mt-1 leading-relaxed text-ink-900">
+                  {formatAddress(reg.ktp)}
+                </p>
               </div>
               <div className="border-t border-line pt-4">
-                <p className="text-xs font-semibold text-ink-500">Alamat Domisili Saat Ini</p>
+                <p className="text-xs font-semibold text-ink-500">
+                  Alamat Domisili Saat Ini
+                </p>
                 <p className="mt-1 leading-relaxed text-ink-900">
-                  {reg.domicile_same_as_ktp ? 'Sama dengan alamat KTP' : formatAddress(reg.domicile)}
+                  {reg.domicile_same_as_ktp
+                    ? "Sama dengan alamat KTP"
+                    : formatAddress(reg.domicile)}
                 </p>
               </div>
             </div>
@@ -259,14 +298,16 @@ export default function AdminRegistrationDetailPage() {
               <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 {reg.physical_answers.map((item) => (
                   <div key={item.key} className="rounded-xl bg-surface p-3">
-                    <dt className="text-xs font-semibold text-ink-500">{item.label}</dt>
+                    <dt className="text-xs font-semibold text-ink-500">
+                      {item.label}
+                    </dt>
                     <dd className="mt-1 font-semibold text-ink-900">
-                      {typeof item.answer === 'boolean'
+                      {typeof item.answer === "boolean"
                         ? item.answer
-                          ? 'Ya'
-                          : 'Tidak'
-                        : String(item.answer ?? '-')}
-                      {item.unit ? ` ${item.unit}` : ''}
+                          ? "Ya"
+                          : "Tidak"
+                        : String(item.answer ?? "-")}
+                      {item.unit ? ` ${item.unit}` : ""}
                     </dd>
                   </div>
                 ))}
@@ -283,7 +324,7 @@ export default function AdminRegistrationDetailPage() {
                 Daftar Periksa Syarat
               </h2>
               <span className="rounded-full bg-link-light px-2.5 py-1 text-xs font-semibold text-link-dark">
-                {reg.checklist?.risk_label ?? '-'}
+                {reg.checklist?.risk_label ?? "-"}
               </span>
             </div>
 
@@ -292,17 +333,27 @@ export default function AdminRegistrationDetailPage() {
                 <div
                   key={item.key}
                   className={`flex items-start justify-between gap-3 rounded-xl p-3 ${
-                    item.met ? 'bg-green-50' : 'bg-brand-light'
+                    item.met ? "bg-green-50" : "bg-brand-light"
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
                     {item.met ? (
-                      <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
+                      <CheckCircle2
+                        size={18}
+                        className="mt-0.5 shrink-0 text-success"
+                        aria-hidden="true"
+                      />
                     ) : (
-                      <XCircle size={18} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
+                      <XCircle
+                        size={18}
+                        className="mt-0.5 shrink-0 text-danger"
+                        aria-hidden="true"
+                      />
                     )}
                     <div>
-                      <p className="text-sm font-semibold text-ink-900">{item.label}</p>
+                      <p className="text-sm font-semibold text-ink-900">
+                        {item.label}
+                      </p>
                       <p className="text-xs text-ink-600">
                         Terunggah: {item.actual} / min. {item.required}
                       </p>
@@ -314,7 +365,8 @@ export default function AdminRegistrationDetailPage() {
 
             {!reg.checklist?.all_met && isPending && (
               <p className="mt-3 text-xs font-medium text-danger">
-                Persyaratan minimum belum terpenuhi sehingga pendaftaran tidak dapat disetujui.
+                Persyaratan minimum belum terpenuhi sehingga pendaftaran tidak
+                dapat disetujui.
               </p>
             )}
           </section>
@@ -328,7 +380,9 @@ export default function AdminRegistrationDetailPage() {
         </h2>
         <div className="mt-4 flex flex-col gap-6">
           {FILE_GROUPS.map((group) => {
-            const groupFiles = (reg.files ?? []).filter((f) => f.kind === group.key);
+            const groupFiles = (reg.files ?? []).filter(
+              (f) => f.kind === group.key,
+            );
             if (groupFiles.length === 0) return null;
 
             return (
@@ -346,7 +400,9 @@ export default function AdminRegistrationDetailPage() {
                       />
                       <p className="text-xs text-ink-500">
                         {formatBytes(file.size)}
-                        {file.duration_seconds ? ` - Durasi ${file.duration_seconds} detik` : ''}
+                        {file.duration_seconds
+                          ? ` - Durasi ${file.duration_seconds} detik`
+                          : ""}
                       </p>
                     </div>
                   ))}

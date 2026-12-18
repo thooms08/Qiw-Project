@@ -1,5 +1,4 @@
-/**
- * Ikon QIW — stroke 2px, ukuran 20/24px.
+/*
  * Semua ikon mewarisi currentColor via stroke.
  */
 
@@ -15,9 +14,9 @@ function Icon({ size = 20, children, label, ...props }) {
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      role={label ? 'img' : 'presentation'}
+      role={label ? "img" : "presentation"}
       aria-label={label}
-      aria-hidden={label ? undefined : 'true'}
+      aria-hidden={label ? undefined : "true"}
       {...props}
     >
       {children}

@@ -29,13 +29,12 @@ class AuthPartnerController extends Controller
             'password.confirmed' => 'Konfirmasi password belum sama.',
         ]);
 
-        // Rate limit pembuatan akun per IP
-        if (RateLimiter::tooManyAttempts('register-ip:'.$request->ip(), 30)) {
+        if (RateLimiter::tooManyAttempts('register-ip:' . $request->ip(), 30)) {
             return response()->json([
                 'message' => 'Terlalu banyak percobaan pendaftaran. Tunggu sebentar lalu coba lagi.',
             ], 429);
         }
-        RateLimiter::hit('register-ip:'.$request->ip(), 300);
+        RateLimiter::hit('register-ip:' . $request->ip(), 300);
 
         $user = User::create([
             'name' => $validated['name'] ?? 'Mitra Baru',
@@ -45,17 +44,15 @@ class AuthPartnerController extends Controller
             'email_verified_at' => now(),
         ]);
 
-        // Profile mitra: status pending sejak awal (semua tingkat wajib verifikasi admin)
         PartnerProfile::create([
             'user_id' => $user->id,
             'verification_status' => 'pending',
         ]);
 
-        // NIK sementara: hash unik dari id (wajib diisi ulang di langkah 3)
         $registration = PartnerRegistration::create([
             'user_id' => $user->id,
-            'nik_encrypted' => PartnerRegistration::encryptNik('PENDING-'.$user->id),
-            'nik_hash' => PartnerRegistration::nikHash('PENDING-'.$user->id),
+            'nik_encrypted' => PartnerRegistration::encryptNik('PENDING-' . $user->id),
+            'nik_hash' => PartnerRegistration::nikHash('PENDING-' . $user->id),
             'full_name' => $validated['name'] ?? 'Mitra Baru',
             'current_step' => 3,
         ]);

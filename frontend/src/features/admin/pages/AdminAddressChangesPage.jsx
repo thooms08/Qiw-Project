@@ -1,29 +1,29 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { CheckCircle, Eye, MapPin, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { CheckCircle, Eye, MapPin, XCircle } from "lucide-react";
 import {
   approveAdminAddressChangeRequest,
   getAdminAddressChangeDetailRequest,
   getAdminAddressChangesRequest,
   rejectAdminAddressChangeRequest,
-} from '../api';
-import AdminStatusBadge from '../components/AdminStatusBadge';
-import ConfirmActionDialog from '../components/ConfirmActionDialog';
-import MapPicker from '../../../components/ui/MapPicker';
-import Alert from '../../../components/ui/Alert';
-import Button from '../../../components/ui/Button';
-import { formatWibDateTime } from '../../../lib/format';
+} from "../api";
+import AdminStatusBadge from "../components/AdminStatusBadge";
+import ConfirmActionDialog from "../components/ConfirmActionDialog";
+import MapPicker from "../../../components/ui/MapPicker";
+import Alert from "../../../components/ui/Alert";
+import Button from "../../../components/ui/Button";
+import { formatWibDateTime } from "../../../lib/format";
 
 const STATUS_TABS = [
-  { key: '', label: 'Semua' },
-  { key: 'pending', label: 'Menunggu' },
-  { key: 'approved', label: 'Disetujui' },
-  { key: 'rejected', label: 'Ditolak' },
-  { key: 'cancelled', label: 'Dibatalkan' },
+  { key: "", label: "Semua" },
+  { key: "pending", label: "Menunggu" },
+  { key: "approved", label: "Disetujui" },
+  { key: "rejected", label: "Ditolak" },
+  { key: "cancelled", label: "Dibatalkan" },
 ];
 
 function formatAddress(addr) {
-  if (!addr) return '-';
+  if (!addr) return "-";
   const parts = [
     addr.address_detail,
     addr.village_name,
@@ -31,40 +31,37 @@ function formatAddress(addr) {
     addr.regency_name,
     addr.province_name,
   ].filter(Boolean);
-  return parts.length ? parts.join(', ') : '-';
+  return parts.length ? parts.join(", ") : "-";
 }
 
-/**
- * Halaman Admin untuk meninjau pengajuan ubah alamat domisili Mitra (Butir 8).
- */
 export default function AdminAddressChangesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const status = searchParams.get('status') || '';
-  const q = searchParams.get('q') || '';
+  const status = searchParams.get("status") || "";
+  const q = searchParams.get("q") || "";
 
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [page, setPage] = useState(1);
 
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState('');
+  const [detailError, setDetailError] = useState("");
 
-  const [actionMode, setActionMode] = useState(null); // 'approve' | 'reject' | null
+  const [actionMode, setActionMode] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
-  const [actionError, setActionError] = useState('');
-  const [toast, setToast] = useState('');
+  const [actionError, setActionError] = useState("");
+  const [toast, setToast] = useState("");
 
   const showToast = (msg) => {
     setToast(msg);
-    window.setTimeout(() => setToast(''), 3500);
+    window.setTimeout(() => setToast(""), 3500);
   };
 
   const load = useCallback(() => {
     setLoading(true);
-    setError('');
+    setError("");
     getAdminAddressChangesRequest({
       status: status || undefined,
       q: q || undefined,
@@ -72,12 +69,16 @@ export default function AdminAddressChangesPage() {
       per_page: 15,
     })
       .then(setResult)
-      .catch(() => setError('Gagal memuat daftar pengajuan ubah alamat.'))
+      .catch(() => setError("Gagal memuat daftar pengajuan ubah alamat."))
       .finally(() => setLoading(false));
   }, [status, q, page]);
 
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => { setPage(1); }, [status, q]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  useEffect(() => {
+    setPage(1);
+  }, [status, q]);
 
   const setParam = (key, value) => {
     setSearchParams((prev) => {
@@ -91,12 +92,12 @@ export default function AdminAddressChangesPage() {
   const openDetail = async (id) => {
     setSelectedId(id);
     setDetail(null);
-    setDetailError('');
+    setDetailError("");
     setDetailLoading(true);
     try {
       setDetail(await getAdminAddressChangeDetailRequest(id));
     } catch {
-      setDetailError('Gagal memuat detail pengajuan.');
+      setDetailError("Gagal memuat detail pengajuan.");
     } finally {
       setDetailLoading(false);
     }
@@ -105,17 +106,20 @@ export default function AdminAddressChangesPage() {
   const handleConfirmAction = async (reason) => {
     if (!detail || actionLoading) return;
     setActionLoading(true);
-    setActionError('');
+    setActionError("");
     try {
-      const res = actionMode === 'approve'
-        ? await approveAdminAddressChangeRequest(detail.id)
-        : await rejectAdminAddressChangeRequest(detail.id, reason);
+      const res =
+        actionMode === "approve"
+          ? await approveAdminAddressChangeRequest(detail.id)
+          : await rejectAdminAddressChangeRequest(detail.id, reason);
       setDetail(res.request);
       setActionMode(null);
-      showToast(res.message ?? 'Keputusan berhasil disimpan.');
+      showToast(res.message ?? "Keputusan berhasil disimpan.");
       load();
     } catch (err) {
-      setActionError(err.response?.data?.message ?? 'Gagal memproses keputusan.');
+      setActionError(
+        err.response?.data?.message ?? "Gagal memproses keputusan.",
+      );
     } finally {
       setActionLoading(false);
     }
@@ -130,7 +134,8 @@ export default function AdminAddressChangesPage() {
           Pengajuan Ubah Alamat Mitra
         </h1>
         <p className="mt-1 text-sm text-ink-500">
-          Bandingkan alamat domisili lama dan baru sebelum menyetujui. Order yang sedang berjalan tidak berubah.
+          Bandingkan alamat domisili lama dan baru sebelum menyetujui. Order
+          yang sedang berjalan tidak berubah.
         </p>
       </div>
 
@@ -141,19 +146,23 @@ export default function AdminAddressChangesPage() {
         <div className="flex flex-wrap gap-1.5">
           {STATUS_TABS.map((tab) => {
             const active = status === tab.key;
-            const badge = tab.key === '' ? counts.all : counts[tab.key];
+            const badge = tab.key === "" ? counts.all : counts[tab.key];
             return (
               <button
-                key={tab.key || 'all'}
+                key={tab.key || "all"}
                 type="button"
-                onClick={() => setParam('status', tab.key)}
+                onClick={() => setParam("status", tab.key)}
                 className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors active:scale-95 ${
-                  active ? 'bg-ink-900 text-white' : 'bg-canvas text-ink-700 hover:bg-line'
+                  active
+                    ? "bg-ink-900 text-white"
+                    : "bg-canvas text-ink-700 hover:bg-line"
                 }`}
               >
                 <span>{tab.label}</span>
                 {badge !== undefined && (
-                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${active ? 'bg-white/20 text-white' : 'bg-surface text-ink-500'}`}>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${active ? "bg-white/20 text-white" : "bg-surface text-ink-500"}`}
+                  >
                     {badge}
                   </span>
                 )}
@@ -165,7 +174,7 @@ export default function AdminAddressChangesPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            setParam('q', new FormData(e.target).get('q'));
+            setParam("q", new FormData(e.target).get("q"));
           }}
           className="flex items-center gap-2"
         >
@@ -175,7 +184,13 @@ export default function AdminAddressChangesPage() {
             placeholder="Cari nama Mitra..."
             className="h-9 w-44 rounded-btn border border-line bg-canvas px-3 text-sm placeholder:text-ink-300 focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
           />
-          <Button type="submit" variant="secondary" className="h-9 px-3 text-xs">Cari</Button>
+          <Button
+            type="submit"
+            variant="secondary"
+            className="h-9 px-3 text-xs"
+          >
+            Cari
+          </Button>
         </form>
       </div>
 
@@ -208,8 +223,12 @@ export default function AdminAddressChangesPage() {
                 {result.data.map((item) => (
                   <tr key={item.id} className="hover:bg-surface">
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-ink-900">{item.partner?.name ?? '-'}</p>
-                      <p className="text-xs text-ink-500">{item.partner?.service_type ?? '-'}</p>
+                      <p className="font-semibold text-ink-900">
+                        {item.partner?.name ?? "-"}
+                      </p>
+                      <p className="text-xs text-ink-500">
+                        {item.partner?.service_type ?? "-"}
+                      </p>
                     </td>
                     <td className="max-w-[200px] truncate px-4 py-3 text-xs text-ink-600">
                       {formatAddress(item.old_address)}
@@ -244,8 +263,20 @@ export default function AdminAddressChangesPage() {
                 Halaman {result.meta.current_page} dari {result.meta.last_page}
               </span>
               <div className="flex gap-2">
-                <Button variant="secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Sebelumnya</Button>
-                <Button variant="secondary" disabled={page >= result.meta.last_page} onClick={() => setPage((p) => p + 1)}>Berikutnya</Button>
+                <Button
+                  variant="secondary"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => p - 1)}
+                >
+                  Sebelumnya
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={page >= result.meta.last_page}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Berikutnya
+                </Button>
               </div>
             </div>
           )}
@@ -267,10 +298,15 @@ export default function AdminAddressChangesPage() {
           >
             <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
               <div>
-                <h2 className="text-base font-extrabold text-ink-900">Detail Pengajuan Ubah Alamat</h2>
+                <h2 className="text-base font-extrabold text-ink-900">
+                  Detail Pengajuan Ubah Alamat
+                </h2>
                 {detail?.partner?.name && (
                   <p className="text-xs text-ink-500">
-                    {detail.partner.name} {detail.partner.username ? `(@${detail.partner.username})` : ''}
+                    {detail.partner.name}{" "}
+                    {detail.partner.username
+                      ? `(@${detail.partner.username})`
+                      : ""}
                   </p>
                 )}
               </div>
@@ -284,7 +320,9 @@ export default function AdminAddressChangesPage() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-5">
-              {detailLoading && <div className="h-64 animate-pulse rounded-2xl bg-surface" />}
+              {detailLoading && (
+                <div className="h-64 animate-pulse rounded-2xl bg-surface" />
+              )}
               {detailError && <Alert variant="error">{detailError}</Alert>}
               {detail && (
                 <div className="flex flex-col gap-5 text-sm">
@@ -309,26 +347,35 @@ export default function AdminAddressChangesPage() {
                     />
                   </div>
 
-                  {detail.status === 'rejected' && detail.rejection_reason && (
+                  {detail.status === "rejected" && detail.rejection_reason && (
                     <div className="rounded-2xl bg-brand-light p-3.5 text-sm">
-                      <p className="text-xs font-bold text-danger">Alasan Penolakan</p>
-                      <p className="mt-1 text-ink-900">{detail.rejection_reason}</p>
+                      <p className="text-xs font-bold text-danger">
+                        Alasan Penolakan
+                      </p>
+                      <p className="mt-1 text-ink-900">
+                        {detail.rejection_reason}
+                      </p>
                     </div>
                   )}
 
                   {detail.reviewed_at && (
                     <p className="text-xs text-ink-500">
-                      Ditinjau oleh <strong>{detail.reviewed_by_name ?? 'Admin'}</strong> pada {formatWibDateTime(detail.reviewed_at)}
+                      Ditinjau oleh{" "}
+                      <strong>{detail.reviewed_by_name ?? "Admin"}</strong> pada{" "}
+                      {formatWibDateTime(detail.reviewed_at)}
                     </p>
                   )}
 
-                  {detail.status === 'pending' && (
+                  {detail.status === "pending" && (
                     <div className="flex flex-col-reverse gap-2.5 border-t border-line pt-4 sm:flex-row sm:justify-end">
                       <Button
                         type="button"
                         variant="danger"
                         className="gap-1.5"
-                        onClick={() => { setActionError(''); setActionMode('reject'); }}
+                        onClick={() => {
+                          setActionError("");
+                          setActionMode("reject");
+                        }}
                       >
                         <XCircle size={16} strokeWidth={2} />
                         Tolak Pengajuan
@@ -337,7 +384,10 @@ export default function AdminAddressChangesPage() {
                         type="button"
                         variant="primary"
                         className="gap-1.5"
-                        onClick={() => { setActionError(''); setActionMode('approve'); }}
+                        onClick={() => {
+                          setActionError("");
+                          setActionMode("approve");
+                        }}
                       >
                         <CheckCircle size={16} strokeWidth={2} />
                         Setujui Perubahan
@@ -356,15 +406,21 @@ export default function AdminAddressChangesPage() {
         open={actionMode !== null}
         onClose={() => !actionLoading && setActionMode(null)}
         onConfirm={handleConfirmAction}
-        title={actionMode === 'approve' ? 'Setujui perubahan alamat?' : 'Tolak pengajuan ubah alamat?'}
-        description={
-          actionMode === 'approve'
-            ? 'Alamat domisili dan koordinat Mitra akan segera diperbarui. Order yang sedang berjalan tidak akan berubah.'
-            : 'Tuliskan alasan penolakan yang jelas agar Mitra mengetahui hal yang perlu diperbaiki.'
+        title={
+          actionMode === "approve"
+            ? "Setujui perubahan alamat?"
+            : "Tolak pengajuan ubah alamat?"
         }
-        confirmLabel={actionMode === 'approve' ? 'Ya, setujui' : 'Tolak pengajuan'}
-        confirmVariant={actionMode === 'approve' ? 'primary' : 'danger'}
-        requireReason={actionMode === 'reject'}
+        description={
+          actionMode === "approve"
+            ? "Alamat domisili dan koordinat Mitra akan segera diperbarui. Order yang sedang berjalan tidak akan berubah."
+            : "Tuliskan alasan penolakan yang jelas agar Mitra mengetahui hal yang perlu diperbaiki."
+        }
+        confirmLabel={
+          actionMode === "approve" ? "Ya, setujui" : "Tolak pengajuan"
+        }
+        confirmVariant={actionMode === "approve" ? "primary" : "danger"}
+        requireReason={actionMode === "reject"}
         reasonLabel="Alasan penolakan"
         reasonPlaceholder="Contoh: Titik koordinat peta tidak sesuai dengan alamat kelurahan yang diisi..."
         loading={actionLoading}
@@ -372,7 +428,10 @@ export default function AdminAddressChangesPage() {
       />
 
       {toast && (
-        <div role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink-900 px-5 py-3 text-sm font-medium text-white shadow-float">
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink-900 px-5 py-3 text-sm font-medium text-white shadow-float"
+        >
           {toast}
         </div>
       )}
@@ -386,7 +445,9 @@ function AddressCompareCard({ title, badgeClass, address }) {
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
       <div className="flex items-center gap-2">
-        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${badgeClass}`}>
+        <span
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${badgeClass}`}
+        >
           <MapPin size={12} strokeWidth={2} aria-hidden="true" />
           {title}
         </span>
@@ -395,10 +456,15 @@ function AddressCompareCard({ title, badgeClass, address }) {
       <div className="text-sm">
         <p className="font-semibold text-ink-900">{formatAddress(address)}</p>
         {address?.postal_code && (
-          <p className="mt-1 text-xs text-ink-500">Kode pos: {address.postal_code}</p>
+          <p className="mt-1 text-xs text-ink-500">
+            Kode pos: {address.postal_code}
+          </p>
         )}
         <p className="mt-1 text-xs tabular-nums text-ink-500">
-          Koordinat: {hasCoords ? `${Number(address.latitude).toFixed(5)}, ${Number(address.longitude).toFixed(5)}` : 'Belum tersedia'}
+          Koordinat:{" "}
+          {hasCoords
+            ? `${Number(address.latitude).toFixed(5)}, ${Number(address.longitude).toFixed(5)}`
+            : "Belum tersedia"}
         </p>
       </div>
 

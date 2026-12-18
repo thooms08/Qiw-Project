@@ -9,7 +9,6 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/** Broadcast ke kedua peserta saat status order berubah. */
 class OrderStatusChanged implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
@@ -19,8 +18,8 @@ class OrderStatusChanged implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('user.'.$this->order->customer_id),
-            new PrivateChannel('user.'.$this->order->partner_id),
+            new PrivateChannel('user.' . $this->order->customer_id),
+            new PrivateChannel('user.' . $this->order->partner_id),
         ];
     }
 

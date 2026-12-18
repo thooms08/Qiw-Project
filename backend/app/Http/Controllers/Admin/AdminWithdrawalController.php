@@ -43,7 +43,7 @@ class AdminWithdrawalController extends Controller
         }
 
         if (isset($validated['flagged'])) {
-            $query->whereHas('bankAccount', fn ($q) => $q->where('name_mismatch_flagged', (bool) $validated['flagged']));
+            $query->whereHas('bankAccount', fn($q) => $q->where('name_mismatch_flagged', (bool) $validated['flagged']));
         }
 
         $query->latest('id');
@@ -60,7 +60,7 @@ class AdminWithdrawalController extends Controller
         ];
 
         return response()->json([
-            'data' => collect($paginated->items())->map(fn (Withdrawal $w): array => $this->formatWithdrawal($w))->values(),
+            'data' => collect($paginated->items())->map(fn(Withdrawal $w): array => $this->formatWithdrawal($w))->values(),
             'meta' => [
                 'current_page' => $paginated->currentPage(),
                 'last_page' => $paginated->lastPage(),
@@ -152,7 +152,7 @@ class AdminWithdrawalController extends Controller
                 type: 'withdrawal',
                 amount: 0,
                 description: "Penarikan berhasil ({$withdrawal->reference_id})",
-                idempotencyKey: 'done_'.$withdrawal->idempotency_key,
+                idempotencyKey: 'done_' . $withdrawal->idempotency_key,
             );
 
             return ['withdrawal' => $withdrawal->fresh(['partner'])];
@@ -216,7 +216,7 @@ class AdminWithdrawalController extends Controller
                 type: 'withdrawal_reversal',
                 amount: $withdrawal->amount,
                 description: "Pembalikan penarikan ditolak Admin ({$withdrawal->reference_id})",
-                idempotencyKey: 'reject_'.$withdrawal->idempotency_key,
+                idempotencyKey: 'reject_' . $withdrawal->idempotency_key,
             );
 
             return ['withdrawal' => $withdrawal->fresh(['partner']), 'reason' => $reason];

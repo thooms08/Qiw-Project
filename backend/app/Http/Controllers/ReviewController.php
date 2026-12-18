@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Ulasan Customer setelah order selesai.
- *
  * Aturan:
  * - Hanya Customer pemilik order yang boleh mengulas.
  * - Order harus berstatus 'completed'.
@@ -84,14 +83,13 @@ class ReviewController extends Controller
 
         RateLimiter::hit($throttleKey, 600);
 
-        // Notifikasi ke Mitra (hanya bila kelas UserNotification tersedia)
         if ($order->partner_id && class_exists(UserNotification::class)) {
             try {
                 UserNotification::sendTo(
                     userId: $order->partner_id,
                     type: 'review_received',
                     title: 'Ulasan baru diterima',
-                    message: 'Customer memberikan '.str_repeat('★', $validated['rating']).' untuk layanan kamu.',
+                    message: 'Customer memberikan ' . str_repeat('★', $validated['rating']) . ' untuk layanan kamu.',
                     data: ['order_code' => $order->code, 'rating' => $validated['rating']],
                 );
             } catch (\Throwable) {
@@ -146,17 +144,14 @@ class ReviewController extends Controller
             return response()->json(['message' => 'Kamu tidak dapat menghapus ulasan ini.'], 403);
         }
 
-        $review->delete(); // soft delete
-
+        $review->delete();
         $service = Service::find($review->service_id);
         $service?->refreshRatingAggregates();
 
         return response()->json(['message' => 'Ulasan berhasil dihapus.']);
     }
 
-    // -------------------------------------------------------------------------
     // Helpers
-    // -------------------------------------------------------------------------
 
     private function canReview(Order $order, int $userId): bool
     {

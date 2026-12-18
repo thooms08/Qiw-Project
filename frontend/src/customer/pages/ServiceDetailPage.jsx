@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   BadgeCheck,
   CalendarClock,
@@ -18,31 +18,37 @@ import {
   ShieldCheck,
   Star,
   X,
-} from 'lucide-react';
-import { getServiceRequest, getReviewsRequest } from '../../features/catalog/api';
-import { sendTextRequest, startConversationRequest } from '../../features/chat/api';
-import { useAuth } from '../../features/auth/AuthContext';
-import { useGeolocation } from '../../hooks/useGeolocation';
-import ServiceImage from '../../features/catalog/components/ServiceImage';
-import StarRating from '../../features/catalog/components/StarRating';
-import VerifiedBadge from '../../features/catalog/components/VerifiedBadge';
-import { DetailSkeleton } from '../../features/catalog/components/Skeletons';
-import EmptyState from '../../features/catalog/components/EmptyState';
-import BottomSheet from '../../components/ui/BottomSheet';
-import { formatRupiah, UNIT_LABELS, formatDistance } from '../../lib/format';
+} from "lucide-react";
+import {
+  getServiceRequest,
+  getReviewsRequest,
+} from "../../features/catalog/api";
+import {
+  sendTextRequest,
+  startConversationRequest,
+} from "../../features/chat/api";
+import { useAuth } from "../../features/auth/AuthContext";
+import { useGeolocation } from "../../hooks/useGeolocation";
+import ServiceImage from "../../features/catalog/components/ServiceImage";
+import StarRating from "../../features/catalog/components/StarRating";
+import VerifiedBadge from "../../features/catalog/components/VerifiedBadge";
+import { DetailSkeleton } from "../../features/catalog/components/Skeletons";
+import EmptyState from "../../features/catalog/components/EmptyState";
+import BottomSheet from "../../components/ui/BottomSheet";
+import { formatRupiah, UNIT_LABELS, formatDistance } from "../../lib/format";
 
 const REVIEW_PREVIEW_COUNT = 3;
 
 const POLICIES = [
   {
     icon: ShieldCheck,
-    title: 'Biaya tambahan wajib disetujui lewat aplikasi',
-    body: 'Mitra tidak boleh menagih biaya tambahan di luar aplikasi tanpa persetujuanmu. Semua perubahan biaya muncul sebagai penawaran yang bisa kamu terima atau tolak.',
+    title: "Biaya tambahan wajib disetujui lewat aplikasi",
+    body: "Mitra tidak boleh menagih biaya tambahan di luar aplikasi tanpa persetujuanmu. Semua perubahan biaya muncul sebagai penawaran yang bisa kamu terima atau tolak.",
   },
   {
     icon: CalendarClock,
-    title: 'Kebijakan pembatalan',
-    body: 'Pembatalan sebelum mitra mulai bekerja tidak dikenakan biaya. Setelah pekerjaan dimulai, biaya untuk durasi yang sudah berjalan tetap berlaku.',
+    title: "Kebijakan pembatalan",
+    body: "Pembatalan sebelum mitra mulai bekerja tidak dikenakan biaya. Setelah pekerjaan dimulai, biaya untuk durasi yang sudah berjalan tetap berlaku.",
   },
 ];
 
@@ -54,28 +60,28 @@ export default function ServiceDetailPage() {
   const reduceMotion = useReducedMotion();
 
   const [detail, setDetail] = useState(null);
-  const [status, setStatus] = useState('loading');
+  const [status, setStatus] = useState("loading");
   const [isOpeningChat, setIsOpeningChat] = useState(false);
 
   const [activePhoto, setActivePhoto] = useState(0);
 
   const [orderSheetOpen, setOrderSheetOpen] = useState(false);
-  const [orderNote, setOrderNote] = useState('');
+  const [orderNote, setOrderNote] = useState("");
   const [isSendingOrder, setIsSendingOrder] = useState(false);
 
   const [reviews, setReviews] = useState([]);
   const [reviewsMeta, setReviewsMeta] = useState(null);
   const [loadingReviews, setLoadingReviews] = useState(false);
   const [showAllReviews, setShowAllReviews] = useState(false);
-  const [viewer, setViewer] = useState(null); // { photos: string[], index: number }
+  const [viewer, setViewer] = useState(null);
   const [policyOpen, setPolicyOpen] = useState(false);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState("");
 
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
       if (!active) return;
-      setStatus('loading');
+      setStatus("loading");
       setActivePhoto(0);
       setShowAllReviews(false);
       setViewer(null);
@@ -83,7 +89,7 @@ export default function ServiceDetailPage() {
         .then((data) => {
           if (!active) return;
           setDetail(data);
-          setStatus('ready');
+          setStatus("ready");
           setReviews(data.reviews.list);
           setReviewsMeta({
             total: data.reviews.total,
@@ -93,8 +99,8 @@ export default function ServiceDetailPage() {
         })
         .catch((err) => {
           if (!active) return;
-          if (err.response?.status === 404) setStatus('notfound');
-          else setStatus('error');
+          if (err.response?.status === 404) setStatus("notfound");
+          else setStatus("error");
         });
     });
     return () => {
@@ -104,7 +110,7 @@ export default function ServiceDetailPage() {
 
   const service = detail?.service;
   const partner = detail?.partner;
-  const unit = service?.price.base_unit ?? 'hour';
+  const unit = service?.price.base_unit ?? "hour";
   const duration = Math.max(1, Number(service?.price.min_duration ?? 1));
 
   const estimate = useMemo(() => {
@@ -117,7 +123,10 @@ export default function ServiceDetailPage() {
     if (!service || loadingReviews) return;
     setLoadingReviews(true);
     try {
-      const data = await getReviewsRequest(service.slug, { skip: reviews.length, limit: 10 });
+      const data = await getReviewsRequest(service.slug, {
+        skip: reviews.length,
+        limit: 10,
+      });
       setReviews((prev) => [...prev, ...data.data]);
       setReviewsMeta((prev) => ({
         ...prev,
@@ -138,7 +147,7 @@ export default function ServiceDetailPage() {
 
   const showToast = (msg) => {
     setToast(msg);
-    window.setTimeout(() => setToast(''), 3000);
+    window.setTimeout(() => setToast(""), 3000);
   };
 
   const shareService = async () => {
@@ -156,11 +165,11 @@ export default function ServiceDetailPage() {
         await navigator.share(shareData);
       } else {
         await navigator.clipboard.writeText(url);
-        showToast('Tautan layanan berhasil disalin.');
+        showToast("Tautan layanan berhasil disalin.");
       }
     } catch (error) {
-      if (error.name !== 'AbortError') {
-        showToast('Tautan layanan gagal dibagikan.');
+      if (error.name !== "AbortError") {
+        showToast("Tautan layanan gagal dibagikan.");
       }
     }
   };
@@ -168,7 +177,7 @@ export default function ServiceDetailPage() {
   const openChat = async () => {
     if (!service || !detail?.partner?.id || isOpeningChat) return;
     if (!user) {
-      navigate('/login');
+      navigate("/login");
       return;
     }
     setIsOpeningChat(true);
@@ -179,7 +188,7 @@ export default function ServiceDetailPage() {
       });
       navigate(`/chat/${conversation.uuid}`);
     } catch {
-      showToast('Gagal membuka chat. Coba lagi sebentar.');
+      showToast("Gagal membuka chat. Coba lagi sebentar.");
     } finally {
       setIsOpeningChat(false);
     }
@@ -188,7 +197,7 @@ export default function ServiceDetailPage() {
   const submitOrderRequest = async () => {
     if (!service || !detail?.partner?.id || isSendingOrder) return;
     if (!user) {
-      navigate('/login');
+      navigate("/login");
       return;
     }
     setIsSendingOrder(true);
@@ -197,7 +206,7 @@ export default function ServiceDetailPage() {
         partner_id: detail.partner.id,
         service_id: service.id,
       });
-      const noteLine = orderNote.trim() ? `\nCatatan: ${orderNote.trim()}` : '';
+      const noteLine = orderNote.trim() ? `\nCatatan: ${orderNote.trim()}` : "";
       const message =
         `Halo ${partner.name}, saya ingin memesan layanan "${service.title}".\n` +
         `Durasi: ${duration} ${UNIT_LABELS[unit]}\n` +
@@ -208,13 +217,13 @@ export default function ServiceDetailPage() {
       setOrderSheetOpen(false);
       navigate(`/chat/${conversation.uuid}`);
     } catch {
-      showToast('Gagal mengirim permintaan pesanan. Coba lagi.');
+      showToast("Gagal mengirim permintaan pesanan. Coba lagi.");
     } finally {
       setIsSendingOrder(false);
     }
   };
 
-  if (status === 'loading') {
+  if (status === "loading") {
     return (
       <div className="mx-auto max-w-6xl px-0 pb-24 md:px-6 lg:px-8">
         <DetailSkeleton />
@@ -222,7 +231,7 @@ export default function ServiceDetailPage() {
     );
   }
 
-  if (status === 'notfound') {
+  if (status === "notfound") {
     return (
       <div className="mx-auto max-w-6xl px-4 py-12 md:px-6 lg:px-8">
         <EmptyState
@@ -241,7 +250,7 @@ export default function ServiceDetailPage() {
     );
   }
 
-  if (status === 'error' || !service || !partner) {
+  if (status === "error" || !service || !partner) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-12 md:px-6 lg:px-8">
         <EmptyState
@@ -265,15 +274,15 @@ export default function ServiceDetailPage() {
   const mediaItems = [
     ...photos.map((src, index) => ({
       id: `photo-${index}`,
-      type: 'photo',
+      type: "photo",
       src,
       alt: `${service.title} - foto ${index + 1}`,
     })),
     ...(service.video_url
       ? [
           {
-            id: 'video',
-            type: 'video',
+            id: "video",
+            type: "video",
             src: service.video_url,
             poster: photos[0],
             alt: `${service.title} - video bukti kerja`,
@@ -282,16 +291,24 @@ export default function ServiceDetailPage() {
       : []),
   ];
   const currentMedia = mediaItems[activePhoto] ?? mediaItems[0];
-  const visibleReviews = showAllReviews ? reviews : reviews.slice(0, REVIEW_PREVIEW_COUNT);
+  const visibleReviews = showAllReviews
+    ? reviews
+    : reviews.slice(0, REVIEW_PREVIEW_COUNT);
   const baseUnit = service.price.base_unit;
   const baseRate = service.price[`per_${baseUnit}`] ?? 0;
   const baseRateUnit = baseUnit;
 
   const calculatorBlock = (
-    <section aria-labelledby="kalkulator" className="rounded-2xl bg-canvas p-5 shadow-sm">
+    <section
+      aria-labelledby="kalkulator"
+      className="rounded-2xl bg-canvas p-5 shadow-sm"
+    >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 id="kalkulator" className="text-lg font-bold tracking-tight text-ink-900">
+          <h2
+            id="kalkulator"
+            className="text-lg font-bold tracking-tight text-ink-900"
+          >
             Harga dan durasi awal
           </h2>
           <p className="mt-0.5 text-xs text-ink-500 sm:text-sm">
@@ -330,8 +347,14 @@ export default function ServiceDetailPage() {
       </div>
 
       <p className="mt-2.5 flex items-start gap-1.5 text-xs text-ink-500">
-        <Info size={14} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
-        Tambahan durasi hanya ditagihkan setelah kamu menyetujui permintaan Mitra melalui aplikasi.
+        <Info
+          size={14}
+          strokeWidth={1.75}
+          className="mt-0.5 shrink-0"
+          aria-hidden="true"
+        />
+        Tambahan durasi hanya ditagihkan setelah kamu menyetujui permintaan
+        Mitra melalui aplikasi.
       </p>
 
       <div className="mt-5 hidden gap-2.5 lg:flex">
@@ -342,7 +365,7 @@ export default function ServiceDetailPage() {
           className="flex h-12 items-center justify-center gap-2 rounded-btn bg-link-light px-4 text-sm font-semibold text-link-dark transition-all hover:bg-link-soft active:scale-95 disabled:opacity-50"
         >
           <MessageCircle size={18} strokeWidth={2} aria-hidden="true" />
-          {isOpeningChat ? 'Membuka...' : 'Chat Mitra'}
+          {isOpeningChat ? "Membuka..." : "Chat Mitra"}
         </button>
         <button
           type="button"
@@ -381,7 +404,7 @@ export default function ServiceDetailPage() {
                       transition={{ duration: reduceMotion ? 0 : 0.18 }}
                       className="h-full w-full"
                     >
-                      {currentMedia?.type === 'video' ? (
+                      {currentMedia?.type === "video" ? (
                         <video
                           controls
                           preload="metadata"
@@ -404,8 +427,8 @@ export default function ServiceDetailPage() {
 
                 {mediaItems.length > 1 && (
                   <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-ink-900/75 px-2.5 py-1 text-xs font-semibold text-white">
-                    {currentMedia?.type === 'video'
-                      ? 'Video bukti'
+                    {currentMedia?.type === "video"
+                      ? "Video bukti"
                       : `${activePhoto + 1} / ${mediaItems.length}`}
                   </span>
                 )}
@@ -420,23 +443,37 @@ export default function ServiceDetailPage() {
                         key={item.id}
                         type="button"
                         onClick={() => setActivePhoto(index)}
-                        aria-label={item.type === 'video' ? 'Putar video bukti kerja' : `Lihat foto ${index + 1}`}
+                        aria-label={
+                          item.type === "video"
+                            ? "Putar video bukti kerja"
+                            : `Lihat foto ${index + 1}`
+                        }
                         className={[
-                          'relative h-14 w-20 shrink-0 overflow-hidden rounded-xl transition-all',
+                          "relative h-14 w-20 shrink-0 overflow-hidden rounded-xl transition-all",
                           isSelected
-                            ? 'ring-2 ring-link'
-                            : 'opacity-75 hover:opacity-100',
-                        ].join(' ')}
+                            ? "ring-2 ring-link"
+                            : "opacity-75 hover:opacity-100",
+                        ].join(" ")}
                       >
                         <ServiceImage
-                          src={item.type === 'video' ? item.poster : item.src}
-                          alt={item.type === 'video' ? 'Thumbnail video bukti' : `Pratinjau ${index + 1}`}
+                          src={item.type === "video" ? item.poster : item.src}
+                          alt={
+                            item.type === "video"
+                              ? "Thumbnail video bukti"
+                              : `Pratinjau ${index + 1}`
+                          }
                           className="h-full w-full"
                         />
-                        {item.type === 'video' && (
+                        {item.type === "video" && (
                           <span className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-ink-900/55 text-white">
-                            <PlayCircle size={18} strokeWidth={2} aria-hidden="true" />
-                            <span className="text-[10px] font-bold leading-none">Video</span>
+                            <PlayCircle
+                              size={18}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                            <span className="text-[10px] font-bold leading-none">
+                              Video
+                            </span>
                           </span>
                         )}
                       </button>
@@ -471,34 +508,57 @@ export default function ServiceDetailPage() {
 
               <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-ink-500">
                 <span className="flex items-center gap-1.5">
-                  <Star size={15} className="fill-accent text-accent-muted" strokeWidth={1.75} aria-hidden="true" />
+                  <Star
+                    size={15}
+                    className="fill-accent text-accent-muted"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                   <span className="font-bold tabular-nums text-ink-900">
-                    {service.rating.avg.toLocaleString('id-ID', { maximumFractionDigits: 1 })}
+                    {service.rating.avg.toLocaleString("id-ID", {
+                      maximumFractionDigits: 1,
+                    })}
                   </span>
                   <span>({service.rating.reviews} ulasan)</span>
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <MapPin size={15} strokeWidth={1.75} className="text-link" aria-hidden="true" />
+                  <MapPin
+                    size={15}
+                    strokeWidth={1.75}
+                    className="text-link"
+                    aria-hidden="true"
+                  />
                   <span>{service.area}</span>
-                  {service.distance_km !== null && service.distance_km !== undefined && (
-                    <span className="font-bold tabular-nums text-ink-900">
-                      ({formatDistance(service.distance_km)} dari kamu)
-                    </span>
-                  )}
+                  {service.distance_km !== null &&
+                    service.distance_km !== undefined && (
+                      <span className="font-bold tabular-nums text-ink-900">
+                        ({formatDistance(service.distance_km)} dari kamu)
+                      </span>
+                    )}
                 </span>
               </div>
 
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-baseline gap-1.5 rounded-xl bg-brand-light px-3 py-1.5">
-                  <span className="text-xs font-semibold text-ink-700">Mulai</span>
+                  <span className="text-xs font-semibold text-ink-700">
+                    Mulai
+                  </span>
                   <span className="text-lg font-extrabold tabular-nums text-brand">
                     {formatRupiah(baseRate)}
                   </span>
-                  <span className="text-xs font-medium text-ink-500">/ {UNIT_LABELS[baseRateUnit]}</span>
+                  <span className="text-xs font-medium text-ink-500">
+                    / {UNIT_LABELS[baseRateUnit]}
+                  </span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface px-3 py-1.5 text-xs font-semibold text-ink-700">
-                  <Clock size={13} strokeWidth={2} className="text-ink-500" aria-hidden="true" />
-                  Durasi awal: {service.price.min_duration} {UNIT_LABELS[baseUnit] ?? UNIT_LABELS.hour}
+                  <Clock
+                    size={13}
+                    strokeWidth={2}
+                    className="text-ink-500"
+                    aria-hidden="true"
+                  />
+                  Durasi awal: {service.price.min_duration}{" "}
+                  {UNIT_LABELS[baseUnit] ?? UNIT_LABELS.hour}
                 </span>
               </div>
 
@@ -507,12 +567,16 @@ export default function ServiceDetailPage() {
               </p>
             </section>
 
-            <div className="mx-4 md:mx-0 lg:hidden">
-              {calculatorBlock}
-            </div>
+            <div className="mx-4 md:mx-0 lg:hidden">{calculatorBlock}</div>
 
-            <section aria-labelledby="mitra" className="mx-4 rounded-2xl bg-canvas p-5 shadow-sm md:mx-0">
-              <h2 id="mitra" className="text-lg font-bold tracking-tight text-ink-900">
+            <section
+              aria-labelledby="mitra"
+              className="mx-4 rounded-2xl bg-canvas p-5 shadow-sm md:mx-0"
+            >
+              <h2
+                id="mitra"
+                className="text-lg font-bold tracking-tight text-ink-900"
+              >
                 Mitra pelaksana
               </h2>
               <div className="mt-4 flex items-center gap-4">
@@ -523,19 +587,42 @@ export default function ServiceDetailPage() {
                 />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="truncate text-base font-bold text-ink-900">{partner.name}</p>
+                    <p className="truncate text-base font-bold text-ink-900">
+                      {partner.name}
+                    </p>
                     {partner.is_verified && (
-                      <BadgeCheck size={18} strokeWidth={1.75} className="shrink-0 text-link" aria-label="Terverifikasi" />
+                      <BadgeCheck
+                        size={18}
+                        strokeWidth={1.75}
+                        className="shrink-0 text-link"
+                        aria-label="Terverifikasi"
+                      />
                     )}
                   </div>
                   <p className="text-sm text-ink-500">{partner.city}</p>
                 </div>
               </div>
-              <p className="mt-3 text-sm leading-relaxed text-ink-700">{partner.bio}</p>
+              <p className="mt-3 text-sm leading-relaxed text-ink-700">
+                {partner.bio}
+              </p>
               <div className="mt-4 grid grid-cols-3 gap-2.5">
-                <PartnerStat icon={Package} label="Selesai" value={`${partner.completed_jobs}x`} />
-                <PartnerStat icon={Clock} label="Pengalaman" value={`${partner.experience_years} th`} />
-                <PartnerStat icon={Star} label="Rating" value={service.rating.avg.toLocaleString('id-ID', { maximumFractionDigits: 1 })} />
+                <PartnerStat
+                  icon={Package}
+                  label="Selesai"
+                  value={`${partner.completed_jobs}x`}
+                />
+                <PartnerStat
+                  icon={Clock}
+                  label="Pengalaman"
+                  value={`${partner.experience_years} th`}
+                />
+                <PartnerStat
+                  icon={Star}
+                  label="Rating"
+                  value={service.rating.avg.toLocaleString("id-ID", {
+                    maximumFractionDigits: 1,
+                  })}
+                />
               </div>
               {partner.certificates?.length > 0 && (
                 <div className="mt-4 border-t border-line pt-3">
@@ -544,11 +631,19 @@ export default function ServiceDetailPage() {
                   </p>
                   <ul className="mt-2 flex flex-col gap-1.5">
                     {partner.certificates.map((cert, index) => (
-                      <li key={index} className="flex items-start gap-2 text-sm text-ink-700">
-                        <ShieldCheck size={15} strokeWidth={1.75} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
+                      <li
+                        key={index}
+                        className="flex items-start gap-2 text-sm text-ink-700"
+                      >
+                        <ShieldCheck
+                          size={15}
+                          strokeWidth={1.75}
+                          className="mt-0.5 shrink-0 text-success"
+                          aria-hidden="true"
+                        />
                         <span>
                           <span className="font-semibold">{cert.title}</span>
-                          {cert.description ? ` - ${cert.description}` : ''}
+                          {cert.description ? ` - ${cert.description}` : ""}
                         </span>
                       </li>
                     ))}
@@ -557,7 +652,10 @@ export default function ServiceDetailPage() {
               )}
             </section>
 
-            <section aria-labelledby="kebijakan" className="mx-4 rounded-2xl bg-canvas shadow-sm md:mx-0">
+            <section
+              aria-labelledby="kebijakan"
+              className="mx-4 rounded-2xl bg-canvas shadow-sm md:mx-0"
+            >
               <button
                 type="button"
                 onClick={() => setPolicyOpen((open) => !open)}
@@ -567,10 +665,17 @@ export default function ServiceDetailPage() {
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-link-light text-link-dark">
-                    <ShieldCheck size={19} strokeWidth={1.85} aria-hidden="true" />
+                    <ShieldCheck
+                      size={19}
+                      strokeWidth={1.85}
+                      aria-hidden="true"
+                    />
                   </span>
                   <span className="min-w-0">
-                    <span id="kebijakan" className="block text-base font-bold tracking-tight text-ink-900">
+                    <span
+                      id="kebijakan"
+                      className="block text-base font-bold tracking-tight text-ink-900"
+                    >
                       Kebijakan penting
                     </span>
                     <span className="block truncate text-xs text-ink-500">
@@ -582,7 +687,7 @@ export default function ServiceDetailPage() {
                   size={18}
                   strokeWidth={2}
                   aria-hidden="true"
-                  className={`shrink-0 text-ink-500 transition-transform duration-200 ${policyOpen ? 'rotate-180' : ''}`}
+                  className={`shrink-0 text-ink-500 transition-transform duration-200 ${policyOpen ? "rotate-180" : ""}`}
                 />
               </button>
 
@@ -591,18 +696,33 @@ export default function ServiceDetailPage() {
                   <motion.div
                     id="kebijakan-panel"
                     initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
+                    animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.32, 0.72, 0, 1] }}
+                    transition={{
+                      duration: reduceMotion ? 0 : 0.2,
+                      ease: [0.32, 0.72, 0, 1],
+                    }}
                     className="overflow-hidden"
                   >
                     <div className="flex flex-col gap-3 px-5 pb-5">
                       {POLICIES.map((policy) => (
-                        <div key={policy.title} className="flex gap-3 rounded-2xl bg-link-light p-4">
-                          <policy.icon size={20} strokeWidth={1.75} className="shrink-0 text-link-dark" aria-hidden="true" />
+                        <div
+                          key={policy.title}
+                          className="flex gap-3 rounded-2xl bg-link-light p-4"
+                        >
+                          <policy.icon
+                            size={20}
+                            strokeWidth={1.75}
+                            className="shrink-0 text-link-dark"
+                            aria-hidden="true"
+                          />
                           <div>
-                            <p className="text-sm font-bold text-ink-900">{policy.title}</p>
-                            <p className="mt-1 text-sm leading-relaxed text-ink-700">{policy.body}</p>
+                            <p className="text-sm font-bold text-ink-900">
+                              {policy.title}
+                            </p>
+                            <p className="mt-1 text-sm leading-relaxed text-ink-700">
+                              {policy.body}
+                            </p>
                           </div>
                         </div>
                       ))}
@@ -612,9 +732,15 @@ export default function ServiceDetailPage() {
               </AnimatePresence>
             </section>
 
-            <section aria-labelledby="ulasan" className="mx-4 rounded-2xl bg-canvas p-5 shadow-sm md:mx-0">
+            <section
+              aria-labelledby="ulasan"
+              className="mx-4 rounded-2xl bg-canvas p-5 shadow-sm md:mx-0"
+            >
               <div className="flex items-center justify-between gap-2">
-                <h2 id="ulasan" className="text-lg font-bold tracking-tight text-ink-900">
+                <h2
+                  id="ulasan"
+                  className="text-lg font-bold tracking-tight text-ink-900"
+                >
                   Ulasan pelanggan
                 </h2>
                 {(reviewsMeta?.withPhotos ?? 0) > 0 && (
@@ -628,24 +754,36 @@ export default function ServiceDetailPage() {
               <div className="mt-4 flex flex-wrap items-center gap-6 rounded-2xl bg-surface p-4">
                 <div className="flex items-baseline gap-2">
                   <span className="text-4xl font-extrabold tabular-nums text-ink-900">
-                    {detail.reviews.avg.toLocaleString('id-ID', { maximumFractionDigits: 1 })}
+                    {detail.reviews.avg.toLocaleString("id-ID", {
+                      maximumFractionDigits: 1,
+                    })}
                   </span>
-                  <Star size={20} className="fill-accent text-accent-muted" strokeWidth={1.75} aria-hidden="true" />
+                  <Star
+                    size={20}
+                    className="fill-accent text-accent-muted"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                 </div>
                 <div className="min-w-40 flex-1">
                   {[5, 4, 3, 2, 1].map((star) => {
-                    const count = detail.reviews.distribution[String(star)] ?? 0;
+                    const count =
+                      detail.reviews.distribution[String(star)] ?? 0;
                     const total = Math.max(1, detail.reviews.total);
                     return (
                       <div key={star} className="flex items-center gap-2">
-                        <span className="w-3 text-xs font-semibold tabular-nums text-ink-500">{star}</span>
+                        <span className="w-3 text-xs font-semibold tabular-nums text-ink-500">
+                          {star}
+                        </span>
                         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
                           <div
                             className="h-full rounded-full bg-accent-muted"
                             style={{ width: `${(count / total) * 100}%` }}
                           />
                         </div>
-                        <span className="w-6 text-right text-xs tabular-nums text-ink-500">{count}</span>
+                        <span className="w-6 text-right text-xs tabular-nums text-ink-500">
+                          {count}
+                        </span>
                       </div>
                     );
                   })}
@@ -661,23 +799,29 @@ export default function ServiceDetailPage() {
                         aria-hidden="true"
                       >
                         {review.author
-                          .split(' ')
+                          .split(" ")
                           .filter(Boolean)
                           .slice(0, 2)
                           .map((part) => part[0]?.toUpperCase())
-                          .join('')}
+                          .join("")}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="truncate text-sm font-bold text-ink-900">{review.author}</p>
-                          <span className="shrink-0 text-xs text-ink-500">{review.date}</span>
+                          <p className="truncate text-sm font-bold text-ink-900">
+                            {review.author}
+                          </p>
+                          <span className="shrink-0 text-xs text-ink-500">
+                            {review.date}
+                          </span>
                         </div>
                         <StarRating value={review.rating} size="sm" />
                       </div>
                     </div>
 
                     {review.comment && (
-                      <p className="mt-2.5 text-sm leading-relaxed text-ink-700">{review.comment}</p>
+                      <p className="mt-2.5 text-sm leading-relaxed text-ink-700">
+                        {review.comment}
+                      </p>
                     )}
 
                     {review.photos?.length > 0 && (
@@ -686,7 +830,12 @@ export default function ServiceDetailPage() {
                           <button
                             key={photo}
                             type="button"
-                            onClick={() => setViewer({ photos: review.photos, index: photoIndex })}
+                            onClick={() =>
+                              setViewer({
+                                photos: review.photos,
+                                index: photoIndex,
+                              })
+                            }
                             aria-label={`Lihat foto ulasan ${photoIndex + 1} dari ${review.author}`}
                             className="group relative h-20 w-20 overflow-hidden rounded-xl bg-surface ring-1 ring-line transition-transform active:scale-95 sm:h-24 sm:w-24"
                           >
@@ -713,9 +862,17 @@ export default function ServiceDetailPage() {
                       className="flex h-11 w-full items-center justify-center gap-1.5 rounded-btn bg-surface text-sm font-semibold text-link transition-colors hover:bg-link-light active:scale-[0.98] disabled:opacity-50"
                     >
                       <span>
-                        {loadingReviews ? 'Memuat...' : `Lihat semua ulasan (${reviewsMeta.total})`}
+                        {loadingReviews
+                          ? "Memuat..."
+                          : `Lihat semua ulasan (${reviewsMeta.total})`}
                       </span>
-                      {!loadingReviews && <ChevronDown size={16} strokeWidth={2.25} aria-hidden="true" />}
+                      {!loadingReviews && (
+                        <ChevronDown
+                          size={16}
+                          strokeWidth={2.25}
+                          aria-hidden="true"
+                        />
+                      )}
                     </button>
                   ) : (
                     <>
@@ -726,7 +883,7 @@ export default function ServiceDetailPage() {
                           disabled={loadingReviews}
                           className="h-11 w-full rounded-btn bg-surface text-sm font-semibold text-link transition-colors hover:bg-link-light active:scale-[0.98] disabled:opacity-50"
                         >
-                          {loadingReviews ? 'Memuat...' : 'Muat ulasan lainnya'}
+                          {loadingReviews ? "Memuat..." : "Muat ulasan lainnya"}
                         </button>
                       )}
                       <button
@@ -767,7 +924,7 @@ export default function ServiceDetailPage() {
             className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-btn bg-link-light px-3.5 text-sm font-semibold text-link-dark transition-all hover:bg-link-soft active:scale-95 disabled:opacity-50"
           >
             <MessageCircle size={18} strokeWidth={2} aria-hidden="true" />
-            <span>{isOpeningChat ? '...' : 'Chat'}</span>
+            <span>{isOpeningChat ? "..." : "Chat"}</span>
           </button>
           <button
             type="button"
@@ -790,14 +947,20 @@ export default function ServiceDetailPage() {
             disabled={isSendingOrder}
             className="h-12 w-full rounded-btn bg-brand px-6 text-base font-semibold text-white transition-all hover:bg-brand-hover active:scale-95 disabled:opacity-50"
           >
-            {isSendingOrder ? 'Mengirim ke chat mitra...' : 'Kirim permintaan via Chat'}
+            {isSendingOrder
+              ? "Mengirim ke chat mitra..."
+              : "Kirim permintaan via Chat"}
           </button>
         }
       >
         <div className="flex flex-col gap-4">
           <div className="rounded-2xl bg-surface p-4">
-            <p className="text-xs font-semibold text-ink-500">{service.type?.name}</p>
-            <p className="mt-0.5 text-base font-bold text-ink-900">{service.title}</p>
+            <p className="text-xs font-semibold text-ink-500">
+              {service.type?.name}
+            </p>
+            <p className="mt-0.5 text-base font-bold text-ink-900">
+              {service.title}
+            </p>
             <p className="mt-1 text-sm text-ink-700">Mitra: {partner.name}</p>
             <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
               <span className="text-sm text-ink-500">
@@ -810,7 +973,10 @@ export default function ServiceDetailPage() {
           </div>
 
           <div>
-            <label htmlFor="order-note" className="mb-1.5 block text-sm font-bold text-ink-900">
+            <label
+              htmlFor="order-note"
+              className="mb-1.5 block text-sm font-bold text-ink-900"
+            >
               Catatan lokasi atau kebutuhan (opsional)
             </label>
             <textarea
@@ -828,7 +994,9 @@ export default function ServiceDetailPage() {
       <ReviewPhotoViewer
         viewer={viewer}
         onClose={() => setViewer(null)}
-        onChange={(index) => setViewer((prev) => (prev ? { ...prev, index } : prev))}
+        onChange={(index) =>
+          setViewer((prev) => (prev ? { ...prev, index } : prev))
+        }
       />
 
       <AnimatePresence>
@@ -857,12 +1025,12 @@ function ReviewPhotoViewer({ viewer, onClose, onChange }) {
     if (!viewer) return undefined;
     const total = viewer.photos.length;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowRight') onChange((viewer.index + 1) % total);
-      if (e.key === 'ArrowLeft') onChange((viewer.index - 1 + total) % total);
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight") onChange((viewer.index + 1) % total);
+      if (e.key === "ArrowLeft") onChange((viewer.index - 1 + total) % total);
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [viewer, onClose, onChange]);
 
   return (
@@ -903,7 +1071,10 @@ function ReviewPhotoViewer({ viewer, onClose, onChange }) {
                 aria-label="Foto sebelumnya"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onChange((viewer.index - 1 + viewer.photos.length) % viewer.photos.length);
+                  onChange(
+                    (viewer.index - 1 + viewer.photos.length) %
+                      viewer.photos.length,
+                  );
                 }}
                 className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 active:scale-95"
               >
@@ -934,8 +1105,15 @@ function ReviewPhotoViewer({ viewer, onClose, onChange }) {
 function PartnerStat({ icon: Icon, label, value }) {
   return (
     <div className="rounded-xl bg-surface p-3 transition-transform duration-200 hover:-translate-y-0.5">
-      <Icon size={16} strokeWidth={1.75} className="text-link" aria-hidden="true" />
-      <p className="mt-1.5 text-base font-extrabold tabular-nums text-ink-900">{value}</p>
+      <Icon
+        size={16}
+        strokeWidth={1.75}
+        className="text-link"
+        aria-hidden="true"
+      />
+      <p className="mt-1.5 text-base font-extrabold tabular-nums text-ink-900">
+        {value}
+      </p>
       <p className="text-xs text-ink-500">{label}</p>
     </div>
   );

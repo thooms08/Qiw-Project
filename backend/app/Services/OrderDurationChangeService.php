@@ -54,10 +54,12 @@ class OrderDurationChangeService
             return false;
         }
 
-        foreach ([
-            [$expired['customer_id'], 'Persetujuan durasi berakhir', 'Waktu untuk menyetujui tambahan durasi habis. Durasi awal tetap berlaku.'],
-            [$expired['partner_id'], 'Permintaan durasi berakhir', 'Customer belum memberi keputusan. Durasi awal tetap berlaku dan pekerjaan dapat dilanjutkan.'],
-        ] as [$userId, $title, $message]) {
+        foreach (
+            [
+                [$expired['customer_id'], 'Persetujuan durasi berakhir', 'Waktu untuk menyetujui tambahan durasi habis. Durasi awal tetap berlaku.'],
+                [$expired['partner_id'], 'Permintaan durasi berakhir', 'Customer belum memberi keputusan. Durasi awal tetap berlaku dan pekerjaan dapat dilanjutkan.'],
+            ] as [$userId, $title, $message]
+        ) {
             try {
                 UserNotification::sendTo(
                     userId: $userId,

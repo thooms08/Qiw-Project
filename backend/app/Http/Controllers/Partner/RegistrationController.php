@@ -18,22 +18,16 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /**
- * Alur wizard pendaftaran Mitra (langkah 1–7).
+ * Alur wizard pendaftaran Mitra.
  * Setiap langkah disimpan ke server (draft) sehingga Mitra bisa resume.
  */
 class RegistrationController extends Controller
 {
-    // Batas ukuran berkas
-    private const MAX_PHOTO_MB = 5;     // KTP, selfie, foto bukti, sertifikasi
 
-    private const MAX_VIDEO_MB = 60;    // video bukti
-
+    private const MAX_PHOTO_MB = 5;
+    private const MAX_VIDEO_MB = 60;
     private const MIN_VIDEO_SECONDS = 15;
-
     private const MAX_VIDEO_SECONDS = 30;
-
-    // Batas berkas per jenis. Foto bukti minimal 3 untuk SEMUA tingkat
-    // (angka tunggal — jangan menulis ulang di tempat lain).
     private const MIN_PROOF_PHOTOS = 3;
 
     private const REQUIREMENTS = [
@@ -42,8 +36,6 @@ class RegistrationController extends Controller
         'high' => ['proof_photo' => self::MIN_PROOF_PHOTOS, 'proof_video' => 2, 'certificate' => 2],
     ];
 
-    // Kunci data fisik yang dihapus dari form (tidak lagi divalidasi/ditampilkan).
-    // Data lama yang tersimpan tidak dihapus; hanya diabaikan.
     private const REMOVED_PHYSICAL_KEYS = [
         'height',
         'weight',
@@ -51,9 +43,6 @@ class RegistrationController extends Controller
         'skin_allergy',
     ];
 
-    // -------------------------------------------------------------------------
-    // Ambil / buat pendaftaran aktif Mitra
-    // -------------------------------------------------------------------------
 
     public function show(Request $request): JsonResponse
     {
@@ -65,9 +54,8 @@ class RegistrationController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
+
     // Langkah 1: pilih tingkat + jenis pekerjaan
-    // -------------------------------------------------------------------------
 
     public function saveStep1(Request $request): JsonResponse
     {
@@ -89,9 +77,7 @@ class RegistrationController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Langkah 3: identitas (NIK) + alamat KTP
-    // -------------------------------------------------------------------------
 
     public function saveStep3(Request $request): JsonResponse
     {
@@ -114,8 +100,6 @@ class RegistrationController extends Controller
         ]);
 
         $registration = $this->getOrCreateRegistration($request->user()->id);
-
-        // Cek keunikan NIK (kecuali untuk pendaftaran ini sendiri)
         $nikHash = PartnerRegistration::nikHash($validated['nik']);
         $taken = PartnerRegistration::where('nik_hash', $nikHash)
             ->where('id', '!=', $registration->id)
@@ -148,7 +132,6 @@ class RegistrationController extends Controller
             'current_step' => max($registration->current_step, 4),
         ]);
 
-        // Update nama di tabel users
         $request->user()->update(['name' => $validated['full_name']]);
 
         return response()->json([
@@ -156,9 +139,7 @@ class RegistrationController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Langkah 4: alamat domisili
-    // -------------------------------------------------------------------------
 
     public function saveStep4(Request $request): JsonResponse
     {
@@ -188,9 +169,7 @@ class RegistrationController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Langkah 5: data fisik
-    // -------------------------------------------------------------------------
 
     public function saveStep5(Request $request): JsonResponse
     {
@@ -200,10 +179,8 @@ class RegistrationController extends Controller
         ]);
 
         $registration = $this->getOrCreateRegistration($request->user()->id);
-
-        // Buang kunci pertanyaan yang sudah dihapus dari form
         $answers = collect($request->input('physical_answers'))
-            ->reject(fn ($v, $k) => in_array($k, self::REMOVED_PHYSICAL_KEYS, true))
+            ->reject(fn($v, $k) => in_array($k, self::REMOVED_PHYSICAL_KEYS, true))
             ->all();
         $answers['experience_years'] = (int) $validated['physical_answers']['experience_years'];
 
@@ -217,9 +194,7 @@ class RegistrationController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Langkah 6: unggah berkas
-    // -------------------------------------------------------------------------
 
     public function uploadFile(Request $request): JsonResponse
     {
@@ -228,26 +203,22 @@ class RegistrationController extends Controller
             'file' => ['required', 'file'],
         ]);
 
-        // Rate limit unggah per user
-        if (RateLimiter::tooManyAttempts('upload-reg:'.$request->user()->id, 20)) {
+        if (RateLimiter::tooManyAttempts('upload-reg:' . $request->user()->id, 20)) {
             return response()->json([
                 'message' => 'Terlalu banyak unggahan. Tunggu sebentar.',
             ], 429);
         }
-        RateLimiter::hit('upload-reg:'.$request->user()->id, 60);
+        RateLimiter::hit('upload-reg:' . $request->user()->id, 60);
 
         $registration = $this->getOrCreateRegistration($request->user()->id);
 
         $file = $request->file('file');
         $kind = $request->input('kind');
-
-        // Validasi tipe isi file (bukan ekstensi)
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath());
         $isImage = in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true);
         $isPdf = $mime === 'application/pdf';
         $isVideo = in_array($mime, ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo'], true);
 
-        // Validasi tipe sesuai kind
         if (in_array($kind, ['ktp', 'selfie', 'proof_photo'], true) && ! $isImage) {
             return response()->json([
                 'message' => 'File harus berupa gambar (JPG, PNG, atau WebP).',
@@ -264,7 +235,6 @@ class RegistrationController extends Controller
             ], 422);
         }
 
-        // Validasi ukuran (foto bukti pekerjaan publik maks 2 MB sesuai aturan Butir 5)
         $maxBytes = match ($kind) {
             'proof_video' => self::MAX_VIDEO_MB * 1024 * 1024,
             'proof_photo' => MediaStorage::MAX_PUBLIC_PHOTO_BYTES,
@@ -282,25 +252,21 @@ class RegistrationController extends Controller
             ], 422);
         }
 
-        // Durasi video via ffprobe (min 15, maks 30 detik)
         $durationSeconds = null;
         if ($kind === 'proof_video') {
             $durationSeconds = $this->getVideoDuration($file->getRealPath());
             if ($durationSeconds !== null && $durationSeconds < self::MIN_VIDEO_SECONDS) {
                 return response()->json([
-                    'message' => 'Durasi video minimal '.self::MIN_VIDEO_SECONDS.' detik.',
+                    'message' => 'Durasi video minimal ' . self::MIN_VIDEO_SECONDS . ' detik.',
                 ], 422);
             }
             if ($durationSeconds !== null && $durationSeconds > self::MAX_VIDEO_SECONDS) {
                 return response()->json([
-                    'message' => 'Durasi video maksimal '.self::MAX_VIDEO_SECONDS.' detik. Persingkat video kamu.',
+                    'message' => 'Durasi video maksimal ' . self::MAX_VIDEO_SECONDS . ' detik. Persingkat video kamu.',
                 ], 422);
             }
         }
 
-        // Aturan lokasi penyimpanan (Butir 5):
-        // - proof_photo (foto bukti pekerjaan Mitra): PUBLIK di backend/public/uploads/partner-proofs/{user_id}/
-        // - ktp, selfie, certificate, proof_video: PRIVAT di backend/storage/app/private/assets/{jenis}/
         if ($kind === 'proof_photo') {
             $storagePath = MediaStorage::savePublicWebp(
                 $file->getRealPath(),
@@ -323,9 +289,6 @@ class RegistrationController extends Controller
                 $storagePath = MediaStorage::savePrivateRaw($file->getRealPath(), $sub, $ext);
             }
         }
-
-        // Selfie tersimpan sebagai berkas pendaftaran; foto profil
-        // (dipakai chat/katalog) baru dipasang SETELAH akun disetujui admin.
 
         $regFile = RegistrationFile::create([
             'registration_id' => $registration->id,
@@ -370,9 +333,7 @@ class RegistrationController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Ambil berkas via URL signed
-    // -------------------------------------------------------------------------
 
     public function serveFile(Request $request, int $fileId)
     {
@@ -380,8 +341,6 @@ class RegistrationController extends Controller
 
         $file = RegistrationFile::findOrFail($fileId);
         $registration = $file->registration;
-
-        // Pastikan tautan signed milik pengguna yang berhak (via uid di URL signed atau auth user)
         $signedUid = $request->query('uid');
         $authUid = $request->user()?->id;
         if ($authUid !== null && $registration->user_id !== $authUid) {
@@ -418,9 +377,7 @@ class RegistrationController extends Controller
         );
     }
 
-    // -------------------------------------------------------------------------
     // Langkah 7: submit (kirim untuk ditinjau)
-    // -------------------------------------------------------------------------
 
     public function submit(Request $request): JsonResponse
     {
@@ -431,14 +388,12 @@ class RegistrationController extends Controller
         $registration = $this->getOrCreateRegistration($request->user()->id);
         $registration->load(['serviceType.category', 'files']);
 
-        // Draft = pengajuan pertama; rejected = pengajuan ulang.
         if (! $registration->isDraft() && ! $registration->isRejected()) {
             return response()->json([
                 'message' => 'Pendaftaran sudah dikirim.',
             ], 422);
         }
 
-        // Validasi kelengkapan berkas
         $errors = $this->validateRequirements($registration);
         if (! empty($errors)) {
             return response()->json([
@@ -449,7 +404,6 @@ class RegistrationController extends Controller
 
         DB::transaction(function () use ($registration) {
             if ($registration->isRejected()) {
-                // Pengajuan ulang: catat jumlah pengajuan, kembali ke pending.
                 $registration->markResubmitted();
             } else {
                 $registration->update([
@@ -465,9 +419,7 @@ class RegistrationController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Helper: ambil data fisik untuk jenis pekerjaan
-    // -------------------------------------------------------------------------
 
     public function physicalQuestions(Request $request): JsonResponse
     {
@@ -482,7 +434,7 @@ class RegistrationController extends Controller
             ->get();
 
         return response()->json([
-            'questions' => $questions->map(fn ($q) => [
+            'questions' => $questions->map(fn($q) => [
                 'key' => $q->key,
                 'label' => $q->label,
                 'type' => $q->type,
@@ -494,26 +446,24 @@ class RegistrationController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Daftar kategori + jenis pekerjaan (untuk langkah 1)
-    // -------------------------------------------------------------------------
 
     public function serviceTypes(): JsonResponse
     {
         $categories = Category::query()
-            ->with(['serviceTypes' => fn ($q) => $q->active()->orderBy('sort_order')])
+            ->with(['serviceTypes' => fn($q) => $q->active()->orderBy('sort_order')])
             ->orderBy('sort_order')
             ->get();
 
         return response()->json([
-            'categories' => $categories->map(fn ($cat) => [
+            'categories' => $categories->map(fn($cat) => [
                 'name' => $cat->name,
                 'slug' => $cat->slug,
                 'risk_level' => $cat->risk_level,
                 'min_photos' => $cat->min_photos,
                 'min_videos' => $cat->min_videos,
                 'min_certificates' => $cat->min_certificates,
-                'types' => $cat->serviceTypes->map(fn ($t) => [
+                'types' => $cat->serviceTypes->map(fn($t) => [
                     'id' => $t->id,
                     'name' => $t->name,
                     'slug' => $t->slug,
@@ -523,17 +473,15 @@ class RegistrationController extends Controller
         ]);
     }
 
-    // =========================================================================
     // Private helpers
-    // =========================================================================
 
     private function getOrCreateRegistration(int $userId): PartnerRegistration
     {
         return PartnerRegistration::firstOrCreate(
             ['user_id' => $userId],
             [
-                'nik_encrypted' => PartnerRegistration::encryptNik('PENDING-'.$userId),
-                'nik_hash' => PartnerRegistration::nikHash('PENDING-'.$userId),
+                'nik_encrypted' => PartnerRegistration::encryptNik('PENDING-' . $userId),
+                'nik_hash' => PartnerRegistration::nikHash('PENDING-' . $userId),
                 'full_name' => 'Mitra',
             ]
         );
@@ -561,7 +509,7 @@ class RegistrationController extends Controller
         if ($req['certificate'] > 0 && $counts['certificate'] < $req['certificate']) {
             $errors[] = "Sertifikasi kurang. Butuh minimal {$req['certificate']}, baru ada {$counts['certificate']}.";
         }
-        if (empty($registration->full_name) || $registration->nik_hash === PartnerRegistration::nikHash('PENDING-'.$registration->user_id)) {
+        if (empty($registration->full_name) || $registration->nik_hash === PartnerRegistration::nikHash('PENDING-' . $registration->user_id)) {
             $errors[] = 'Data identitas (NIK dan nama lengkap) belum diisi.';
         }
         if (! $registration->service_type_id) {
@@ -577,13 +525,11 @@ class RegistrationController extends Controller
         $riskLevel = $registration->serviceType?->category?->risk_level ?? null;
         $req = $riskLevel ? (self::REQUIREMENTS[$riskLevel] ?? self::REQUIREMENTS['low']) : null;
         $counts = $registration->fileCountByKind();
-
-        // NIK: tampilkan 4 digit terakhir saja
         $nikMasked = null;
         try {
             if ($registration->nik_encrypted && ! str_starts_with($registration->decryptNik(), 'PENDING-')) {
                 $nik = $registration->decryptNik();
-                $nikMasked = str_repeat('*', 12).substr($nik, -4);
+                $nikMasked = str_repeat('*', 12) . substr($nik, -4);
             }
         } catch (\Throwable) {
         }
@@ -625,7 +571,7 @@ class RegistrationController extends Controller
             'latitude' => $registration->latitude,
             'longitude' => $registration->longitude,
             'physical_answers' => collect($registration->physical_answers ?? [])
-                ->reject(fn ($v, $k) => in_array($k, self::REMOVED_PHYSICAL_KEYS, true))
+                ->reject(fn($v, $k) => in_array($k, self::REMOVED_PHYSICAL_KEYS, true))
                 ->all(),
             'service_type' => $registration->serviceType ? [
                 'id' => $registration->serviceType->id,
@@ -637,7 +583,7 @@ class RegistrationController extends Controller
                 ],
             ] : null,
             'files' => $registration->files
-                ->map(fn (RegistrationFile $f) => $this->fileItemPayload($f, $registration->user_id))
+                ->map(fn(RegistrationFile $f) => $this->fileItemPayload($f, $registration->user_id))
                 ->values(),
             'requirements' => $req ? array_merge($req, ['ktp' => 1, 'selfie' => 1]) : null,
             'file_counts' => $counts,
@@ -646,12 +592,10 @@ class RegistrationController extends Controller
             'rejection_reason' => $registration->rejection_reason,
             'rejection_history' => $registration->rejection_history ?? [],
             'submission_count' => $registration->submission_count ?? 1,
-            // Perkiraan waktu verifikasi admin (pengaturan, bukan teks tertanam)
             'verification' => [
                 'min_days' => AppSetting::getInt('verification_min_days', 1),
                 'max_days' => AppSetting::getInt('verification_max_days', 3),
             ],
-            // Batas unggah video bukti untuk validasi real-time frontend
             'video_duration' => [
                 'min_seconds' => self::MIN_VIDEO_SECONDS,
                 'max_seconds' => self::MAX_VIDEO_SECONDS,
@@ -683,7 +627,6 @@ class RegistrationController extends Controller
         ]);
     }
 
-    /** Konversi gambar ke WebP (GD, buang EXIF, max 1280px). */
     private function saveAsWebp(string $realPath, string $mime, string $storagePath): void
     {
         $image = match ($mime) {
@@ -720,7 +663,6 @@ class RegistrationController extends Controller
         imagedestroy($image);
     }
 
-    /** Dapatkan durasi video lewat ffprobe. */
     private function getVideoDuration(string $filePath): ?int
     {
         $ffprobe = shell_exec(sprintf(

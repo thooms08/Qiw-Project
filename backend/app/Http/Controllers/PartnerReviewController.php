@@ -92,11 +92,11 @@ class PartnerReviewController extends Controller
         }
 
         if (! empty($validated['q'])) {
-            $search = '%'.trim($validated['q']).'%';
+            $search = '%' . trim($validated['q']) . '%';
             $query->where(function ($q) use ($search): void {
-                $q->whereHas('user', fn ($u) => $u->where('name', 'like', $search)
+                $q->whereHas('user', fn($u) => $u->where('name', 'like', $search)
                     ->orWhere('display_name', 'like', $search))
-                    ->orWhereHas('service', fn ($s) => $s->where('title', 'like', $search));
+                    ->orWhereHas('service', fn($s) => $s->where('title', 'like', $search));
             });
         }
 
@@ -112,7 +112,7 @@ class PartnerReviewController extends Controller
         $paginated = $query->paginate($perPage)->withQueryString();
 
         return response()->json([
-            'data' => collect($paginated->items())->map(fn (Review $r) => $this->format($r))->values(),
+            'data' => collect($paginated->items())->map(fn(Review $r) => $this->format($r))->values(),
             'meta' => [
                 'current_page' => $paginated->currentPage(),
                 'last_page' => $paginated->lastPage(),
@@ -122,7 +122,6 @@ class PartnerReviewController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
 
     private function format(Review $review): array
     {
@@ -135,7 +134,6 @@ class PartnerReviewController extends Controller
             'comment' => $review->comment,
             'edited_at' => $review->edited_at?->toISOString(),
             'created_at' => $review->created_at?->toISOString(),
-            // Nama tampilan Customer — tanpa email/telepon/alamat
             'author_name' => $author?->display_name ?? $author?->name ?? 'Pelanggan QIW',
             'author_photo' => $author?->photoUrl(),
             'service_title' => $review->service?->title,

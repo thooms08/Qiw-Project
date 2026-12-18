@@ -13,8 +13,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $review_status pending|approved|rejected
  */
 #[Fillable([
-    'user_id', 'kind', 'path', 'title', 'mime', 'size', 'duration_seconds',
-    'review_status', 'reviewed_by', 'reviewed_at', 'rejection_reason',
+    'user_id',
+    'kind',
+    'path',
+    'title',
+    'mime',
+    'size',
+    'duration_seconds',
+    'review_status',
+    'reviewed_by',
+    'reviewed_at',
+    'rejection_reason',
 ])]
 class AdditionalProof extends Model
 {

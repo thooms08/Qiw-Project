@@ -12,17 +12,14 @@ use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Pengecekan NIK.
- *
- * Penguraian dilakukan LOAKAL di server (tanpa mengirim NIK ke pihak ketiga):
+ * Penguraian dilakukan LOKAL di server (tanpa mengirim NIK ke pihak ketiga):
  * 6 digit pertama = provinsi(2) + kabupaten/kota(2) + kecamatan(2),
  * 6 digit berikutnya = tanggal lahir (tanggal +40 untuk perempuan),
  * 4 digit terakhir = nomor urut (tidak bisa diurai).
- *
  * Nama, tempat lahir, kelurahan, dan alamat TIDAK ada di dalam NIK dan tidak
  * tersedia dari layanan publik gratis mana pun — tetap diisi manual dan
  * dicocokkan Admin dengan foto KTP. Antarmuka hanya menyatakan
  * 'format NIK valid', bukan 'terverifikasi'.
- *
  * Layanan eksternal glianalabs dipakai hanya sebagai pemeriksaan tambahan;
  * bila gagal, alur tetap berjalan dengan penguraian lokal.
  */
@@ -37,9 +34,7 @@ class NikController extends Controller
         ]);
 
         $nik = $validated['nik'];
-
-        // Rate limit per IP (10 permintaan / menit)
-        $ipKey = 'nik-check-ip:'.$request->ip();
+        $ipKey = 'nik-check-ip:' . $request->ip();
         if (RateLimiter::tooManyAttempts($ipKey, 10)) {
             return response()->json([
                 'ok' => false,
@@ -49,7 +44,6 @@ class NikController extends Controller
         }
         RateLimiter::hit($ipKey, 60);
 
-        // Keunikan NIK (hash, tanpa membuka isi)
         $nikHash = PartnerRegistration::nikHash($nik);
         $used = PartnerRegistration::where('nik_hash', $nikHash)->exists();
         if ($used) {
@@ -61,7 +55,6 @@ class NikController extends Controller
             ]);
         }
 
-        // ---------- Penguraian lokal ----------
         $parsed = $this->parseNikLocally($nik);
 
         if (! $parsed['format_valid']) {
@@ -72,10 +65,7 @@ class NikController extends Controller
             ]);
         }
 
-        // Cocokkan kode wilayah ke data wilayah (provinsi, kab/kota, kecamatan)
         $region = $this->matchRegion($parsed['province_code'], $parsed['regency_code'], $parsed['district_code']);
-
-        // ---------- Pemeriksaan tambahan via layanan eksternal (opsional) ----------
         $externalOk = null;
         try {
             $response = Http::timeout(5)->get('https://api.glianalabs.com/v1/tools/verify-nik', ['nik' => $nik]);
@@ -84,7 +74,6 @@ class NikController extends Controller
                 $externalOk = ! empty($data['ok']);
             }
         } catch (ConnectionException) {
-            // abaikan — penguraian lokal sudah cukup
         }
 
         return response()->json([
@@ -99,7 +88,6 @@ class NikController extends Controller
             'regency_name' => $region['regency_name'],
             'district_code' => $region['district_code'],
             'district_name' => $region['district_name'],
-            // Wilayah kosong (pemekaran dsb.) → null, frontend biarkan pilih manual
             'region_matched' => $region['province_name'] !== null,
             'external_check' => $externalOk,
         ]);
@@ -113,9 +101,9 @@ class NikController extends Controller
     private function parseNikLocally(string $nik): array
     {
         $provinceCode = substr($nik, 0, 2);
-        $regencyCode = $provinceCode.'.'.substr($nik, 2, 2);
+        $regencyCode = $provinceCode . '.' . substr($nik, 2, 2);
         $districtSeq = substr($nik, 4, 2);
-        $districtCode = $regencyCode.'.'.$districtSeq;
+        $districtCode = $regencyCode . '.' . $districtSeq;
 
         $dd = (int) substr($nik, 6, 2);
         $mm = (int) substr($nik, 8, 2);
@@ -127,12 +115,10 @@ class NikController extends Controller
             $gender = 'P';
         }
 
-        // Validasi tanggal lahir
         if ($dd < 1 || $dd > 31 || $mm < 1 || $mm > 12) {
             return ['format_valid' => false, 'province_code' => null, 'regency_code' => null, 'district_code' => null, 'birth_date' => null, 'gender' => null];
         }
 
-        // Tafsir tahun dua digit: pendaftar harus dewasa (minimal 17 tahun)
         $current2 = (int) now()->format('y');
         $century = ($yy <= $current2) ? 2000 : 1900;
         $year = $century + $yy;
@@ -161,9 +147,12 @@ class NikController extends Controller
     private function matchRegion(string $provinceCode, string $regencyCode, string $districtCode): array
     {
         $empty = [
-            'province_code' => null, 'province_name' => null,
-            'regency_code' => null, 'regency_name' => null,
-            'district_code' => null, 'district_name' => null,
+            'province_code' => null,
+            'province_name' => null,
+            'regency_code' => null,
+            'regency_name' => null,
+            'district_code' => null,
+            'district_name' => null,
         ];
 
         try {
@@ -177,7 +166,7 @@ class NikController extends Controller
             }
 
             $province = collect($provinces['data'] ?? $provinces)
-                ->first(fn ($p) => ($p['code'] ?? null) === $provinceCode);
+                ->first(fn($p) => ($p['code'] ?? null) === $provinceCode);
             if (! $province) {
                 return $empty;
             }
@@ -187,7 +176,7 @@ class NikController extends Controller
 
                 return $r->successful() ? $r->json() : null;
             });
-            $regency = collect($regencies['data'] ?? [])->first(fn ($g) => ($g['code'] ?? null) === $regencyCode);
+            $regency = collect($regencies['data'] ?? [])->first(fn($g) => ($g['code'] ?? null) === $regencyCode);
 
             $district = null;
             if ($regency) {
@@ -196,7 +185,7 @@ class NikController extends Controller
 
                     return $r->successful() ? $r->json() : null;
                 });
-                $district = collect($districts['data'] ?? [])->first(fn ($d) => ($d['code'] ?? null) === $districtCode);
+                $district = collect($districts['data'] ?? [])->first(fn($d) => ($d['code'] ?? null) === $districtCode);
             }
 
             return [

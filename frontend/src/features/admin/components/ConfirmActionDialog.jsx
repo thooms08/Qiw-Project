@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import Button from '../../../components/ui/Button';
+import { useEffect, useState } from "react";
+import Button from "../../../components/ui/Button";
 
 /**
  * Dialog konfirmasi untuk tindakan Admin yang mengubah data.
@@ -11,22 +11,22 @@ export default function ConfirmActionDialog({
   onConfirm,
   title,
   description,
-  confirmLabel = 'Konfirmasi',
-  confirmVariant = 'primary',
+  confirmLabel = "Konfirmasi",
+  confirmVariant = "primary",
   requireReason = false,
-  reasonLabel = 'Alasan',
-  reasonPlaceholder = 'Tuliskan alasan yang jelas dan sopan...',
+  reasonLabel = "Alasan",
+  reasonPlaceholder = "Tuliskan alasan yang jelas dan sopan...",
   minReasonLength = 5,
   loading = false,
-  serverError = '',
+  serverError = "",
 }) {
-  const [reason, setReason] = useState('');
-  const [localError, setLocalError] = useState('');
+  const [reason, setReason] = useState("");
+  const [localError, setLocalError] = useState("");
 
   useEffect(() => {
     if (open) {
-      setReason('');
-      setLocalError('');
+      setReason("");
+      setLocalError("");
     }
   }, [open]);
 
@@ -35,10 +35,12 @@ export default function ConfirmActionDialog({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (requireReason && reason.trim().length < minReasonLength) {
-      setLocalError(`${reasonLabel} wajib diisi minimal ${minReasonLength} karakter.`);
+      setLocalError(
+        `${reasonLabel} wajib diisi minimal ${minReasonLength} karakter.`,
+      );
       return;
     }
-    setLocalError('');
+    setLocalError("");
     onConfirm(requireReason ? reason.trim() : undefined);
   };
 
@@ -55,14 +57,21 @@ export default function ConfirmActionDialog({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md rounded-t-3xl bg-canvas p-6 shadow-float sm:rounded-2xl"
       >
-        <h2 className="text-lg font-extrabold tracking-tight text-ink-900">{title}</h2>
+        <h2 className="text-lg font-extrabold tracking-tight text-ink-900">
+          {title}
+        </h2>
         {description && (
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-700">{description}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-700">
+            {description}
+          </p>
         )}
 
         {requireReason && (
           <div className="mt-4 flex flex-col gap-1.5">
-            <label htmlFor="admin-action-reason" className="text-sm font-semibold text-ink-700">
+            <label
+              htmlFor="admin-action-reason"
+              className="text-sm font-semibold text-ink-700"
+            >
               {reasonLabel} <span className="text-brand">*</span>
             </label>
             <textarea
@@ -71,7 +80,7 @@ export default function ConfirmActionDialog({
               value={reason}
               onChange={(e) => {
                 setReason(e.target.value);
-                setLocalError('');
+                setLocalError("");
               }}
               placeholder={reasonPlaceholder}
               disabled={loading}
@@ -81,7 +90,10 @@ export default function ConfirmActionDialog({
         )}
 
         {(localError || serverError) && (
-          <p role="alert" className="mt-3 rounded-btn bg-brand-light px-3 py-2 text-sm font-medium text-danger">
+          <p
+            role="alert"
+            className="mt-3 rounded-btn bg-brand-light px-3 py-2 text-sm font-medium text-danger"
+          >
             {localError || serverError}
           </p>
         )}
@@ -95,11 +107,7 @@ export default function ConfirmActionDialog({
           >
             Batal
           </Button>
-          <Button
-            type="submit"
-            variant={confirmVariant}
-            isLoading={loading}
-          >
+          <Button type="submit" variant={confirmVariant} isLoading={loading}>
             {confirmLabel}
           </Button>
         </div>

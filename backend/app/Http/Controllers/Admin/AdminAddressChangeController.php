@@ -14,8 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Peninjauan pengajuan ubah alamat domisili Mitra oleh Admin (Butir 8).
- * Aman dari klik ganda & kondisi balapan via DB transaction + lockForUpdate.
+ *Peninjauan pengajuan ubah alamat domisili Mitra oleh Admin.
  */
 class AdminAddressChangeController extends Controller
 {
@@ -56,7 +55,7 @@ class AdminAddressChangeController extends Controller
             ->pluck('total', 'status');
 
         return response()->json([
-            'data' => collect($paginated->items())->map(fn (PartnerAddressChangeRequest $r) => $this->format($r))->values(),
+            'data' => collect($paginated->items())->map(fn(PartnerAddressChangeRequest $r) => $this->format($r))->values(),
             'counts' => [
                 'all' => (int) $counts->sum(),
                 'pending' => (int) ($counts['pending'] ?? 0),
@@ -101,8 +100,6 @@ class AdminAddressChangeController extends Controller
 
             $oldSnapshot = $changeRequest->oldAddressArray();
             $newSnapshot = $changeRequest->newAddressArray();
-
-            // Perbarui alamat domisili & koordinat Mitra; order yang sedang berjalan TIDAK diubah
             $profile->update([
                 'domicile_same_as_ktp' => false,
                 'domicile_province_code' => $changeRequest->new_province_code,

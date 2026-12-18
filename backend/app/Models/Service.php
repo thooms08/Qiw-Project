@@ -14,9 +14,22 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $price_unit minute|hour|day
  */
 #[Fillable([
-    'user_id', 'service_type_id', 'title', 'slug', 'description', 'area',
-    'price_amount', 'price_unit', 'min_duration', 'photos', 'video_url',
-    'is_featured', 'views_count', 'is_published', 'rating_avg', 'reviews_count',
+    'user_id',
+    'service_type_id',
+    'title',
+    'slug',
+    'description',
+    'area',
+    'price_amount',
+    'price_unit',
+    'min_duration',
+    'photos',
+    'video_url',
+    'is_featured',
+    'views_count',
+    'is_published',
+    'rating_avg',
+    'reviews_count',
 ])]
 class Service extends Model
 {
@@ -58,8 +71,6 @@ class Service extends Model
      */
     public function scopeVerifiedPartner(Builder $query): Builder
     {
-        // Status mitra: 'verified' di partner_profiles (branch lama) ATAU
-        // 'approved' yang dipakai oleh kode baru. Cek keduanya agar kompatibel.
         return $query->whereHas('partner', function (Builder $q): void {
             $q->where(function ($inner): void {
                 $inner->whereNull('is_suspended')->orWhere('is_suspended', false);
@@ -102,11 +113,9 @@ class Service extends Model
             'hour' => 60,
             'day' => 1440,
         };
-
-        // Tarif per menit eksak, lalu dikonversi naik tanpa drift pembulatan.
         $perMinuteExact = $this->price_amount / $minutesInUnit;
 
-        $ceil = static fn (float $value): int => (int) ceil(round($value, 6));
+        $ceil = static fn(float $value): int => (int) ceil(round($value, 6));
 
         return [
             'minute' => $ceil($perMinuteExact),

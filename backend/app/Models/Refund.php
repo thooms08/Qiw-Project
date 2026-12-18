@@ -7,12 +7,24 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
-    'order_id', 'payment_id', 'idempotency_key',
-    'amount', 'reason', 'status',
-    'xendit_refund_id', 'xendit_reference_id',
-    'failure_reason', 'xendit_response', 'processed_at',
-    'admin_reference', 'admin_note', 'marked_done_by', 'marked_done_at',
-    'rejection_reason', 'reviewed_by', 'reviewed_at',
+    'order_id',
+    'payment_id',
+    'idempotency_key',
+    'amount',
+    'reason',
+    'status',
+    'xendit_refund_id',
+    'xendit_reference_id',
+    'failure_reason',
+    'xendit_response',
+    'processed_at',
+    'admin_reference',
+    'admin_note',
+    'marked_done_by',
+    'marked_done_at',
+    'rejection_reason',
+    'reviewed_by',
+    'reviewed_at',
 ])]
 class Refund extends Model
 {

@@ -15,23 +15,46 @@ use Illuminate\Support\Facades\Crypt;
  * @property string $status draft|pending|approved|rejected
  */
 #[Fillable([
-    'user_id', 'service_type_id', 'status',
-    'nik_encrypted', 'nik_hash', 'full_name', 'birth_place', 'birth_date', 'gender',
-    'ktp_province_code', 'ktp_province_name',
-    'ktp_regency_code', 'ktp_regency_name',
-    'ktp_district_code', 'ktp_district_name',
-    'ktp_village_code', 'ktp_village_name',
-    'ktp_address_detail', 'ktp_postal_code',
+    'user_id',
+    'service_type_id',
+    'status',
+    'nik_encrypted',
+    'nik_hash',
+    'full_name',
+    'birth_place',
+    'birth_date',
+    'gender',
+    'ktp_province_code',
+    'ktp_province_name',
+    'ktp_regency_code',
+    'ktp_regency_name',
+    'ktp_district_code',
+    'ktp_district_name',
+    'ktp_village_code',
+    'ktp_village_name',
+    'ktp_address_detail',
+    'ktp_postal_code',
     'domicile_same_as_ktp',
-    'domicile_province_code', 'domicile_province_name',
-    'domicile_regency_code', 'domicile_regency_name',
-    'domicile_district_code', 'domicile_district_name',
-    'domicile_village_code', 'domicile_village_name',
-    'domicile_address_detail', 'domicile_postal_code',
-    'latitude', 'longitude',
-    'physical_answers', 'current_step',
-    'submitted_at', 'reviewed_by', 'reviewed_at', 'rejection_reason',
-    'submission_count', 'rejection_history',
+    'domicile_province_code',
+    'domicile_province_name',
+    'domicile_regency_code',
+    'domicile_regency_name',
+    'domicile_district_code',
+    'domicile_district_name',
+    'domicile_village_code',
+    'domicile_village_name',
+    'domicile_address_detail',
+    'domicile_postal_code',
+    'latitude',
+    'longitude',
+    'physical_answers',
+    'current_step',
+    'submitted_at',
+    'reviewed_by',
+    'reviewed_at',
+    'rejection_reason',
+    'submission_count',
+    'rejection_history',
 ])]
 class PartnerRegistration extends Model
 {
@@ -146,7 +169,7 @@ class PartnerRegistration extends Model
     /** Hash deterministik dari NIK untuk cek keunikan. */
     public static function nikHash(string $nik): string
     {
-        return hash('sha256', config('app.key').$nik);
+        return hash('sha256', config('app.key') . $nik);
     }
 
     /** Enkripsi NIK sebelum simpan. */

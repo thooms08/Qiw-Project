@@ -76,8 +76,6 @@ class ProfilePasswordController extends Controller
         }
 
         $user->update(['password' => $request->input('password')]);
-
-        // Cabut semua token lain, pertahankan token yang sedang dipakai
         $currentTokenId = $user->currentAccessToken()->id;
         $user->tokens()->where('id', '!=', $currentTokenId)->delete();
 

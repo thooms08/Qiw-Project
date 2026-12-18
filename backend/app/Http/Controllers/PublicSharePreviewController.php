@@ -22,8 +22,8 @@ class PublicSharePreviewController extends Controller
         }
 
         $siteUrl = rtrim((string) config('xendit.frontend_url'), '/');
-        $url = $siteUrl.'/layanan/'.$slug;
-        $title = $service ? $service->title.' | QIW' : 'QIW | Layanan Jasa Harian Tepercaya';
+        $url = $siteUrl . '/layanan/' . $slug;
+        $title = $service ? $service->title . ' | QIW' : 'QIW | Layanan Jasa Harian Tepercaya';
         $description = $service
             ? trim(preg_replace('/\s+/', ' ', strip_tags($service->description)) ?? '')
             : 'Temukan dan pesan layanan harian dari mitra tepercaya di sekitar Anda melalui QIW.';
@@ -34,12 +34,12 @@ class PublicSharePreviewController extends Controller
             $scheme = parse_url($image, PHP_URL_SCHEME);
             $image = in_array($scheme, ['http', 'https'], true)
                 ? $image
-                : $siteUrl.'/'.ltrim($image, '/');
+                : $siteUrl . '/' . ltrim($image, '/');
         } else {
-            $image = $siteUrl.'/logo.png';
+            $image = $siteUrl . '/logo.png';
         }
 
-        $escape = static fn (string $value): string => htmlspecialchars(
+        $escape = static fn(string $value): string => htmlspecialchars(
             $value,
             ENT_QUOTES | ENT_SUBSTITUTE,
             'UTF-8',

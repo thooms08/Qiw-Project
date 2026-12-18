@@ -17,9 +17,15 @@ use Illuminate\Support\Str;
  * @property int $partner_id
  */
 #[Fillable([
-    'uuid', 'customer_id', 'partner_id', 'service_id',
-    'last_message_preview', 'last_message_type', 'last_message_at',
-    'customer_unread', 'partner_unread',
+    'uuid',
+    'customer_id',
+    'partner_id',
+    'service_id',
+    'last_message_preview',
+    'last_message_type',
+    'last_message_at',
+    'customer_unread',
+    'partner_unread',
 ])]
 class Conversation extends Model
 {

@@ -1,13 +1,13 @@
 import api from '../../lib/axios';
 
-// ─── Dashboard ───────────────────────────────────────────────────────────────
+// Dashboard 
 
 export async function getAdminDashboardRequest() {
   const { data } = await api.get('/admin/dashboard');
   return data.summary;
 }
 
-// ─── Verifikasi Pendaftaran Mitra ────────────────────────────────────────────
+// Verifikasi Pendaftaran Mitra 
 
 export async function getAdminRegistrationsRequest(params = {}) {
   const { data } = await api.get('/admin/registrations', { params });
@@ -29,7 +29,7 @@ export async function rejectRegistrationRequest(id, reason) {
   return data;
 }
 
-// ─── Bukti Tambahan Mitra ────────────────────────────────────────────────────
+// Bukti Tambahan Mitra
 
 export async function getAdminProofsRequest(params = {}) {
   const { data } = await api.get('/admin/proofs', { params });
@@ -51,7 +51,7 @@ export async function rejectProofRequest(id, reason) {
   return data;
 }
 
-// ─── Kelola Pengguna ─────────────────────────────────────────────────────────
+// Kelola Pengguna
 
 export async function getAdminUsersRequest(params = {}) {
   const { data } = await api.get('/admin/users', { params });
@@ -73,7 +73,7 @@ export async function unsuspendUserRequest(id) {
   return data;
 }
 
-// ─── Pemantauan Order ────────────────────────────────────────────────────────
+// Pemantauan Order
 
 export async function getAdminOrdersRequest(params = {}) {
   const { data } = await api.get('/admin/orders', { params });
@@ -85,7 +85,7 @@ export async function getAdminOrderDetailRequest(id) {
   return data.order;
 }
 
-// ─── Refund Manual ───────────────────────────────────────────────────────────
+// Refund Manual 
 
 export async function getAdminRefundsRequest(params = {}) {
   const { data } = await api.get('/admin/refunds', { params });
@@ -110,7 +110,7 @@ export async function rejectAdminRefundRequest(id, reason) {
   return data;
 }
 
-// ─── Pengaturan Sistem ───────────────────────────────────────────────────────
+// Pengaturan Sistem 
 
 export async function getAdminSettingsRequest() {
   const { data } = await api.get('/admin/settings');
@@ -122,7 +122,7 @@ export async function updateAdminSettingRequest(key, value) {
   return data;
 }
 
-// ─── Jejak Audit ─────────────────────────────────────────────────────────────
+// Jejak Audit 
 
 export async function getAdminAuditLogsRequest(params = {}) {
   const { data } = await api.get('/admin/audit-logs', { params });
@@ -134,7 +134,7 @@ export async function getAdminAuditLogDetailRequest(id) {
   return data.log;
 }
 
-// ─── Pantau Penarikan ────────────────────────────────────────────────────────
+// Pantau Penarikan
 
 export async function getAdminWithdrawalsRequest(params = {}) {
   const { data } = await api.get('/admin/withdrawals', { params });
@@ -158,7 +158,7 @@ export async function rejectAdminWithdrawalRequest(id, reason) {
   return data;
 }
 
-// ─── Pengajuan Ubah Alamat Mitra (Butir 8) ──────────────────────────────────
+// Pengajuan Ubah Alamat Mitra
 
 export async function getAdminAddressChangesRequest(params = {}) {
   const { data } = await api.get('/admin/address-changes', { params });
@@ -182,7 +182,7 @@ export async function rejectAdminAddressChangeRequest(id, rejectionReason) {
   return data;
 }
 
-// ─── Berkas Privat (blob) ────────────────────────────────────────────────────
+// Berkas Privat (blob)
 
 export async function fetchAdminBlobUrl(fileUrl) {
   const normalized = fileUrl.startsWith('/api/') ? fileUrl.slice(4) : fileUrl;

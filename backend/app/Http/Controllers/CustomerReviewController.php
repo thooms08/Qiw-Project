@@ -31,7 +31,7 @@ class CustomerReviewController extends Controller
             ->withQueryString();
 
         return response()->json([
-            'data' => collect($orders->items())->map(fn (Order $o) => [
+            'data' => collect($orders->items())->map(fn(Order $o) => [
                 'order_code' => $o->code,
                 'service_title' => $o->service_title,
                 'service_slug' => $o->service?->slug,
@@ -70,8 +70,8 @@ class CustomerReviewController extends Controller
         }
 
         if (! empty($validated['q'])) {
-            $search = '%'.trim($validated['q']).'%';
-            $query->whereHas('service', fn ($q) => $q->where('title', 'like', $search));
+            $search = '%' . trim($validated['q']) . '%';
+            $query->whereHas('service', fn($q) => $q->where('title', 'like', $search));
         }
 
         $sort = $validated['sort'] ?? 'latest';
@@ -81,7 +81,7 @@ class CustomerReviewController extends Controller
         $paginated = $query->paginate($perPage)->withQueryString();
 
         return response()->json([
-            'data' => collect($paginated->items())->map(fn (Review $r) => $this->format($r))->values(),
+            'data' => collect($paginated->items())->map(fn(Review $r) => $this->format($r))->values(),
             'meta' => [
                 'current_page' => $paginated->currentPage(),
                 'last_page' => $paginated->lastPage(),
@@ -91,7 +91,6 @@ class CustomerReviewController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
 
     private function format(Review $review): array
     {

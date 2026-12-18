@@ -20,22 +20,14 @@ import {
 } from "../features/register/api";
 import { useAuth } from "../features/auth/AuthContext";
 
-/**
- * Halaman register Mitra wizard (7 langkah, publik).
- * - Pengguna belum login mulai dari langkah 1-2.
- * - Setelah langkah 2 (buat akun), token disimpan dan wizard melanjutkan.
- * - Data tersimpan ke server per langkah (draft) agar bisa dilanjutkan kapan saja.
- * - Jika sudah login sebagai partner dengan draft aktif, lanjut dari langkah terakhir.
- */
 export default function RegisterPartner() {
   const navigate = useNavigate();
   const { user, isLoading } = useAuth();
   const [step, setStep] = useState(1);
   const [registration, setRegistration] = useState(null);
   const [loadingReg, setLoadingReg] = useState(false);
-  const [direction, setDirection] = useState(1); // 1 = maju, -1 = mundur
+  const [direction, setDirection] = useState(1);
 
-  // Jika sudah login sebagai partner, muat draft dan lanjut dari langkah terakhir
   useEffect(() => {
     if (isLoading) return;
     if (user?.role === "customer") {
@@ -56,15 +48,12 @@ export default function RegisterPartner() {
           navigate("/partner/status", { replace: true });
           return;
         }
-        // rejected: lanjutkan wizard untuk "Perbaiki dan Ajukan Kembali"
         if (!reg.service_type?.id) {
           setStep(1);
         } else {
-          // Langkah 2 adalah buat akun; mitra yang sudah login langsung lanjut minimal ke langkah 3
           setStep(Math.max(3, Math.min(7, reg.current_step ?? 3)));
         }
       } catch {
-        // Biarkan wizard tetap berjalan di langkah 1 jika draft belum tersedia
       } finally {
         if (!cancelled) setLoadingReg(false);
       }
@@ -84,7 +73,6 @@ export default function RegisterPartner() {
   const goBack = () => {
     setDirection(-1);
     setStep((s) => {
-      // Mitra yang sudah login tidak perlu kembali ke langkah 2 (buat akun)
       if (user?.role === "partner" && s === 3) return 1;
       return Math.max(1, s - 1);
     });
@@ -94,7 +82,6 @@ export default function RegisterPartner() {
   const updateReg = (reg) => setRegistration(reg);
 
   const handleStep1 = async (payload) => {
-    // Jika mitra sudah login (resume draft), simpan langsung ke server dan lompat ke langkah 3
     if (user?.role === "partner") {
       const updated = await saveStep1Request(payload);
       updateReg(updated);
@@ -116,9 +103,7 @@ export default function RegisterPartner() {
       try {
         const updated = await saveStep1Request(pending);
         updateReg(updated);
-      } catch {
-        // Tidak fatal; step1 bisa dikirim ulang lewat backend saat step lain
-      }
+      } catch {}
     }
     setStep(3);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -154,9 +139,7 @@ export default function RegisterPartner() {
     try {
       const fresh = await getRegistrationRequest();
       if (fresh) updateReg(fresh);
-    } catch {
-      // Tetap lanjut menggunakan state registration yang sudah tersinkron dari Step6Files
-    }
+    } catch {}
     goNext();
   };
 

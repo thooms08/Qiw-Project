@@ -9,6 +9,7 @@ use App\Models\Service;
 use App\Support\Geo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Detail layanan berdasarkan slug + ulasan.
@@ -34,7 +35,7 @@ class ServiceDetailController extends Controller
             ->with([
                 'partner.profile',
                 'serviceType.category',
-                'reviews' => fn ($r) => $r->with('user')->photoFirst(),
+                'reviews' => fn($r) => $r->with('user')->photoFirst(),
             ]);
 
         if ($request->has('lat') && $request->has('lng')) {
@@ -42,7 +43,7 @@ class ServiceDetailController extends Controller
                 ->join('partner_profiles as pp', 'pp.user_id', '=', 'services.user_id')
                 ->select('services.*')
                 ->addSelect(
-                    \DB::raw(Geo::haversineSql($request->float('lat'), $request->float('lng')).' as distance_km')
+                    DB::raw(Geo::haversineSql($request->float('lat'), $request->float('lng')) . ' as distance_km')
                 );
         }
 
@@ -55,11 +56,10 @@ class ServiceDetailController extends Controller
             ], 404);
         }
 
-        // Tambah 1 view sekali per pemanggilan detail (populeritas)
-        Service::withoutTouching(fn () => $service->increment('views_count'));
+        Service::withoutTouching(fn() => $service->increment('views_count'));
 
         $reviews = $service->relationLoaded('reviews') ? $service->reviews : collect();
-        $distribution = collect([5, 4, 3, 2, 1])->mapWithKeys(fn ($star) => [
+        $distribution = collect([5, 4, 3, 2, 1])->mapWithKeys(fn($star) => [
             $star => $reviews->where('rating', $star)->count(),
         ]);
 
@@ -82,27 +82,26 @@ class ServiceDetailController extends Controller
                 'media' => PartnerMedia::where('user_id', $partner->id)
                     ->orderByDesc('created_at')
                     ->get(['type', 'url', 'duration_seconds'])
-                    ->map(fn ($m) => [
+                    ->map(fn($m) => [
                         'type' => $m->type,
                         'url' => $m->url,
                         'duration_seconds' => $m->duration_seconds,
                     ]),
                 'certificates' => PartnerCertificate::where('user_id', $partner->id)
                     ->get(['title', 'description'])
-                    ->map(fn ($c) => [
+                    ->map(fn($c) => [
                         'title' => $c->title,
                         'description' => $c->description,
                     ]),
             ],
             'reviews' => [
-                // Ulasan berfoto diprioritaskan; sisanya dimuat lewat "lihat semua ulasan"
                 'list' => $reviews->take(self::PREVIEW_REVIEWS)
-                    ->map(fn ($review) => $review->toPublicArray())
+                    ->map(fn($review) => $review->toPublicArray())
                     ->values(),
                 'distribution' => $distribution,
                 'avg' => (float) $service->rating_avg,
                 'total' => $service->reviews_count,
-                'with_photos' => $reviews->filter(fn ($review) => ! empty($review->photos))->count(),
+                'with_photos' => $reviews->filter(fn($review) => ! empty($review->photos))->count(),
                 'total_loaded' => min(self::PREVIEW_REVIEWS, $reviews->count()),
             ],
         ]);
@@ -140,7 +139,7 @@ class ServiceDetailController extends Controller
             ->get();
 
         return response()->json([
-            'data' => $items->map(fn ($review) => $review->toPublicArray())->values(),
+            'data' => $items->map(fn($review) => $review->toPublicArray())->values(),
             'meta' => [
                 'total' => $total,
                 'skip' => $skip,

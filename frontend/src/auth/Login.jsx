@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   Banknote,
@@ -13,37 +13,39 @@ import {
   ShieldCheck,
   UserCheck,
   Wallet,
-} from 'lucide-react';
-import Alert from '../components/ui/Alert';
-import Button from '../components/ui/Button';
-import QiwLogo from '../components/ui/QiwLogo';
-import TypewriterText from '../components/ui/TypewriterText';
-import HoverInputField from '../features/auth/components/HoverInputField';
-import GoogleButton, { OrDivider } from '../features/auth/components/GoogleButton';
-import { useAuth } from '../features/auth/AuthContext';
-import { loginRequest } from '../features/auth/api';
-import { useLoginThrottle } from '../features/auth/useLoginThrottle';
+} from "lucide-react";
+import Alert from "../components/ui/Alert";
+import Button from "../components/ui/Button";
+import QiwLogo from "../components/ui/QiwLogo";
+import TypewriterText from "../components/ui/TypewriterText";
+import HoverInputField from "../features/auth/components/HoverInputField";
+import GoogleButton, {
+  OrDivider,
+} from "../features/auth/components/GoogleButton";
+import { useAuth } from "../features/auth/AuthContext";
+import { loginRequest } from "../features/auth/api";
+import { useLoginThrottle } from "../features/auth/useLoginThrottle";
 
 const TYPING_WORDS = [
-  'Tukang Bangunan',
-  'Servis AC & Elektronik',
-  'Tukang Urut & Pijat',
-  'Jasa Rumah Tangga',  
-  'Supir Harian',
+  "Tukang Bangunan",
+  "Servis AC & Elektronik",
+  "Tukang Urut & Pijat",
+  "Jasa Rumah Tangga",
+  "Supir Harian",
 ];
 
 const FEATURE_POINTS = [
   {
     icon: MapPin,
-    title: 'Mitra terdekat secara real-time',
+    title: "Mitra terdekat secara real-time",
   },
   {
     icon: Banknote,
-    title: 'Estimasi tarif per jam atau harian',
+    title: "Estimasi tarif per jam atau harian",
   },
   {
     icon: Wallet,
-    title: 'Pembayaran tunai & non-tunai',
+    title: "Pembayaran tunai & non-tunai",
   },
 ];
 
@@ -51,13 +53,14 @@ export default function Login() {
   const navigate = useNavigate();
   const { login } = useAuth();
   const reduceMotion = useReducedMotion();
-  const { isLocked, secondsLeft, attemptsLeft, recordFailure, resetAttempts } = useLoginThrottle();
+  const { isLocked, secondsLeft, attemptsLeft, recordFailure, resetAttempts } =
+    useLoginThrottle();
 
-  const [form, setForm] = useState({ identifier: '', password: '' });
+  const [form, setForm] = useState({ identifier: "", password: "" });
   const [remember, setRemember] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [credentialInvalid, setCredentialInvalid] = useState(false);
-  const [generalError, setGeneralError] = useState('');
+  const [generalError, setGeneralError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [focusedField, setFocusedField] = useState(null);
@@ -67,26 +70,29 @@ export default function Login() {
   const passwordRef = useRef(null);
 
   // Deteksi apakah input tampak seperti email (ada @)
-  const looksLikeEmail = form.identifier.includes('@');
+  const looksLikeEmail = form.identifier.includes("@");
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
     setFieldErrors((prev) => ({ ...prev, [name]: undefined }));
     setCredentialInvalid(false);
-    setGeneralError('');
+    setGeneralError("");
   };
 
   const validateField = (name, value) => {
-    if (name === 'identifier') {
+    if (name === "identifier") {
       const trimmed = value.trim();
-      if (!trimmed) return 'Email atau username wajib diisi.';
-      if (trimmed.includes('@') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-        return 'Format email belum benar. Contoh: nama@email.com';
+      if (!trimmed) return "Email atau username wajib diisi.";
+      if (
+        trimmed.includes("@") &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)
+      ) {
+        return "Format email belum benar. Contoh: nama@email.com";
       }
     }
-    if (name === 'password') {
-      if (!value) return 'Password wajib diisi.';
+    if (name === "password") {
+      if (!value) return "Password wajib diisi.";
     }
     return undefined;
   };
@@ -104,23 +110,22 @@ export default function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setGeneralError('');
+    setGeneralError("");
     setFieldErrors({});
     setCredentialInvalid(false);
 
-    // Blokir submit jika sedang dalam masa tunggu
     if (isLocked) return;
 
     const errors = {};
-    const identifierErr = validateField('identifier', form.identifier);
-    const passwordErr = validateField('password', form.password);
+    const identifierErr = validateField("identifier", form.identifier);
+    const passwordErr = validateField("password", form.password);
     if (identifierErr) errors.identifier = identifierErr;
     if (passwordErr) errors.password = passwordErr;
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       if (errors.identifier && errors.password) {
-        setGeneralError('Email/username dan password wajib diisi.');
+        setGeneralError("Email/username dan password wajib diisi.");
       }
       triggerShake();
       if (errors.identifier) identifierRef.current?.focus();
@@ -138,23 +143,22 @@ export default function Login() {
       resetAttempts();
       login(data.user, data.token, data.expires_at);
       const target =
-        data.user.role === 'admin'
-          ? '/admin'
-          : data.user.role === 'partner'
-            ? '/partner'
-            : '/beranda';
+        data.user.role === "admin"
+          ? "/admin"
+          : data.user.role === "partner"
+            ? "/partner"
+            : "/beranda";
       navigate(target, { replace: true });
     } catch (err) {
       const status = err.response?.status;
       const serverErrors = err.response?.data?.errors;
 
       if (status === 422 && err.response?.data?.credential_error) {
-        // Kredensial salah: satu pesan umum pada form dan tandai kedua kolom tanpa membocorkan mana yang salah
         recordFailure();
         setCredentialInvalid(true);
         setGeneralError(
           err.response?.data?.message ||
-            'Email/username atau password salah. Periksa kembali dan coba lagi.',
+            "Email/username atau password salah. Periksa kembali dan coba lagi.",
         );
         triggerShake();
         identifierRef.current?.focus();
@@ -170,15 +174,22 @@ export default function Login() {
       } else if (status === 429) {
         setGeneralError(
           err.response?.data?.message ||
-            'Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.',
+            "Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.",
         );
         triggerShake();
       } else if (status === 403) {
-        setGeneralError(err.response?.data?.message || 'Akun kamu tidak dapat masuk saat ini.');
+        setGeneralError(
+          err.response?.data?.message ||
+            "Akun kamu tidak dapat masuk saat ini.",
+        );
       } else if (!err.response) {
-        setGeneralError('Tidak bisa terhubung ke server. Periksa koneksi internet kamu.');
+        setGeneralError(
+          "Tidak bisa terhubung ke server. Periksa koneksi internet kamu.",
+        );
       } else {
-        setGeneralError('Terjadi kendala saat masuk. Coba lagi dalam beberapa saat.');
+        setGeneralError(
+          "Terjadi kendala saat masuk. Coba lagi dalam beberapa saat.",
+        );
       }
     } finally {
       setIsSubmitting(false);
@@ -196,10 +207,35 @@ export default function Login() {
           fill="none"
           aria-hidden="true"
         >
-          <circle cx="160" cy="160" r="146" stroke="currentColor" strokeWidth="2" />
-          <circle cx="160" cy="160" r="104" stroke="currentColor" strokeWidth="2" />
-          <circle cx="160" cy="160" r="62" stroke="currentColor" strokeWidth="22" />
-          <rect x="24" y="236" width="84" height="14" rx="7" fill="currentColor" />
+          <circle
+            cx="160"
+            cy="160"
+            r="146"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          <circle
+            cx="160"
+            cy="160"
+            r="104"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          <circle
+            cx="160"
+            cy="160"
+            r="62"
+            stroke="currentColor"
+            strokeWidth="22"
+          />
+          <rect
+            x="24"
+            y="236"
+            width="84"
+            height="14"
+            rx="7"
+            fill="currentColor"
+          />
         </svg>
 
         <div className="relative">
@@ -208,7 +244,9 @@ export default function Login() {
             <div className="flex items-center gap-2.5">
               <QiwLogo className="h-10 w-10 shadow-sm" showBorder={false} />
               <div>
-                <span className="block text-lg font-extrabold leading-none tracking-tight">QIW</span>
+                <span className="block text-lg font-extrabold leading-none tracking-tight">
+                  QIW
+                </span>
               </div>
             </div>
           </div>
@@ -217,9 +255,12 @@ export default function Login() {
           <div className="mt-6 lg:mt-10">
             <h1
               className="font-extrabold tracking-tight"
-              style={{ fontSize: 'clamp(1.65rem, 3.2vw, 2.5rem)', lineHeight: 1.15 }}
+              style={{
+                fontSize: "clamp(1.65rem, 3.2vw, 2.5rem)",
+                lineHeight: 1.15,
+              }}
             >
-              Satu platform untuk cari{' '}
+              Satu platform untuk cari{" "}
               <span className="mt-1 block text-accent">
                 <TypewriterText words={TYPING_WORDS} />
               </span>
@@ -235,7 +276,12 @@ export default function Login() {
               initial={reduceMotion ? false : { opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               whileHover={reduceMotion ? undefined : { x: 4 }}
-              transition={{ delay: idx * 0.05, type: 'spring', stiffness: 380, damping: 28 }}
+              transition={{
+                delay: idx * 0.05,
+                type: "spring",
+                stiffness: 380,
+                damping: 28,
+              }}
               className="group flex items-center gap-3.5 rounded-xl px-2 py-3.5 transition-colors hover:bg-white/10"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/15 text-accent transition-transform duration-200 group-hover:scale-105">
@@ -288,7 +334,9 @@ export default function Login() {
                 role="alert"
                 aria-live="polite"
               >
-                <p className="text-sm font-bold text-danger">Terlalu banyak percobaan gagal</p>
+                <p className="text-sm font-bold text-danger">
+                  Terlalu banyak percobaan gagal
+                </p>
                 <p className="text-xs text-ink-700">
                   Kamu bisa mencoba lagi dalam
                 </p>
@@ -310,7 +358,8 @@ export default function Login() {
                 className="mt-4 rounded-2xl bg-accent-light px-4 py-3 text-xs font-medium text-accent-dark"
                 role="alert"
               >
-                Peringatan: {attemptsLeft === 1 ? 'Satu' : 'Dua'} percobaan lagi sebelum login dikunci sementara.
+                Peringatan: {attemptsLeft === 1 ? "Satu" : "Dua"} percobaan lagi
+                sebelum login dikunci sementara.
               </motion.div>
             )}
           </AnimatePresence>
@@ -334,15 +383,15 @@ export default function Login() {
               id="identifier"
               name="identifier"
               type="text"
-              label={looksLikeEmail ? 'Email' : 'Email atau Username'}
+              label={looksLikeEmail ? "Email" : "Email atau Username"}
               autoComplete="username"
               placeholder="nama@email.com atau username"
               icon={Mail}
               value={form.identifier}
-              focused={focusedField === 'identifier'}
+              focused={focusedField === "identifier"}
               error={fieldErrors.identifier}
               invalid={credentialInvalid}
-              onFocus={() => setFocusedField('identifier')}
+              onFocus={() => setFocusedField("identifier")}
               onBlur={handleBlur}
               onChange={handleChange}
             />
@@ -352,23 +401,25 @@ export default function Login() {
               ref={passwordRef}
               id="password"
               name="password"
-              type={showPassword ? 'text' : 'password'}
+              type={showPassword ? "text" : "password"}
               label="Password"
               autoComplete="current-password"
               placeholder="Masukkan password kamu"
               icon={Lock}
               value={form.password}
-              focused={focusedField === 'password'}
+              focused={focusedField === "password"}
               error={fieldErrors.password}
               invalid={credentialInvalid}
-              onFocus={() => setFocusedField('password')}
+              onFocus={() => setFocusedField("password")}
               onBlur={handleBlur}
               onChange={handleChange}
               rightSlot={
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                  aria-label={
+                    showPassword ? "Sembunyikan password" : "Lihat password"
+                  }
                   className="flex h-8 w-8 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-surface hover:text-ink-900 active:scale-90"
                 >
                   {showPassword ? (
@@ -397,7 +448,9 @@ export default function Login() {
                   />
                 </div>
                 <div>
-                  <span className="text-sm font-semibold text-ink-900">Ingat saya</span>
+                  <span className="text-sm font-semibold text-ink-900">
+                    Ingat saya
+                  </span>
                 </div>
               </label>
 
@@ -409,7 +462,7 @@ export default function Login() {
                 disabled={isLocked || isSubmitting}
                 className="shadow-sm transition-shadow hover:shadow-float"
               >
-                {isLocked ? `Tunggu ${secondsLeft} detik...` : 'Masuk sekarang'}
+                {isLocked ? `Tunggu ${secondsLeft} detik...` : "Masuk sekarang"}
               </Button>
             </motion.div>
           </motion.form>
@@ -423,8 +476,10 @@ export default function Login() {
               className="group flex min-h-[44px] items-center justify-between rounded-2xl border border-line bg-canvas px-4 py-2.5 text-sm font-semibold text-ink-900 transition-all hover:-translate-y-0.5 hover:border-link/40 hover:bg-link-light/40 hover:text-link-dark active:scale-[0.98]"
             >
               <span>
-                Belum punya akun?{' '}
-                <span className="font-bold text-link">Daftar sebagai Customer</span>
+                Belum punya akun?{" "}
+                <span className="font-bold text-link">
+                  Daftar sebagai Customer
+                </span>
               </span>
               <ArrowRight
                 size={16}
@@ -438,8 +493,10 @@ export default function Login() {
               className="group flex min-h-[44px] items-center justify-between rounded-2xl bg-surface px-4 py-2.5 text-sm font-semibold text-ink-900 transition-all hover:-translate-y-0.5 hover:bg-link-light hover:text-link-dark active:scale-[0.98]"
             >
               <span>
-                Ingin menawarkan jasa?{' '}
-                <span className="font-bold text-link">Daftar sebagai Mitra</span>
+                Ingin menawarkan jasa?{" "}
+                <span className="font-bold text-link">
+                  Daftar sebagai Mitra
+                </span>
               </span>
               <ArrowRight
                 size={16}

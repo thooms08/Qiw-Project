@@ -1,20 +1,23 @@
-import { useEffect } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { X } from 'lucide-react';
+import { useEffect } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { X } from "lucide-react";
 
-/**
- * Dialog responsif: bottom sheet di mobile, modal terpusat di tablet/desktop (sm+).
- */
-export default function BottomSheet({ open, onClose, title, children, footer }) {
+export default function BottomSheet({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+}) {
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose?.();
+      if (e.key === "Escape") onClose?.();
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
   return (
@@ -43,7 +46,10 @@ export default function BottomSheet({ open, onClose, title, children, footer }) 
             transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
             className="relative z-10 flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-canvas pb-[max(1rem,env(safe-area-inset-bottom))] shadow-float sm:rounded-3xl sm:border sm:border-line sm:pb-0"
           >
-            <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden="true">
+            <div
+              className="flex justify-center pt-2.5 sm:hidden"
+              aria-hidden="true"
+            >
               <div className="h-1.5 w-10 rounded-full bg-ink-300" />
             </div>
 
@@ -64,7 +70,9 @@ export default function BottomSheet({ open, onClose, title, children, footer }) 
             <div className="overflow-y-auto px-5 py-4">{children}</div>
 
             {footer && (
-              <div className="border-t border-line bg-canvas px-5 py-3.5">{footer}</div>
+              <div className="border-t border-line bg-canvas px-5 py-3.5">
+                {footer}
+              </div>
             )}
           </motion.div>
         </div>

@@ -83,7 +83,6 @@ class AdminSettingController extends Controller
                 'group' => 'Batas Waktu',
             ],
 
-            // Grup: ETA Perjalanan
             'eta_road_factor' => [
                 'label' => 'Faktor Jalan ETA',
                 'description' => 'Pengali jarak garis lurus ke estimasi jarak jalan (1.0 = langsung, 1.5 = memutar 50%).',
@@ -112,7 +111,6 @@ class AdminSettingController extends Controller
                 'group' => 'ETA Perjalanan',
             ],
 
-            // Grup: Pembatasan Bisnis
             'business_restrictions_enabled' => [
                 'label' => 'Aktifkan Pembatasan Bisnis',
                 'description' => 'Aktifkan batas pembatalan harian dan batas order aktif per Customer. Nonaktifkan saat development.',
@@ -141,7 +139,6 @@ class AdminSettingController extends Controller
                 'group' => 'Pembatasan Bisnis',
             ],
 
-            // Grup: Lokasi
             'work_start_location_threshold_meters' => [
                 'label' => 'Jarak Toleransi Mulai Kerja',
                 'description' => 'Jarak maksimum Mitra ke lokasi order saat memulai pekerjaan (meter). Order ditandai bila melebihi ini.',
@@ -229,7 +226,7 @@ class AdminSettingController extends Controller
         );
 
         return response()->json([
-            'message' => 'Pengaturan "'.$def['label'].'" berhasil diperbarui.',
+            'message' => 'Pengaturan "' . $def['label'] . '" berhasil diperbarui.',
             'key' => $key,
             'value' => $newValue,
         ]);

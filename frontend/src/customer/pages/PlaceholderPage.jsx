@@ -1,18 +1,15 @@
-import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, Package } from 'lucide-react';
+import { Link, useLocation } from "react-router-dom";
+import { BookOpen, Package } from "lucide-react";
 
 const TITLES = {
-  '/pesanan': 'Pesanan',
-  '/chat': 'Chat',
-  '/profil': 'Profil',
+  "/pesanan": "Pesanan",
+  "/chat": "Chat",
+  "/profil": "Profil",
 };
 
-/**
- * Halaman menu Pesanan Customer sebelum modul transaksi penuh aktif.
- */
 export default function PlaceholderPage() {
   const location = useLocation();
-  const title = TITLES[location.pathname] ?? 'Pesanan';
+  const title = TITLES[location.pathname] ?? "Pesanan";
 
   return (
     <div className="mx-auto max-w-2xl px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pt-10">
@@ -24,7 +21,8 @@ export default function PlaceholderPage() {
           {title} segera tersedia
         </h1>
         <p className="mx-auto mt-1.5 max-w-sm text-sm text-ink-500">
-          Riwayat pemesanan akan tampil di sini. Kamu bisa memesan atau berkonsultasi langsung lewat katalog.
+          Riwayat pemesanan akan tampil di sini. Kamu bisa memesan atau
+          berkonsultasi langsung lewat katalog.
         </p>
         <Link
           to="/beranda/katalog"

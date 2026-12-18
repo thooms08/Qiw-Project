@@ -17,15 +17,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/** Proses pengembalian dana ke Xendit (aman dijalankan berulang). */
 class ProcessRefundJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
-
     public int $backoff = 60;
-
     public function __construct(public readonly int $orderId) {}
 
     public function handle(XenditService $xendit): void
@@ -45,7 +42,6 @@ class ProcessRefundJob implements ShouldQueue
             return;
         }
 
-        // Sudah selesai
         if (in_array($refund->status, ['succeeded', 'manual'], true)) {
             return;
         }
@@ -96,7 +92,7 @@ class ProcessRefundJob implements ShouldQueue
                 ]);
                 $order->update(['payment_status' => 'refund_pending']);
                 // Gagal sementara: akan dicoba ulang oleh antrean
-                throw new \RuntimeException('Refund gagal: '.$result['error']);
+                throw new \RuntimeException('Refund gagal: ' . $result['error']);
             }
         });
 
@@ -113,7 +109,7 @@ class ProcessRefundJob implements ShouldQueue
                     userId: (int) $adminId,
                     type: 'refund_manual_pending',
                     title: 'Refund manual menunggu proses',
-                    message: 'Refund pesanan '.$order->code.' sebesar Rp '.number_format($refund->amount, 0, ',', '.').' memerlukan tindakan Admin.',
+                    message: 'Refund pesanan ' . $order->code . ' sebesar Rp ' . number_format($refund->amount, 0, ',', '.') . ' memerlukan tindakan Admin.',
                     data: [
                         'refund_id' => $refund->id,
                         'order_code' => $order->code,

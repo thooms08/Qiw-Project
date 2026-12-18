@@ -77,7 +77,6 @@ class OrderStateService
         bool $deferBroadcast = false,
     ): Order {
         $result = DB::transaction(function () use ($order, $toStatus, $changedBy, $reasonCode, $reasonText, $deferBroadcast) {
-            // Lock baris agar satu permintaan menang
             $locked = Order::where('id', $order->id)->lockForUpdate()->first();
 
             if (! $locked) {
@@ -87,7 +86,6 @@ class OrderStateService
             $fromStatus = $locked->status;
 
             if ($fromStatus === $toStatus) {
-                // Sudah di status yang diminta (idempoten)
                 return $locked;
             }
 
@@ -138,7 +136,7 @@ class OrderStateService
         });
 
         if ($deferBroadcast) {
-            dispatch(fn () => $this->safeBroadcast($result))->afterResponse();
+            dispatch(fn() => $this->safeBroadcast($result))->afterResponse();
         }
 
         return $result;
@@ -147,7 +145,6 @@ class OrderStateService
     private function safeBroadcast(Order $order): void
     {
         try {
-            // Broadcast ke semua tab/perangkat Customer & Mitra (tanpa toOthers agar badge realtime selalu sinkron)
             broadcast(new OrderStatusChanged($order));
         } catch (\Throwable $e) {
             Log::warning('OrderStatusChanged broadcast failed', ['error' => $e->getMessage()]);
@@ -164,11 +161,10 @@ class OrderStateService
             $locked = Order::where('id', $order->id)->lockForUpdate()->first();
 
             if ($locked->settlement_done) {
-                return; // sudah diproses
+                return;
             }
 
             if ($locked->payment_method === 'xendit') {
-                // Kredit DP bersih ke saldo Mitra
                 PartnerLedger::addEntry(
                     partnerId: $locked->partner_id,
                     orderId: $locked->id,
@@ -178,7 +174,6 @@ class OrderStateService
                     idempotencyKey: "settle_dp_{$locked->code}",
                 );
             } else {
-                // Order tunai: catat komisi sebagai kewajiban (negatif)
                 PartnerLedger::addEntry(
                     partnerId: $locked->partner_id,
                     orderId: $locked->id,

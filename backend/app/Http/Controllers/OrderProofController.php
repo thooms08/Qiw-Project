@@ -19,13 +19,11 @@ use Throwable;
 class OrderProofController extends Controller
 {
     private const MAX_PHOTO_MB = 2;
-
     private const MAX_CUSTOMER_PROOFS = 10;
 
-    // Customer: unggah foto bukti (minimal 3, maks 10)
     public function uploadCustomerProof(Request $request, string $code): JsonResponse
     {
-        if (RateLimiter::tooManyAttempts('proof-upload:'.$request->user()->id, 20)) {
+        if (RateLimiter::tooManyAttempts('proof-upload:' . $request->user()->id, 20)) {
             return response()->json(['message' => 'Terlalu banyak unggahan. Tunggu sebentar.'], 429);
         }
 
@@ -33,10 +31,10 @@ class OrderProofController extends Controller
         $this->authorize('uploadProof', $order);
 
         if ($order->customerProofs->count() >= self::MAX_CUSTOMER_PROOFS) {
-            return response()->json(['message' => 'Maks '.self::MAX_CUSTOMER_PROOFS.' foto bukti.'], 422);
+            return response()->json(['message' => 'Maks ' . self::MAX_CUSTOMER_PROOFS . ' foto bukti.'], 422);
         }
 
-        $request->validate(['photo' => ['required', 'file', 'max:'.(self::MAX_PHOTO_MB * 1024)]]);
+        $request->validate(['photo' => ['required', 'file', 'max:' . (self::MAX_PHOTO_MB * 1024)]]);
 
         $file = $request->file('photo');
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath());
@@ -64,7 +62,7 @@ class OrderProofController extends Controller
             $order->update(['customer_proofs_uploaded' => true]);
         }
 
-        RateLimiter::hit('proof-upload:'.$request->user()->id, 300);
+        RateLimiter::hit('proof-upload:' . $request->user()->id, 300);
 
         try {
             broadcast(new OrderProofUploaded($order->fresh(), $newCount));
@@ -75,7 +73,6 @@ class OrderProofController extends Controller
             ]);
         }
 
-        // Jika Mitra sudah konfirmasi, cek apakah order bisa diselesaikan
         if ($order->fresh()->isBothSidesConfirmed()) {
             $stateService = app(OrderStateService::class);
             $fresh = $order->fresh();
@@ -93,10 +90,9 @@ class OrderProofController extends Controller
         ], 201);
     }
 
-    // Mitra: unggah foto konfirmasi (1 foto Customer)
     public function uploadPartnerProof(Request $request, string $code): JsonResponse
     {
-        if (RateLimiter::tooManyAttempts('proof-upload:'.$request->user()->id, 20)) {
+        if (RateLimiter::tooManyAttempts('proof-upload:' . $request->user()->id, 20)) {
             return response()->json(['message' => 'Terlalu banyak unggahan. Tunggu sebentar.'], 429);
         }
 
@@ -108,7 +104,7 @@ class OrderProofController extends Controller
             return response()->json(['message' => 'Pekerjaan belum dimulai.'], 422);
         }
 
-        $request->validate(['photo' => ['required', 'file', 'max:'.(self::MAX_PHOTO_MB * 1024)]]);
+        $request->validate(['photo' => ['required', 'file', 'max:' . (self::MAX_PHOTO_MB * 1024)]]);
 
         $file = $request->file('photo');
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath());
@@ -117,7 +113,6 @@ class OrderProofController extends Controller
             return response()->json(['message' => 'File harus berupa gambar (JPG, PNG, atau WebP).'], 422);
         }
 
-        // Hapus foto konfirmasi lama bila ada
         $existing = $order->partnerProof()->first();
         if ($existing) {
             Storage::disk('local')->delete($existing->path);
@@ -125,7 +120,6 @@ class OrderProofController extends Controller
         }
 
         $path = MediaStorage::savePrivateWebp($file->getRealPath(), $mime, "order-proofs/{$order->id}/partner");
-
         $proof = OrderProof::create([
             'order_id' => $order->id,
             'uploaded_by' => $request->user()->id,
@@ -137,12 +131,11 @@ class OrderProofController extends Controller
             'longitude' => $request->input('longitude'),
         ]);
 
-        RateLimiter::hit('proof-upload:'.$request->user()->id, 300);
+        RateLimiter::hit('proof-upload:' . $request->user()->id, 300);
 
         return response()->json(['proof_id' => $proof->id, 'url' => $proof->signedUrl()], 201);
     }
 
-    // Sajikan foto via signed URL
     public function serve(Request $request, int $proof): Response
     {
         abort_unless($request->hasValidSignature(), 403, 'Tautan tidak valid atau kedaluwarsa.');

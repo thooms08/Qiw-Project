@@ -79,7 +79,7 @@ class XenditService
             ]);
 
             throw new XenditException(
-                'Nominal DP tidak valid atau di bawah batas minimum pembayaran (Rp '.number_format($minDp, 0, ',', '.').').',
+                'Nominal DP tidak valid atau di bawah batas minimum pembayaran (Rp ' . number_format($minDp, 0, ',', '.') . ').',
                 'validation',
                 422
             );
@@ -320,8 +320,6 @@ class XenditService
 
         $body = $response->json();
         $errorCode = $body['error_code'] ?? '';
-
-        // Channel tidak mendukung auto-refund -> proses manual
         $manualCodes = [
             'REFUND_NOT_SUPPORTED_FOR_PAYMENT_METHOD',
             'REFUND_NOT_SUPPORTED',

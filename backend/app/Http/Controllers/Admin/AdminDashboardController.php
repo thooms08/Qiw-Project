@@ -27,7 +27,7 @@ class AdminDashboardController extends Controller
 
         $activeCustomersQuery = User::where('role', Role::Customer);
         $activePartnersQuery = User::where('role', Role::Partner)
-            ->whereHas('profile', fn ($q) => $q->whereIn('verification_status', ['verified', 'approved']));
+            ->whereHas('profile', fn($q) => $q->whereIn('verification_status', ['verified', 'approved']));
 
         if ($hasSuspendedColumn) {
             $activeCustomersQuery->where('is_suspended', false);

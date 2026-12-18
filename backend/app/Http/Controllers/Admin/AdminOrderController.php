@@ -80,7 +80,7 @@ class AdminOrderController extends Controller
         $paginated = $query->paginate($perPage)->withQueryString();
 
         return response()->json([
-            'data' => collect($paginated->items())->map(fn (Order $order): array => $this->formatOrderSummary($order))->values(),
+            'data' => collect($paginated->items())->map(fn(Order $order): array => $this->formatOrderSummary($order))->values(),
             'meta' => [
                 'current_page' => $paginated->currentPage(),
                 'last_page' => $paginated->lastPage(),
@@ -149,8 +149,6 @@ class AdminOrderController extends Controller
         if ($order->status === 'completed' && ! $order->customer_proofs_uploaded) {
             $flags[] = 'no_customer_proof';
         }
-
-        // Periksa apakah Mitra jauh dari lokasi saat memulai pekerjaan
         if (
             $order->partner_start_latitude !== null &&
             $order->location_latitude !== null
@@ -212,7 +210,7 @@ class AdminOrderController extends Controller
             }
         }
 
-        $payments = $order->payments->map(fn (Payment $p): array => [
+        $payments = $order->payments->map(fn(Payment $p): array => [
             'id' => $p->id,
             'status' => $p->status,
             'amount' => $p->amount,
@@ -279,7 +277,7 @@ class AdminOrderController extends Controller
                 'failure_reason' => $order->refund->failure_reason,
                 'processed_at' => $order->refund->processed_at?->toISOString(),
             ] : null,
-            'proofs' => $order->proofs->map(fn (OrderProof $p): array => [
+            'proofs' => $order->proofs->map(fn(OrderProof $p): array => [
                 'id' => $p->id,
                 'kind' => $p->kind,
                 'uploader_role' => $p->uploaded_by === $order->customer_id
@@ -296,7 +294,7 @@ class AdminOrderController extends Controller
                     'proofId' => $p->id,
                 ], false),
             ])->values(),
-            'status_history' => $order->statusHistories->map(fn ($h): array => [
+            'status_history' => $order->statusHistories->map(fn($h): array => [
                 'status' => $h->status,
                 'actor_type' => $h->actor_type ?? null,
                 'created_at' => $h->created_at?->toISOString(),

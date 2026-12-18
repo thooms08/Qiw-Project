@@ -1,9 +1,9 @@
-import { Link, Navigate, useLocation } from 'react-router-dom';
-import { ShieldAlert } from 'lucide-react';
-import { useAuth } from './AuthContext';
+import { Link, Navigate, useLocation } from "react-router-dom";
+import { ShieldAlert } from "lucide-react";
+import { useAuth } from "./AuthContext";
 
 /**
- * Guard route — redirect ke /login jika belum login.
+ * Guard route -redirect ke /login jika belum login.
  * requiredRole: 'customer' | 'partner' | 'admin' | undefined (bebas role)
  */
 export default function RequireAuth({ children, requiredRole }) {
@@ -19,8 +19,8 @@ export default function RequireAuth({ children, requiredRole }) {
   }
 
   if (requiredRole && user.role !== requiredRole) {
-    if (requiredRole === 'admin') {
-      const homePath = user.role === 'partner' ? '/partner' : '/beranda';
+    if (requiredRole === "admin") {
+      const homePath = user.role === "partner" ? "/partner" : "/beranda";
       return (
         <div className="flex min-h-dvh flex-col items-center justify-center bg-surface px-4 text-center">
           <div className="w-full max-w-sm rounded-2xl bg-canvas p-7 shadow-sm">
@@ -44,7 +44,12 @@ export default function RequireAuth({ children, requiredRole }) {
       );
     }
 
-    const fallback = user.role === 'admin' ? '/admin' : user.role === 'partner' ? '/partner' : '/beranda';
+    const fallback =
+      user.role === "admin"
+        ? "/admin"
+        : user.role === "partner"
+          ? "/partner"
+          : "/beranda";
     return <Navigate to={fallback} replace />;
   }
 
@@ -53,7 +58,11 @@ export default function RequireAuth({ children, requiredRole }) {
 
 function PageSkeleton() {
   return (
-    <div className="flex flex-col min-h-dvh bg-canvas animate-pulse" aria-busy="true" aria-label="Memuat halaman">
+    <div
+      className="flex flex-col min-h-dvh bg-canvas animate-pulse"
+      aria-busy="true"
+      aria-label="Memuat halaman"
+    >
       <div className="h-14 bg-surface border-b border-line" />
       <div className="flex-1 px-4 pt-6 max-w-screen-sm mx-auto w-full flex flex-col gap-4">
         <div className="h-6 w-1/2 rounded bg-surface" />

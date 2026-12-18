@@ -20,7 +20,6 @@ use Throwable;
 
 /**
  * Pengajuan penarikan saldo Mitra ke rekening bank / e-wallet.
- *
  * Alur:
  * 1. Mitra ajukan penarikan → saldo ditahan dan Admin diberi notifikasi
  * 2. Admin menyetujui di sistem dan memproses transfer secara manual di Xendit
@@ -37,11 +36,9 @@ class WithdrawalController extends Controller
         $partner = $request->user();
         $balance = PartnerLedger::balanceOf($partner->id);
         $minAmount = AppSetting::getInt('withdrawal_minimum_amount', 50000);
-
-        // Tagihan komisi tunai belum lunas (saldo negatif akibat tagihan ini)
         $cashCommissionOwed = (int) PartnerLedger::where('partner_id', $partner->id)
             ->where('type', 'cash_commission_owed')
-            ->sum('amount'); // nilai negatif
+            ->sum('amount');
         $cashCommissionOwed = abs(min(0, $cashCommissionOwed));
 
         $withdrawable = max(0, $balance);

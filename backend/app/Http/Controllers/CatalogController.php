@@ -33,14 +33,14 @@ class CatalogController extends Controller
         $hasCoords = $request->has('lat') && $request->has('lng');
 
         $categories = Category::query()
-            ->with(['serviceTypes' => fn ($q) => $q->active()->orderBy('sort_order')->orderBy('name')])
+            ->with(['serviceTypes' => fn($q) => $q->active()->orderBy('sort_order')->orderBy('name')])
             ->orderBy('sort_order')
             ->get();
 
-        $baseQuery = fn () => Service::query()
+        $baseQuery = fn() => Service::query()
             ->published()
             ->verifiedPartner()
-            ->whereHas('serviceType', fn ($q) => $q->active())
+            ->whereHas('serviceType', fn($q) => $q->active())
             ->with(['partner.profile', 'serviceType.category']);
 
         $featured = (clone $baseQuery())
@@ -68,13 +68,13 @@ class CatalogController extends Controller
         }
 
         return response()->json([
-            'categories' => $categories->map(fn ($category) => [
+            'categories' => $categories->map(fn($category) => [
                 'name' => $category->name,
                 'slug' => $category->slug,
                 'description' => $category->description,
                 'risk_level' => $category->risk_level,
                 'icon' => $category->serviceTypes->first()?->icon ?? 'briefcase',
-                'types' => $category->serviceTypes->map(fn ($type) => [
+                'types' => $category->serviceTypes->map(fn($type) => [
                     'name' => $type->name,
                     'slug' => $type->slug,
                     'icon' => $type->icon,
@@ -115,7 +115,7 @@ class CatalogController extends Controller
         $query = Service::query()
             ->published()
             ->verifiedPartner()
-            ->whereHas('serviceType', fn ($q) => $q->active())
+            ->whereHas('serviceType', fn($q) => $q->active())
             ->with(['partner.profile', 'serviceType.category']);
 
         // Pencarian kata kunci di banyak kolom yang relevan
@@ -137,18 +137,16 @@ class CatalogController extends Controller
         }
 
         if (! empty($validated['category'])) {
-            $query->whereHas('serviceType.category', fn ($c) => $c->where('slug', $validated['category']));
+            $query->whereHas('serviceType.category', fn($c) => $c->where('slug', $validated['category']));
         }
 
         if (! empty($validated['type'])) {
-            // Kompatibilitas slug lama agar tautan/bookmark lama tetap berjalan (Butir 1)
             $typeSlug = $validated['type'] === 'teknologi-pemrograman'
                 ? 'teknologi-manufaktur'
                 : $validated['type'];
-            $query->whereHas('serviceType', fn ($t) => $t->active()->where('slug', $typeSlug));
+            $query->whereHas('serviceType', fn($t) => $t->active()->where('slug', $typeSlug));
         }
 
-        // Tarif disamakan ke setara per jam agar filter harga adil antar satuan
         $hourlySql = "CASE services.price_unit
             WHEN 'minute' THEN services.price_amount * 60
             WHEN 'day' THEN services.price_amount / 24
@@ -169,16 +167,13 @@ class CatalogController extends Controller
             $query->where('rating_avg', '>=', (float) $validated['rating'])->where('reviews_count', '>', 0);
         }
 
-        // Jarak (hanya bila koordinat dikirim)
         if ($hasCoords) {
             $this->addDistance($query, $lat, $lng);
             if (! empty($validated['distance'])) {
-                // Pakai ekspresi mentah, bukan alias, agar query hitung pagination tetap valid
-                $query->whereRaw(Geo::haversineSql($lat, $lng).' <= ?', [(float) $validated['distance']]);
+                $query->whereRaw(Geo::haversineSql($lat, $lng) . ' <= ?', [(float) $validated['distance']]);
             }
         }
 
-        // Pengurutan
         match ($sort) {
             'nearest' => $hasCoords
                 ? $query->orderBy('distance_km')
@@ -214,6 +209,6 @@ class CatalogController extends Controller
         return $query
             ->join('partner_profiles as pp', 'pp.user_id', '=', 'services.user_id')
             ->select('services.*')
-            ->addSelect(DB::raw(Geo::haversineSql($lat, $lng).' as distance_km'));
+            ->addSelect(DB::raw(Geo::haversineSql($lat, $lng) . ' as distance_km'));
     }
 }

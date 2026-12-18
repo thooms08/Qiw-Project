@@ -33,12 +33,10 @@ class ReviewReplyController extends Controller
 
         $review = Review::with(['service', 'reply', 'user'])->findOrFail($reviewId);
 
-        // Pastikan layanan yang diulas adalah milik Mitra ini
         if ($review->service?->user_id !== $partner->id) {
             return response()->json(['message' => 'Kamu tidak dapat membalas ulasan ini.'], 403);
         }
 
-        // Sudah ada balasan aktif
         if ($review->reply !== null) {
             return response()->json(['message' => 'Ulasan ini sudah dibalas.'], 422);
         }
@@ -55,7 +53,6 @@ class ReviewReplyController extends Controller
 
         RateLimiter::hit($throttleKey, 600);
 
-        // Notifikasi ke Customer (hanya bila kelas UserNotification tersedia)
         if ($review->user_id && class_exists(UserNotification::class)) {
             try {
                 UserNotification::sendTo(

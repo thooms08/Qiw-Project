@@ -1,7 +1,7 @@
 /**
  * Logo resmi QIW (ikon Q dua tangan warna biru-merah-kuning).
  */
-export default function QiwLogo({ className = 'h-9 w-9', showBorder = true }) {
+export default function QiwLogo({ className = "h-9 w-9", showBorder = true }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -16,7 +16,7 @@ export default function QiwLogo({ className = 'h-9 w-9', showBorder = true }) {
         height="118"
         rx="30"
         fill="#FFFFFF"
-        stroke={showBorder ? '#E8E6E3' : 'none'}
+        stroke={showBorder ? "#E8E6E3" : "none"}
         strokeWidth={showBorder ? 2 : 0}
       />
       <polyline

@@ -7,8 +7,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
-    'order_id', 'partner_id', 'customer_id', 'extra_duration', 'extra_amount',
-    'proposed_total', 'proposed_remaining_amount', 'status', 'expires_at', 'responded_at',
+    'order_id',
+    'partner_id',
+    'customer_id',
+    'extra_duration',
+    'extra_amount',
+    'proposed_total',
+    'proposed_remaining_amount',
+    'status',
+    'expires_at',
+    'responded_at',
 ])]
 class OrderDurationChangeRequest extends Model
 {

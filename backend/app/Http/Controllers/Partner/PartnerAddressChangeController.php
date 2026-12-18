@@ -26,14 +26,14 @@ class PartnerAddressChangeController extends Controller
             ->limit(10)
             ->get();
 
-        $pending = $requests->first(fn ($r) => $r->isPending());
+        $pending = $requests->first(fn($r) => $r->isPending());
         $latest = $requests->first();
 
         return response()->json([
             'active_address' => $this->activeDomicileFromProfile($profile),
             'pending_request' => $pending ? $this->format($pending) : null,
             'latest_request' => $latest ? $this->format($latest) : null,
-            'history' => $requests->map(fn ($r) => $this->format($r))->values(),
+            'history' => $requests->map(fn($r) => $this->format($r))->values(),
         ]);
     }
 
@@ -66,7 +66,6 @@ class PartnerAddressChangeController extends Controller
         ]);
 
         $result = DB::transaction(function () use ($user, $validated) {
-            // Lock profil untuk mencegah dua pengajuan pending bersamaan (race condition)
             $profile = PartnerProfile::where('user_id', $user->id)->lockForUpdate()->firstOrFail();
 
             $hasPending = PartnerAddressChangeRequest::where('user_id', $user->id)
@@ -160,12 +159,18 @@ class PartnerAddressChangeController extends Controller
     {
         if (! $profile) {
             return [
-                'province_code' => null, 'province_name' => null,
-                'regency_code' => null, 'regency_name' => null,
-                'district_code' => null, 'district_name' => null,
-                'village_code' => null, 'village_name' => null,
-                'address_detail' => null, 'postal_code' => null,
-                'latitude' => null, 'longitude' => null,
+                'province_code' => null,
+                'province_name' => null,
+                'regency_code' => null,
+                'regency_name' => null,
+                'district_code' => null,
+                'district_name' => null,
+                'village_code' => null,
+                'village_name' => null,
+                'address_detail' => null,
+                'postal_code' => null,
+                'latitude' => null,
+                'longitude' => null,
             ];
         }
 

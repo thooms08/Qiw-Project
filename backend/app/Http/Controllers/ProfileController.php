@@ -16,9 +16,6 @@ use Illuminate\Support\Facades\Http;
  */
 class ProfileController extends Controller
 {
-    // -------------------------------------------------------------------------
-    // Ambil profil
-    // -------------------------------------------------------------------------
 
     public function show(Request $request): JsonResponse
     {
@@ -29,9 +26,7 @@ class ProfileController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Perbarui informasi pribadi (name, display_name, phone_whatsapp, email)
-    // -------------------------------------------------------------------------
 
     public function updateInfo(Request $request): JsonResponse
     {
@@ -42,13 +37,11 @@ class ProfileController extends Controller
                 'not_regex:/\b(admin|resmi|qiw|support|official)\b/i'],
         ];
 
-        // Email: wajib konfirmasi password
         if ($request->has('email')) {
             $rules['email'] = ['required', 'email', 'max:150', 'unique:users,email,'.$user->id];
             $rules['current_password_for_email'] = ['required', 'current_password'];
         }
 
-        // Nomor WhatsApp
         if ($request->has('phone_whatsapp')) {
             $rules['phone_whatsapp'] = ['nullable', 'string', 'regex:/^(0|62|8)\d{8,14}$/'];
         }
@@ -80,7 +73,6 @@ class ProfileController extends Controller
                 ? User::normalizePhone($validated['phone_whatsapp'])
                 : null;
 
-            // Cek keunikan nomor setelah normalisasi
             if ($normalized && User::where('phone_whatsapp', $normalized)->where('id', '!=', $user->id)->exists()) {
                 return response()->json([
                     'message' => 'Validasi gagal.',
@@ -105,9 +97,7 @@ class ProfileController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Perbarui lokasi Customer (endpoint khusus Customer)
-    // -------------------------------------------------------------------------
 
     public function updateLocation(Request $request): JsonResponse
     {
@@ -140,9 +130,7 @@ class ProfileController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Perbarui alamat domisili Mitra
-    // -------------------------------------------------------------------------
 
     public function updateDomicile(Request $request): JsonResponse
     {
@@ -175,9 +163,6 @@ class ProfileController extends Controller
 
         $profile->update($validated);
 
-        // Koordinat tidak diubah otomatis dari alamat teks (geocoding tidak diimplementasikan);
-        // latitude/longitude tetap seperti semula untuk fitur pencarian terdekat.
-
         ProfileChangeLog::record($user->id, 'address', $old, [
             'domicile_province_code' => $validated['domicile_province_code'] ?? null,
             'domicile_address_detail' => $validated['domicile_address_detail'] ?? null,
@@ -189,9 +174,7 @@ class ProfileController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Perbarui data fisik Mitra
-    // -------------------------------------------------------------------------
 
     public function updatePhysical(Request $request): JsonResponse
     {
@@ -221,9 +204,7 @@ class ProfileController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Data wilayah (proxy + cache) untuk dropdown bertingkat
-    // -------------------------------------------------------------------------
 
     public function regions(Request $request, string $level, string $code = ''): JsonResponse
     {
@@ -248,7 +229,7 @@ class ProfileController extends Controller
                     return $response->json();
                 }
             } catch (\Throwable) {
-                // fall through
+               
             }
 
             return null;
@@ -261,16 +242,12 @@ class ProfileController extends Controller
         return response()->json($data);
     }
 
-    // -------------------------------------------------------------------------
     // Helper: bangun payload profil
-    // -------------------------------------------------------------------------
 
     public function buildPayload(User $user): array
     {
         $isPartner = $user->role->value === 'partner';
         $profile = $isPartner ? $user->partnerProfile : null;
-
-        // NIK: tampilkan 4 digit terakhir saja
         $nikMasked = null;
         if ($profile?->nik_encrypted) {
             $nik = $profile->decryptNik();
@@ -290,12 +267,10 @@ class ProfileController extends Controller
             'has_password' => (bool) $user->has_password,
             'google_linked' => ! empty($user->google_id),
             'username_changed_count' => $user->username_changed_count,
-            // Nomor WhatsApp: hanya tampilkan ke pemilik
             'phone_whatsapp' => $user->formattedPhone(),
             'phone_whatsapp_raw' => $user->phone_whatsapp,
         ];
 
-        // Lokasi Customer (hanya untuk Customer)
         if (! $isPartner) {
             $payload['location'] = [
                 'province_code' => $user->location_province_code,
@@ -315,8 +290,6 @@ class ProfileController extends Controller
         }
 
         if ($isPartner && $profile) {
-            // Agregat rating dari semua layanan mitra (hanya ringkasan —
-            // daftar ulasan lengkap tersedia di tab Ulasan Mitra)
             $services = $user->services()->get(['id', 'rating_avg', 'reviews_count']);
             $totalReviews = $services->sum('reviews_count');
             $ratingAvg = $totalReviews > 0
@@ -328,13 +301,11 @@ class ProfileController extends Controller
                 'service_type' => $profile->service_type,
                 'service_category' => $profile->service_category,
                 'service_category_risk' => $profile->service_category_risk,
-                // Identitas terkunci (read-only)
                 'nik_masked' => $nikMasked,
                 'legal_name' => $profile->legal_name,
                 'birth_date' => $profile->birth_date?->toDateString(),
                 'birth_place' => $profile->birth_place,
                 'gender' => $profile->gender,
-                // Alamat KTP terkunci
                 'ktp' => [
                     'province_code' => $profile->ktp_province_code,
                     'province_name' => $profile->ktp_province_name,
@@ -345,7 +316,6 @@ class ProfileController extends Controller
                     'address_detail' => $profile->ktp_address_detail,
                     'postal_code' => $profile->ktp_postal_code,
                 ],
-                // Alamat domisili (editable)
                 'domicile_same_as_ktp' => $profile->domicile_same_as_ktp,
                 'domicile' => [
                     'province_code' => $profile->domicile_province_code,
@@ -363,7 +333,6 @@ class ProfileController extends Controller
                 'city' => $profile->city ?? $profile->domicile_regency_name,
                 'experience_years' => $profile->experience_years,
                 'completed_jobs' => $profile->completed_jobs,
-                // Rating dan ulasan
                 'rating_avg' => $ratingAvg,
                 'reviews_count' => $totalReviews,
             ];

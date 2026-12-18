@@ -15,7 +15,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $image_path
  */
 #[Fillable([
-    'conversation_id', 'sender_id', 'type', 'body', 'image_path', 'read_at',
+    'conversation_id',
+    'sender_id',
+    'type',
+    'body',
+    'image_path',
+    'read_at',
 ])]
 class Message extends Model
 {

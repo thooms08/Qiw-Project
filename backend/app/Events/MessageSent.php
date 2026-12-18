@@ -10,11 +10,6 @@ use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\URL;
 
-/**
- * Broadcast ke private channel percakapan saat ada pesan baru.
- * Data sengaja ringkas (<10KB) — foto tidak dikirim lewat Pusher,
- * hanya URL signed sementara.
- */
 class MessageSent implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
@@ -24,7 +19,7 @@ class MessageSent implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('conversation.'.$this->message->conversation->uuid),
+            new PrivateChannel('conversation.' . $this->message->conversation->uuid),
         ];
     }
 
@@ -45,7 +40,6 @@ class MessageSent implements ShouldBroadcastNow
             'sender_photo' => $sender?->profile?->photo_url,
             'type' => $this->message->type,
             'body' => $this->message->body,
-            // URL signed sementara — bukan path storage langsung
             'image_url' => $this->message->image_path
                 ? URL::temporarySignedRoute('chat.image', now()->addMinutes(10), ['message' => $this->message->id])
                 : null,

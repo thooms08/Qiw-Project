@@ -15,15 +15,30 @@ use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable([
-    'name', 'display_name', 'email', 'password', 'role', 'username',
-    'phone_whatsapp', 'photo_path', 'username_changed_count',
-    'is_suspended', 'suspension_reason', 'suspended_at',
-    'location_province_code', 'location_province_name',
-    'location_regency_code', 'location_regency_name',
-    'location_district_code', 'location_district_name',
-    'location_village_code', 'location_village_name',
-    'location_address_detail', 'location_landmark',
-    'location_latitude', 'location_longitude',
+    'name',
+    'display_name',
+    'email',
+    'password',
+    'role',
+    'username',
+    'phone_whatsapp',
+    'photo_path',
+    'username_changed_count',
+    'is_suspended',
+    'suspension_reason',
+    'suspended_at',
+    'location_province_code',
+    'location_province_name',
+    'location_regency_code',
+    'location_regency_name',
+    'location_district_code',
+    'location_district_name',
+    'location_village_code',
+    'location_village_name',
+    'location_address_detail',
+    'location_landmark',
+    'location_latitude',
+    'location_longitude',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -56,9 +71,6 @@ class User extends Authenticatable
             && $this->location_longitude !== null;
     }
 
-    // -------------------------------------------------------------------------
-    // Relasi (dari main: katalog, chat; dari profile: profil, bukti)
-    // -------------------------------------------------------------------------
 
     /** Profil mitra — alias untuk kompatibilitas dengan kode katalog & chat di main. */
     public function profile(): HasOne
@@ -114,10 +126,6 @@ class User extends Authenticatable
         return $this->hasMany(Withdrawal::class, 'partner_id');
     }
 
-    // -------------------------------------------------------------------------
-    // Helpers
-    // -------------------------------------------------------------------------
-
     /** Nama yang ditampilkan ke pengguna lain. */
     public function displayName(): string
     {
@@ -143,9 +151,9 @@ class User extends Authenticatable
     {
         $phone = preg_replace('/\D/', '', $phone);
         if (str_starts_with($phone, '0')) {
-            $phone = '62'.substr($phone, 1);
+            $phone = '62' . substr($phone, 1);
         } elseif (str_starts_with($phone, '8')) {
-            $phone = '62'.$phone;
+            $phone = '62' . $phone;
         }
 
         return $phone;
@@ -159,7 +167,7 @@ class User extends Authenticatable
         }
 
         return str_starts_with($this->phone_whatsapp, '62')
-            ? '+'.$this->phone_whatsapp
+            ? '+' . $this->phone_whatsapp
             : $this->phone_whatsapp;
     }
 }

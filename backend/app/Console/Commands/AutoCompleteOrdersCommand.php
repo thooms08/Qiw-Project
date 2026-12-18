@@ -14,7 +14,6 @@ class AutoCompleteOrdersCommand extends Command
 
     public function handle(): void
     {
-        // Mitra sudah konfirmasi tapi Customer belum upload foto & batas waktu lewat
         $orders = Order::where('status', 'in_progress')
             ->where('partner_confirmed', true)
             ->where('customer_proofs_uploaded', false)

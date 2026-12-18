@@ -1,46 +1,36 @@
-import { useEffect, useRef, useState } from 'react';
-import { Crosshair, MapPin } from 'lucide-react';
+import { useEffect, useRef, useState } from "react";
+import { Crosshair, MapPin } from "lucide-react";
 
-/**
- * MapPicker — peta interaktif berbasis Leaflet + OpenStreetMap (tanpa API key).
- *
- * Props:
- *   lat          {number|null}  — latitude awal pin
- *   lng          {number|null}  — longitude awal pin
- *   onChange     {(lat, lng) => void} — dipanggil setiap kali pin dipindah
- *   height       {string}       — tinggi kontainer peta, default "280px"
- *   disabled     {boolean}      — nonaktifkan interaksi
- *
- * Cara pakai:
- *   <MapPicker lat={-6.2} lng={106.8} onChange={(lat, lng) => set({ lat, lng })} />
- */
-export default function MapPicker({ lat, lng, onChange, height = '280px', disabled = false }) {
+export default function MapPicker({
+  lat,
+  lng,
+  onChange,
+  height = "280px",
+  disabled = false,
+}) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
   const [ready, setReady] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [locateError, setLocateError] = useState('');
-
-  // Koordinat default: tengah Indonesia jika belum ada titik
+  const [locateError, setLocateError] = useState("");
   const defaultLat = lat ?? -2.5;
   const defaultLng = lng ?? 118.0;
   const defaultZoom = lat != null ? 16 : 5;
 
-  // Inisialisasi Leaflet sekali saat mount
   useEffect(() => {
-    if (mapRef.current) return; // sudah diinisialisasi
+    if (mapRef.current) return;
 
     let L;
-    import('leaflet').then((mod) => {
+    import("leaflet").then((mod) => {
       L = mod.default;
-
-      // Fix path ikon Leaflet default (Vite mengganti path assets)
       delete L.Icon.Default.prototype._getIconUrl;
       L.Icon.Default.mergeOptions({
-        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-        iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-        shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+        iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+        iconRetinaUrl:
+          "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+        shadowUrl:
+          "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
       });
 
       if (!containerRef.current) return;
@@ -52,14 +42,14 @@ export default function MapPicker({ lat, lng, onChange, height = '280px', disabl
         scrollWheelZoom: true,
       });
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution:
+          '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         maxZoom: 19,
       }).addTo(map);
 
-      // Buat ikon merah custom (warna brand)
       const redIcon = L.divIcon({
-        className: '',
+        className: "",
         html: `<div style="
           width:28px;height:36px;
           background:#E5322D;
@@ -73,14 +63,13 @@ export default function MapPicker({ lat, lng, onChange, height = '280px', disabl
         popupAnchor: [0, -36],
       });
 
-      // Tambah marker jika koordinat sudah ada
       if (lat != null && lng != null) {
         const marker = L.marker([lat, lng], {
           draggable: !disabled,
           icon: redIcon,
         }).addTo(map);
 
-        marker.on('dragend', (e) => {
+        marker.on("dragend", (e) => {
           const { lat: newLat, lng: newLng } = e.target.getLatLng();
           onChange?.(newLat, newLng);
         });
@@ -88,8 +77,7 @@ export default function MapPicker({ lat, lng, onChange, height = '280px', disabl
         markerRef.current = marker;
       }
 
-      // Klik di peta → pindahkan pin
-      map.on('click', (e) => {
+      map.on("click", (e) => {
         if (disabled) return;
         const { lat: newLat, lng: newLng } = e.latlng;
 
@@ -101,7 +89,7 @@ export default function MapPicker({ lat, lng, onChange, height = '280px', disabl
             icon: redIcon,
           }).addTo(map);
 
-          marker.on('dragend', (ev) => {
+          marker.on("dragend", (ev) => {
             const { lat: dLat, lng: dLng } = ev.target.getLatLng();
             onChange?.(dLat, dLng);
           });
@@ -123,10 +111,8 @@ export default function MapPicker({ lat, lng, onChange, height = '280px', disabl
         markerRef.current = null;
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sinkronkan posisi marker jika lat/lng berubah dari luar
   useEffect(() => {
     if (!mapRef.current || lat == null || lng == null) return;
     const { map, L, redIcon } = mapRef.current;
@@ -139,7 +125,7 @@ export default function MapPicker({ lat, lng, onChange, height = '280px', disabl
         icon: redIcon,
       }).addTo(map);
 
-      marker.on('dragend', (e) => {
+      marker.on("dragend", (e) => {
         const { lat: dLat, lng: dLng } = e.target.getLatLng();
         onChange?.(dLat, dLng);
       });
@@ -148,16 +134,15 @@ export default function MapPicker({ lat, lng, onChange, height = '280px', disabl
     }
 
     map.setView([lat, lng], Math.max(map.getZoom(), 15));
-  }, [lat, lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lat, lng]);
 
-  // Tombol "Lokasi saya" — geolocation → pindahkan pin
   const handleGeolocate = () => {
     if (!navigator.geolocation) {
-      setLocateError('Perangkat tidak mendukung geolokasi.');
+      setLocateError("Perangkat tidak mendukung geolokasi.");
       return;
     }
     setLocating(true);
-    setLocateError('');
+    setLocateError("");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const newLat = pos.coords.latitude;
@@ -166,7 +151,7 @@ export default function MapPicker({ lat, lng, onChange, height = '280px', disabl
         setLocating(false);
       },
       () => {
-        setLocateError('Izin lokasi ditolak. Aktifkan akses lokasi perangkat.');
+        setLocateError("Izin lokasi ditolak. Aktifkan akses lokasi perangkat.");
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 12000 },
@@ -182,7 +167,7 @@ export default function MapPicker({ lat, lng, onChange, height = '280px', disabl
 
         <div
           ref={containerRef}
-          style={{ height, width: '100%' }}
+          style={{ height, width: "100%" }}
           aria-label="Peta pilih lokasi"
         />
 
@@ -199,7 +184,12 @@ export default function MapPicker({ lat, lng, onChange, height = '280px', disabl
             {locating ? (
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-link border-t-transparent" />
             ) : (
-              <Crosshair size={18} strokeWidth={2} className="text-link" aria-hidden="true" />
+              <Crosshair
+                size={18}
+                strokeWidth={2}
+                className="text-link"
+                aria-hidden="true"
+              />
             )}
           </button>
         )}
@@ -221,25 +211,19 @@ export default function MapPicker({ lat, lng, onChange, height = '280px', disabl
       )}
 
       {/* Error geolokasi */}
-      {locateError && (
-        <p className="text-xs text-danger">{locateError}</p>
-      )}
+      {locateError && <p className="text-xs text-danger">{locateError}</p>}
     </div>
   );
 }
 
-/**
- * Inject Leaflet CSS ke <head> satu kali.
- * Leaflet memerlukan CSS-nya agar ikon dan kontrol tampil benar.
- */
 function LeafletCSS() {
   useEffect(() => {
-    const id = 'leaflet-css';
+    const id = "leaflet-css";
     if (document.getElementById(id)) return;
-    const link = document.createElement('link');
+    const link = document.createElement("link");
     link.id = id;
-    link.rel = 'stylesheet';
-    link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    link.rel = "stylesheet";
+    link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
     document.head.appendChild(link);
   }, []);
   return null;

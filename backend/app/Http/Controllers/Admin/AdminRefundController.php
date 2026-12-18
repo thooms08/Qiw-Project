@@ -19,9 +19,7 @@ use Illuminate\Support\Facades\Gate;
  */
 class AdminRefundController extends Controller
 {
-    /**
-     * Daftar refund yang perlu diproses manual.
-     */
+
     public function index(Request $request): JsonResponse
     {
         Gate::authorize('admin.refunds.manage');
@@ -52,7 +50,7 @@ class AdminRefundController extends Controller
         ];
 
         return response()->json([
-            'data' => collect($paginated->items())->map(fn (Refund $refund): array => $this->formatRefund($refund))->values(),
+            'data' => collect($paginated->items())->map(fn(Refund $refund): array => $this->formatRefund($refund))->values(),
             'meta' => [
                 'current_page' => $paginated->currentPage(),
                 'last_page' => $paginated->lastPage(),
@@ -100,7 +98,7 @@ class AdminRefundController extends Controller
                 ->findOrFail($id);
 
             if ($refund->status !== 'manual') {
-                return ['error' => 'Refund ini sudah berstatus "'.$refund->status.'". Tidak perlu diproses lagi.', 'code' => 422];
+                return ['error' => 'Refund ini sudah berstatus "' . $refund->status . '". Tidak perlu diproses lagi.', 'code' => 422];
             }
 
             $refund->update([
@@ -127,7 +125,7 @@ class AdminRefundController extends Controller
                 action: 'refund.manual_marked_done',
                 targetType: 'refund',
                 targetId: $refund->id,
-                targetLabel: 'Refund #'.$refund->id.' — '.$refund->order?->code,
+                targetLabel: 'Refund #' . $refund->id . ' — ' . $refund->order?->code,
                 reason: null,
                 oldValues: ['status' => 'manual'],
                 newValues: [
@@ -143,7 +141,7 @@ class AdminRefundController extends Controller
                     userId: $refund->order->customer_id,
                     type: 'refund_done',
                     title: 'Pengembalian dana selesai',
-                    message: 'Pengembalian dana untuk pesanan '.$refund->order->code.' sebesar Rp '.number_format($refund->amount, 0, ',', '.').' telah diproses.',
+                    message: 'Pengembalian dana untuk pesanan ' . $refund->order->code . ' sebesar Rp ' . number_format($refund->amount, 0, ',', '.') . ' telah diproses.',
                     data: ['order_code' => $refund->order->code, 'amount' => $refund->amount],
                 );
             }
@@ -197,7 +195,7 @@ class AdminRefundController extends Controller
                 action: 'refund.manual_rejected',
                 targetType: 'refund',
                 targetId: $refund->id,
-                targetLabel: 'Refund #'.$refund->id.' — '.$refund->order?->code,
+                targetLabel: 'Refund #' . $refund->id . ' — ' . $refund->order?->code,
                 reason: $reason,
                 oldValues: ['status' => 'manual'],
                 newValues: ['status' => 'rejected', 'rejection_reason' => $reason],
@@ -210,7 +208,7 @@ class AdminRefundController extends Controller
                     userId: $refund->order->customer_id,
                     type: 'refund_rejected',
                     title: 'Pengembalian dana ditolak',
-                    message: 'Pengembalian dana untuk pesanan '.$refund->order->code.' ditolak. Alasan: '.$reason,
+                    message: 'Pengembalian dana untuk pesanan ' . $refund->order->code . ' ditolak. Alasan: ' . $reason,
                     data: [
                         'order_code' => $refund->order->code,
                         'amount' => $refund->amount,

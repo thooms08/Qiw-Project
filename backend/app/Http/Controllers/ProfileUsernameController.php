@@ -17,15 +17,30 @@ class ProfileUsernameController extends Controller
     private const MAX_CHANGES = 3;
 
     private const RESERVED = [
-        'admin', 'administrator', 'support', 'qiw', 'official',
-        'resmi', 'help', 'root', 'system', 'mod', 'moderator', 'cs',
+        'admin',
+        'administrator',
+        'support',
+        'qiw',
+        'official',
+        'resmi',
+        'help',
+        'root',
+        'system',
+        'mod',
+        'moderator',
+        'cs',
     ];
 
     public function check(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'username' => ['required', 'string', 'min:3', 'max:30',
-                'regex:/^[a-z0-9][a-z0-9._]*[a-z0-9]$|^[a-z0-9]$/'],
+            'username' => [
+                'required',
+                'string',
+                'min:3',
+                'max:30',
+                'regex:/^[a-z0-9][a-z0-9._]*[a-z0-9]$|^[a-z0-9]$/'
+            ],
         ], [
             'username.regex' => 'Username hanya boleh huruf kecil, angka, titik, atau garis bawah, serta tidak diawali/diakhiri karakter pemisah.',
         ]);
@@ -45,22 +60,25 @@ class ProfileUsernameController extends Controller
 
     public function update(Request $request): JsonResponse
     {
-        if (RateLimiter::tooManyAttempts('username-change:'.$request->user()->id, 5)) {
+        if (RateLimiter::tooManyAttempts('username-change:' . $request->user()->id, 5)) {
             return response()->json(['message' => 'Terlalu banyak percobaan. Tunggu sebentar.'], 429);
         }
-        RateLimiter::hit('username-change:'.$request->user()->id, 3600);
+        RateLimiter::hit('username-change:' . $request->user()->id, 3600);
 
         $user = $request->user();
 
         if ($user->username_changed_count >= self::MAX_CHANGES) {
             return response()->json([
-                'message' => 'Username sudah diubah sebanyak '.self::MAX_CHANGES.' kali dan tidak bisa diubah lagi. Hubungi bantuan bila perlu.',
+                'message' => 'Username sudah diubah sebanyak ' . self::MAX_CHANGES . ' kali dan tidak bisa diubah lagi. Hubungi bantuan bila perlu.',
             ], 422);
         }
 
         $validated = $request->validate([
             'username' => [
-                'required', 'string', 'min:3', 'max:30',
+                'required',
+                'string',
+                'min:3',
+                'max:30',
                 'regex:/^[a-z0-9][a-z0-9._]*[a-z0-9]$|^[a-z0-9]$/',
             ],
         ], [
@@ -76,7 +94,6 @@ class ProfileUsernameController extends Controller
             ], 422);
         }
 
-        // Cek keunikan tanpa case sensitivity (race-condition safe via DB unique constraint)
         $taken = User::whereRaw('LOWER(username) = ?', [$newUsername])
             ->where('id', '!=', $user->id)
             ->lockForUpdate()

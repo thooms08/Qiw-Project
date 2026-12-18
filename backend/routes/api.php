@@ -43,55 +43,40 @@ use App\Http\Controllers\WithdrawalController;
 use App\Http\Controllers\XenditWebhookController;
 use Illuminate\Support\Facades\Route;
 
-/*
-|--------------------------------------------------------------------------
-| Auth
-|--------------------------------------------------------------------------
-*/
+/* Auth */
+
 Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'login'])->name('auth.login');
     Route::post('register', [AuthController::class, 'register'])->name('auth.register');
-
-    // Login Google (khusus Customer)
     Route::get('google/redirect', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
     Route::get('google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
     Route::post('google/exchange', [GoogleAuthController::class, 'exchange'])
         ->middleware('throttle:20,1')
         ->name('auth.google.exchange');
-
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::get('me', [AuthController::class, 'me'])->name('auth.me');
     });
 });
 
-/*
-|--------------------------------------------------------------------------
-| Profil pengguna
-|--------------------------------------------------------------------------
-*/
+/* Profil pengguna */
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::patch('/profile/info', [ProfileController::class, 'updateInfo'])->name('profile.info');
     Route::patch('/profile/domicile', [ProfileController::class, 'updateDomicile'])->name('profile.domicile');
     Route::patch('/profile/physical', [ProfileController::class, 'updatePhysical'])->name('profile.physical');
     Route::patch('/profile/location', [ProfileController::class, 'updateLocation'])->name('profile.location');
-
     Route::get('/profile/username/check', [ProfileUsernameController::class, 'check'])->name('profile.username.check');
     Route::patch('/profile/username', [ProfileUsernameController::class, 'update'])->name('profile.username.update');
-
     Route::patch('/profile/password', [ProfilePasswordController::class, 'update'])->name('profile.password');
     Route::patch('/profile/set-password', [ProfilePasswordController::class, 'set'])->name('profile.set-password');
-
     Route::post('/profile/photo', [ProfilePhotoController::class, 'upload'])->name('profile.photo.upload');
     Route::delete('/profile/photo', [ProfilePhotoController::class, 'delete'])->name('profile.photo.delete');
-
     Route::get('/profile/proofs', [AdditionalProofController::class, 'index'])->name('profile.proofs.index');
     Route::post('/profile/proofs', [AdditionalProofController::class, 'upload'])->name('profile.proofs.upload');
     Route::delete('/profile/proofs/{proofId}', [AdditionalProofController::class, 'destroy'])
         ->whereNumber('proofId')
         ->name('profile.proofs.destroy');
-
     Route::get('/regions/{level}', [ProfileController::class, 'regions'])
         ->where('level', 'provinces')
         ->name('regions.provinces');
@@ -101,11 +86,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->name('regions.level');
 });
 
-/*
-|--------------------------------------------------------------------------
-| Penyajian foto profil & bukti via URL signed
-|--------------------------------------------------------------------------
-*/
+/* Penyajian foto profil & bukti via URL signed */
 Route::get('/profile/photos/{userId}', [ProfilePhotoController::class, 'serve'])
     ->middleware('signed')
     ->whereNumber('userId')
@@ -116,20 +97,12 @@ Route::get('/profile/proofs/{proofId}/file', [AdditionalProofController::class, 
     ->whereNumber('proofId')
     ->name('profile.proof.serve');
 
-/*
-|--------------------------------------------------------------------------
-| Broadcasting (Pusher)
-|--------------------------------------------------------------------------
-*/
+/* Broadcasting (Pusher) */
 Route::post('/broadcasting/auth', [BroadcastController::class, 'authenticate'])
     ->middleware('auth:sanctum')
     ->name('broadcasting.auth');
 
-/*
-|--------------------------------------------------------------------------
-| Register Mitra (wizard) - publik
-|--------------------------------------------------------------------------
-*/
+/* Register Mitra (wizard) - publik */
 Route::post('/partner/register', [AuthPartnerController::class, 'register'])->name('partner.register');
 Route::get('/nik/check', [NikController::class, 'check'])->name('nik.check');
 Route::get('/regions/provinces', [RegionController::class, 'provinces'])->name('regions.provinces.legacy');
@@ -137,18 +110,12 @@ Route::get('/regions/regencies/{code}', [RegionController::class, 'regencies'])-
 Route::get('/regions/districts/{code}', [RegionController::class, 'districts'])->where('code', '[0-9.]+')->name('regions.districts');
 Route::get('/regions/villages/{code}', [RegionController::class, 'villages'])->where('code', '[0-9.]+')->name('regions.villages');
 Route::get('/partner/service-types', [RegistrationController::class, 'serviceTypes'])->name('partner.registration.serviceTypes');
-
-// Penyajian berkas pendaftaran privat: URL signed sementara (uid terikat di tanda tangan)
 Route::get('/partner/registration/files/{fileId}', [RegistrationController::class, 'serveFile'])
     ->middleware('signed')
     ->whereNumber('fileId')
     ->name('partner.registration.file');
 
-/*
-|--------------------------------------------------------------------------
-| Register Mitra (wizard) - terautentikasi
-|--------------------------------------------------------------------------
-*/
+/* Register Mitra (wizard) - terautentikasi */
 Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('partner.dashboard');
     Route::patch('/services/{serviceId}/toggle', [DashboardController::class, 'toggleService'])
@@ -165,13 +132,12 @@ Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(fu
     Route::post('/my-services/{id}/photos', [PartnerServiceController::class, 'uploadPhoto'])->whereNumber('id')->name('partner.my-services.upload-photo');
     Route::delete('/my-services/{id}/photos', [PartnerServiceController::class, 'deletePhoto'])->whereNumber('id')->name('partner.my-services.delete-photo');
 
-    // Pengajuan ubah alamat domisili Mitra (persetujuan Admin — Butir 8)
+    // Pengajuan ubah alamat domisili Mitra
     Route::get('/address-changes', [PartnerAddressChangeController::class, 'index'])->name('partner.address-changes.index');
     Route::post('/address-changes', [PartnerAddressChangeController::class, 'store'])->name('partner.address-changes.store');
     Route::post('/address-changes/{id}/cancel', [PartnerAddressChangeController::class, 'cancel'])
         ->whereNumber('id')
         ->name('partner.address-changes.cancel');
-
     Route::get('/registration', [RegistrationController::class, 'show'])->name('partner.registration.show');
     Route::post('/registration/step1', [RegistrationController::class, 'saveStep1'])->name('partner.registration.step1');
     Route::post('/registration/step3', [RegistrationController::class, 'saveStep3'])->name('partner.registration.step3');
@@ -185,11 +151,7 @@ Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(fu
     Route::get('/registration/questions', [RegistrationController::class, 'physicalQuestions'])->name('partner.registration.questions');
 });
 
-/*
-|--------------------------------------------------------------------------
-| Chat realtime (Customer <-> Mitra)
-|--------------------------------------------------------------------------
-*/
+/* Chat realtime (Customer <-> Mitra) */
 Route::middleware('auth:sanctum')->prefix('chat')->group(function () {
     Route::get('/conversations', [ChatController::class, 'index'])->name('chat.index');
     Route::post('/conversations', [ChatController::class, 'start'])->name('chat.start');
@@ -216,11 +178,7 @@ Route::get('/chat/messages/{message}/image', [ChatController::class, 'image'])
     ->whereNumber('message')
     ->name('chat.image');
 
-/*
-|--------------------------------------------------------------------------
-| Katalog layanan
-|--------------------------------------------------------------------------
-*/
+/* Katalog layanan */
 Route::get('/home', [CatalogController::class, 'home'])->name('catalog.home');
 Route::get('/catalog', [CatalogController::class, 'index'])->name('catalog.index');
 
@@ -232,18 +190,10 @@ Route::get('/services/{slug}/reviews', [ServiceDetailController::class, 'reviews
     ->where('slug', '[a-z0-9-]+')
     ->name('services.reviews');
 
-/*
-|--------------------------------------------------------------------------
-| Syarat & Ketentuan (publik)
-|--------------------------------------------------------------------------
-*/
+/* Syarat & Ketentuan (publik) */
 Route::get('/terms', [TermsController::class, 'show'])->name('terms.show');
 
-/*
-|--------------------------------------------------------------------------
-| Order (Customer)
-|--------------------------------------------------------------------------
-*/
+/* Order (Customer) */
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/orders/quote', [OrderController::class, 'quote'])->name('orders.quote');
     Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
@@ -283,7 +233,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->where('code', 'QIW-[0-9A-Z-]+')
         ->name('orders.review.store');
 
-    // Edit & hapus ulasan (by review ID)
+    // Edit & hapus ulasan
     Route::patch('/reviews/{id}', [ReviewController::class, 'update'])
         ->whereNumber('id')
         ->name('reviews.update');
@@ -298,11 +248,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->name('customer.reviews.pending');
 });
 
-/*
-|--------------------------------------------------------------------------
-| Order (Mitra)
-|--------------------------------------------------------------------------
-*/
+/* Order (Mitra) */
 Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(function () {
     Route::get('/orders', [PartnerOrderController::class, 'index'])->name('partner.orders.index');
     Route::get('/orders/{code}', [PartnerOrderController::class, 'show'])
@@ -375,32 +321,20 @@ Route::middleware(['auth:sanctum', 'role:partner'])->prefix('partner')->group(fu
         ->name('partner.reviews.reply.destroy');
 });
 
-/*
-|--------------------------------------------------------------------------
-| Penyajian foto bukti order via URL signed
-|--------------------------------------------------------------------------
-*/
+/* Penyajian foto bukti order via URL signed */
 Route::get('/orders/proofs/{proof}', [OrderProofController::class, 'serve'])
     ->middleware(['signed', 'auth:sanctum'])
     ->whereNumber('proof')
     ->name('orders.proofs.serve');
 
-/*
-|--------------------------------------------------------------------------
-| Webhook Xendit (tidak memakai auth:sanctum)
-|--------------------------------------------------------------------------
-*/
+/* Webhook Xendit */
 Route::prefix('xendit')->group(function () {
     Route::post('/webhook/invoice', [XenditWebhookController::class, 'invoice'])->name('xendit.webhook.invoice');
     Route::post('/webhook/refund', [XenditWebhookController::class, 'refund'])->name('xendit.webhook.refund');
     Route::post('/webhook/disbursement', [WithdrawalController::class, 'webhook'])->name('xendit.webhook.disbursement');
 });
 
-/*
-|--------------------------------------------------------------------------
-| Notifikasi dalam aplikasi
-|--------------------------------------------------------------------------
-*/
+/* Notifikasi dalam aplikasi */
 Route::middleware('auth:sanctum')->prefix('notifications')->group(function () {
     Route::get('/', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.readAll');
@@ -409,14 +343,9 @@ Route::middleware('auth:sanctum')->prefix('notifications')->group(function () {
         ->name('notifications.read');
 });
 
-/*
-|--------------------------------------------------------------------------
-| Panel Admin (khusus role admin + Gate izin)
-|--------------------------------------------------------------------------
-*/
+/* Panel Admin (khusus role admin + Gate izin) */
 Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
-
     Route::get('/registrations', [AdminRegistrationController::class, 'index'])->name('admin.registrations.index');
     Route::get('/registrations/{id}', [AdminRegistrationController::class, 'show'])
         ->whereNumber('id')

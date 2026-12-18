@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\Role;
 use App\Models\Conversation;
 use App\Models\Order;
+use App\Models\PartnerMedia;
 use App\Models\PartnerProfile;
 use App\Models\PartnerRegistration;
 use App\Models\Service;
@@ -34,6 +35,8 @@ class DatabaseSeederTest extends TestCase
 
         $this->assertSame(2, PartnerProfile::where('verification_status', 'verified')->count());
         $this->assertSame(2, PartnerRegistration::where('status', 'approved')->count());
+        $this->assertSame(0, PartnerMedia::where('type', 'video')->count());
+        $this->assertGreaterThan(0, PartnerMedia::where('type', 'photo')->count());
 
         $this->assertSame(0, User::whereNull('username')->count());
         $this->assertDatabaseHas('users', [

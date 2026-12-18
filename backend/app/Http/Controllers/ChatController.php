@@ -19,7 +19,6 @@ use Illuminate\Support\Str;
 /**
  * Chat Customer <-> Mitra: daftar percakapan, pesan teks & foto,
  * penanda terbaca, dan penyajian gambar privat via URL signed sementara.
- *
  * Keputusan penyajian gambar: karena autentikasi memakai Bearer token
  * (tag <img> tidak bisa mengirim header), gambar disajikan lewat
  * URL bertanda tangan sementara (10 menit) yang diterbitkan hanya untuk
@@ -47,8 +46,8 @@ class ChatController extends Controller
             })
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($inner) use ($search) {
-                    $inner->whereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%"))
-                        ->orWhereHas('partner', fn ($p) => $p->where('name', 'like', "%{$search}%"));
+                    $inner->whereHas('customer', fn($c) => $c->where('name', 'like', "%{$search}%"))
+                        ->orWhereHas('partner', fn($p) => $p->where('name', 'like', "%{$search}%"));
                 });
             })
             ->orderByDesc('last_message_at')
@@ -85,7 +84,6 @@ class ChatController extends Controller
             ], 422);
         }
 
-        // Mitra harus sudah terverifikasi admin (semua tingkat, tanpa pengecualian)
         if ($partner->profile?->verification_status !== 'verified') {
             return response()->json([
                 'message' => 'Mitra ini belum selesai diverifikasi sehingga belum bisa dihubungi.',
@@ -98,7 +96,6 @@ class ChatController extends Controller
             ], 422);
         }
 
-        // Cari percakapan yang sudah ada (keunikan customer_id + partner_id)
         $conversation = Conversation::query()
             ->with(['customer.profile', 'partner.profile', 'service.serviceType'])
             ->where('customer_id', $user->id)
@@ -185,12 +182,12 @@ class ChatController extends Controller
             return response()->json(['message' => 'Percakapan tidak ditemukan.'], 404);
         }
 
-        if (RateLimiter::tooManyAttempts('chat-send:'.$request->user()->id, 30)) {
+        if (RateLimiter::tooManyAttempts('chat-send:' . $request->user()->id, 30)) {
             return response()->json([
                 'message' => 'Terlalu banyak pesan dalam waktu singkat. Tunggu sebentar ya.',
             ], 429);
         }
-        RateLimiter::hit('chat-send:'.$request->user()->id, 60);
+        RateLimiter::hit('chat-send:' . $request->user()->id, 60);
 
         $cleanBody = PhoneMasker::mask(
             trim(strip_tags($validated['body']))
@@ -231,15 +228,13 @@ class ChatController extends Controller
             return response()->json(['message' => 'Percakapan tidak ditemukan.'], 404);
         }
 
-        if (RateLimiter::tooManyAttempts('chat-image:'.$request->user()->id, 10)) {
+        if (RateLimiter::tooManyAttempts('chat-image:' . $request->user()->id, 10)) {
             return response()->json([
                 'message' => 'Terlalu banyak unggahan dalam waktu singkat. Tunggu sebentar ya.',
             ], 429);
         }
 
         $file = $request->file('image');
-
-        // Validasi isi file: deteksi tipe asli via finfo, bukan ekstensi
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath());
         if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
             return response()->json([
@@ -261,7 +256,7 @@ class ChatController extends Controller
             ], 422);
         }
 
-        RateLimiter::hit('chat-image:'.$request->user()->id, 60);
+        RateLimiter::hit('chat-image:' . $request->user()->id, 60);
 
         $message = Message::create([
             'conversation_id' => $conversation->id,
@@ -315,7 +310,7 @@ class ChatController extends Controller
                 $query->where('customer_id', $user->id)
                     ->orWhere('partner_id', $user->id);
             })
-            ->selectRaw('SUM(CASE WHEN customer_id = '.(int) $user->id.' THEN customer_unread ELSE partner_unread END) as total')
+            ->selectRaw('SUM(CASE WHEN customer_id = ' . (int) $user->id . ' THEN customer_unread ELSE partner_unread END) as total')
             ->value('total');
 
         return response()->json(['unread_count' => (int) ($count ?? 0)]);
@@ -328,9 +323,6 @@ class ChatController extends Controller
      */
     public function image(Request $request, Message $message)
     {
-        // <img> tidak bisa membawa Bearer token — otorisasi via URL signed:
-        // hanya API (untuk peserta terverifikasi) yang bisa menerbitkan
-        // tautan ini, dan tautan kedaluwarsa dalam 10 menit.
         abort_unless($request->hasValidSignature(), 403, 'Tautan gambar tidak valid atau kedaluwarsa.');
 
         if (! $message->image_path || ! Storage::disk('local')->exists($message->image_path)) {
@@ -355,13 +347,7 @@ class ChatController extends Controller
         ]);
 
         $conversation->incrementUnreadFor($senderId);
-
-        // Broadcast pesan ke channel percakapan (Pusher otomatis tidak
-        // mengirim ke socket pengirim bila mereka juga subscribe —
-        // frontend dedup berdasarkan id mencegah duplikat optimistis)
         broadcast(new MessageSent($message))->toOthers();
-
-        // Broadcast pembaruan daftar percakapan + badge ke kedua peserta
         broadcast(new ConversationUpdated($conversation, $conversation->customer_id));
         broadcast(new ConversationUpdated($conversation, $conversation->partner_id));
     }
@@ -387,7 +373,6 @@ class ChatController extends Controller
             return null;
         }
 
-        // Batasi dimensi maksimum (hemat storage, cepat dimuat)
         $maxDim = 1280;
         $width = imagesx($image);
         $height = imagesy($image);
@@ -402,8 +387,7 @@ class ChatController extends Controller
             }
         }
 
-        // Simpan WebP ke storage privat dengan nama acak
-        $filename = 'chat-images/'.Str::random(40).'.webp';
+        $filename = 'chat-images/' . Str::random(40) . '.webp';
         $storagePath = Storage::disk('local')->path($filename);
         $directory = dirname($storagePath);
 

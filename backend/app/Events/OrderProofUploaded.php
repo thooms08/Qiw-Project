@@ -9,7 +9,6 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/** Notifies both order participants when new proof photos are uploaded. */
 class OrderProofUploaded implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
@@ -22,8 +21,8 @@ class OrderProofUploaded implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('user.'.$this->order->customer_id),
-            new PrivateChannel('user.'.$this->order->partner_id),
+            new PrivateChannel('user.' . $this->order->customer_id),
+            new PrivateChannel('user.' . $this->order->partner_id),
         ];
     }
 

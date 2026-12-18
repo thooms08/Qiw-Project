@@ -15,25 +15,18 @@ use Illuminate\Support\Str;
 
 /**
  * Login dan daftar dengan Google (khusus Customer).
- *
  * Alur:
  * 1. GET  /api/auth/google/redirect : buat parameter state (CSRF), arahkan ke Google.
- * 2. GET  /api/auth/google/callback : validasi state, tukar code ke Google, cari/buat Customer,
- *                                     lalu arahkan ke frontend membawa KODE SEKALI PAKAI (bukan token).
+ * 2. GET  /api/auth/google/callback : validasi state, tukar code ke Google, cari/buat Customer.
  * 3. POST /api/auth/google/exchange : frontend menukar kode sekali pakai dengan token Sanctum.
- *
  * Token Sanctum tidak pernah muncul di URL. Kode berumur 5 menit dan hanya bisa dipakai sekali.
  */
 class GoogleAuthController extends Controller
 {
     private const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
-
     private const TOKEN_URL = 'https://oauth2.googleapis.com/token';
-
     private const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
-
     private const STATE_TTL_SECONDS = 600;
-
     private const CODE_TTL_SECONDS = 300;
 
     public function redirect(): RedirectResponse
@@ -55,7 +48,7 @@ class GoogleAuthController extends Controller
             'access_type' => 'online',
         ]);
 
-        return redirect()->away(self::AUTH_URL.'?'.$query);
+        return redirect()->away(self::AUTH_URL . '?' . $query);
     }
 
     public function callback(Request $request): RedirectResponse
@@ -77,7 +70,7 @@ class GoogleAuthController extends Controller
         try {
             $profile = $this->fetchGoogleProfile($code);
         } catch (\Throwable $e) {
-            Log::warning('Google OAuth gagal: '.$e->getMessage());
+            Log::warning('Google OAuth gagal: ' . $e->getMessage());
 
             return $this->frontendRedirect(['error' => 'failed']);
         }
@@ -141,7 +134,7 @@ class GoogleAuthController extends Controller
             'code' => ['required', 'string', 'max:64'],
         ]);
 
-        $payload = Cache::pull('google_login_code:'.$validated['code']);
+        $payload = Cache::pull('google_login_code:' . $validated['code']);
         if (! $payload) {
             return response()->json([
                 'message' => 'Kode masuk Google sudah tidak berlaku. Silakan coba lagi.',
@@ -177,9 +170,7 @@ class GoogleAuthController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Helpers
-    // -------------------------------------------------------------------------
 
     private function isConfigured(): bool
     {
@@ -198,7 +189,7 @@ class GoogleAuthController extends Controller
     {
         $base = rtrim((string) config('xendit.frontend_url', config('app.url')), '/');
 
-        return redirect()->away($base.'/auth/google/callback?'.http_build_query($params));
+        return redirect()->away($base . '/auth/google/callback?' . http_build_query($params));
     }
 
     /**
@@ -236,7 +227,6 @@ class GoogleAuthController extends Controller
             'name' => $name,
             'display_name' => $name,
             'email' => $email,
-            // Password acak panjang: akun Google belum punya password sampai pengguna membuatnya sendiri
             'password' => Str::random(48),
             'role' => Role::Customer,
             'username' => $this->uniqueUsername($email),
@@ -259,16 +249,16 @@ class GoogleAuthController extends Controller
         $base = Str::of(Str::before($email, '@'))->lower()->replaceMatches('/[^a-z0-9._]/', '')->trim('._')->toString();
         $base = Str::limit($base !== '' ? $base : 'pengguna', 22, '');
         if (strlen($base) < 3) {
-            $base = 'user'.$base;
+            $base = 'user' . $base;
         }
 
         $candidate = $base;
         $i = 0;
         while (User::where('username', $candidate)->exists() || in_array($candidate, ['admin', 'qiw', 'support', 'official', 'resmi'], true)) {
             $i++;
-            $candidate = $base.random_int(10, 9999);
+            $candidate = $base . random_int(10, 9999);
             if ($i > 20) {
-                $candidate = $base.Str::lower(Str::random(6));
+                $candidate = $base . Str::lower(Str::random(6));
                 break;
             }
         }
@@ -301,7 +291,7 @@ class GoogleAuthController extends Controller
                 return;
             }
 
-            $filename = 'assets/profiles/'.Str::random(40).'.webp';
+            $filename = 'assets/profiles/' . Str::random(40) . '.webp';
             $fullPath = Storage::disk('local')->path($filename);
             if (! is_dir(dirname($fullPath))) {
                 mkdir(dirname($fullPath), 0755, true);
@@ -314,7 +304,7 @@ class GoogleAuthController extends Controller
                 $user->update(['photo_path' => $filename]);
             }
         } catch (\Throwable $e) {
-            Log::info('Foto Google tidak diimpor: '.$e->getMessage());
+            Log::info('Foto Google tidak diimpor: ' . $e->getMessage());
         }
     }
 }

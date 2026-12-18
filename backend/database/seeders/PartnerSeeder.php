@@ -13,16 +13,6 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
-/**
- * Seeder mitra: akun user + profil, media bukti, sertifikasi,
- * dan status verifikasi.
- *
- * KEBIJAKAN: sejak tahap register, SEMUA tingkat (termasuk Umum)
- * wajib diverifikasi admin. Mitra dummy di sini berstatus verified
- * karena diasumsikan SUDAH lulus peninjauan admin sebelumnya
- * (agar katalog & chat dari tahap sebelumnya tetap berjalan).
- * Tidak ada mekanisme persetujuan otomatis di alur register.
- */
 class PartnerSeeder extends Seeder
 {
     use WithoutModelEvents;
@@ -31,15 +21,6 @@ class PartnerSeeder extends Seeder
     private function photo(string $seed): string
     {
         return "https://picsum.photos/seed/{$seed}/640/480";
-    }
-
-    /** Video contoh publik (durasi >= 15 detik). */
-    private function videoUrls(): array
-    {
-        return [
-            'https://www.w3schools.com/html/mov_bbb.mp4',
-            'https://www.w3schools.com/html/movie.mp4',
-        ];
     }
 
     /**
@@ -57,7 +38,6 @@ class PartnerSeeder extends Seeder
 
     public function run(): void
     {
-        $videos = $this->videoUrls();
         $serviceTypes = ServiceType::with('category')->get()->keyBy('slug');
 
         foreach ($this->partners as $index => $data) {
@@ -120,7 +100,6 @@ class PartnerSeeder extends Seeder
                 ]
             );
 
-            // Pastikan registrasi wizard partner juga tersinkron agar Mitra terverifikasi bisa langsung masuk ke dasbor /partner
             PartnerRegistration::updateOrCreate(
                 ['user_id' => $user->id],
                 [
@@ -156,19 +135,16 @@ class PartnerSeeder extends Seeder
                         : null,
                     'submission_count' => $status === 'rejected' ? 2 : 1,
                     'rejection_history' => $status === 'rejected' ? [
-                        ['reason' => 'Berkas video bukti kurang dari batas minimal.', 'rejected_at' => now()->subDays(5)->toISOString()],
+                        ['reason' => 'Foto bukti belum memenuhi persyaratan.', 'rejected_at' => now()->subDays(5)->toISOString()],
                     ] : null,
                 ]
             );
 
-            // Bersihkan media & sertifikat lama supaya seeder aman dijalankan ulang
             PartnerMedia::where('user_id', $user->id)->delete();
             PartnerCertificate::where('user_id', $user->id)->delete();
 
-            // Jumlah foto, video, dan sertifikasi mengikuti syarat minimum kategori layanan.
             $category = $serviceType?->category;
             $photoCount = max(3, (int) ($category?->min_photos ?? 3));
-            $videoCount = max(1, (int) ($category?->min_videos ?? 1));
 
             for ($p = 0; $p < $photoCount; $p++) {
                 PartnerMedia::create([
@@ -178,16 +154,6 @@ class PartnerSeeder extends Seeder
                 ]);
             }
 
-            for ($v = 0; $v < $videoCount; $v++) {
-                PartnerMedia::create([
-                    'user_id' => $user->id,
-                    'type' => 'video',
-                    'url' => $videos[$v % count($videos)],
-                    'duration_seconds' => random_int(15, 40),
-                ]);
-            }
-
-            // Sertifikasi sesuai syarat minimum kategori (umum: 0, menengah: 1, tinggi: 2)
             $certCount = (int) ($category?->min_certificates ?? 0);
             $certTitles = [
                 ['title' => 'Sertifikat Keahlian Bersertifikat BNSP', 'description' => 'Terbit 2023, masih berlaku.'],

@@ -11,12 +11,6 @@ use Illuminate\Http\Request;
 
 /**
  * Saldo dan mutasi Mitra.
- * Endpoint:
- *   GET /partner/ledger/summary          — ringkasan saldo + filter periode
- *   GET /partner/ledger/transactions     — semua entri (campuran masuk+keluar)
- *   GET /partner/ledger/in               — hanya Dana Masuk (amount > 0)
- *   GET /partner/ledger/out              — hanya Dana Keluar (amount < 0)
- *   GET /partner/ledger/transactions/{id} — detail satu entri dengan rincian perhitungan
  */
 class PartnerLedgerController extends Controller
 {
@@ -34,14 +28,11 @@ class PartnerLedgerController extends Controller
             'withdrawal_hold' => 'Penarikan (Ditahan)',
             'withdrawal_reversal' => 'Pembalikan Penarikan',
             'cash_commission_owed' => 'Tagihan Komisi Tunai',
-            // Tahap C
             'partner_compensation' => 'Kompensasi Customer Tidak Ada',
         ];
     }
 
-    // -------------------------------------------------------------------------
     // Ringkasan
-    // -------------------------------------------------------------------------
 
     public function summary(Request $request): JsonResponse
     {
@@ -57,11 +48,9 @@ class PartnerLedgerController extends Controller
         [$from, $to] = $this->resolvePeriod($validated);
 
         $balance = PartnerLedger::balanceOf($partnerId);
-
-        // Total masuk dan keluar dalam periode terpilih
-        $baseQuery = fn () => PartnerLedger::where('partner_id', $partnerId)
-            ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
-            ->when($to, fn ($q) => $q->where('created_at', '<=', $to));
+        $baseQuery = fn() => PartnerLedger::where('partner_id', $partnerId)
+            ->when($from, fn($q) => $q->where('created_at', '>=', $from))
+            ->when($to, fn($q) => $q->where('created_at', '<=', $to));
 
         $totalIn = (int) $baseQuery()->where('amount', '>', 0)->sum('amount');
         $totalOut = (int) abs($baseQuery()->where('amount', '<', 0)->sum('amount'));
@@ -98,9 +87,7 @@ class PartnerLedgerController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Daftar transaksi (semua / masuk / keluar)
-    // -------------------------------------------------------------------------
 
     public function transactions(Request $request): JsonResponse
     {
@@ -134,13 +121,13 @@ class PartnerLedgerController extends Controller
 
         $query = PartnerLedger::where('partner_id', $partner->id)
             ->with('order:id,code,service_title,payment_method,total,dp_amount,commission_rate,commission_amount')
-            ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
-            ->when($to, fn ($q) => $q->where('created_at', '<=', $to))
-            ->when($direction === 'in', fn ($q) => $q->where('amount', '>', 0))
-            ->when($direction === 'out', fn ($q) => $q->where('amount', '<', 0))
+            ->when($from, fn($q) => $q->where('created_at', '>=', $from))
+            ->when($to, fn($q) => $q->where('created_at', '<=', $to))
+            ->when($direction === 'in', fn($q) => $q->where('amount', '>', 0))
+            ->when($direction === 'out', fn($q) => $q->where('amount', '<', 0))
             ->when(! empty($validated['q']), function ($q) use ($validated) {
                 $search = trim((string) $validated['q']);
-                $q->whereHas('order', fn ($oq) => $oq->where('code', 'like', "%{$search}%"));
+                $q->whereHas('order', fn($oq) => $oq->where('code', 'like', "%{$search}%"));
             })
             ->orderByDesc('created_at')
             ->orderByDesc('id');
@@ -150,7 +137,7 @@ class PartnerLedgerController extends Controller
         $labels = self::typeLabels();
 
         return response()->json([
-            'data' => collect($paginated->items())->map(fn (PartnerLedger $e): array => [
+            'data' => collect($paginated->items())->map(fn(PartnerLedger $e): array => [
                 'id' => $e->id,
                 'type' => $e->type,
                 'type_label' => $labels[$e->type] ?? $e->type,
@@ -169,9 +156,7 @@ class PartnerLedgerController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Detail satu entri
-    // -------------------------------------------------------------------------
 
     public function show(Request $request, int $id): JsonResponse
     {
@@ -182,8 +167,6 @@ class PartnerLedgerController extends Controller
             ->findOrFail($id);
 
         $labels = self::typeLabels();
-
-        // Saldo sebelum entri ini (entri lebih lama dari ini milik partner yang sama)
         $balanceBefore = (int) PartnerLedger::where('partner_id', $partner->id)
             ->where(function ($q) use ($entry) {
                 $q->where('created_at', '<', $entry->created_at)
@@ -194,11 +177,8 @@ class PartnerLedgerController extends Controller
             ->sum('amount');
 
         $balanceAfter = $balanceBefore + $entry->amount;
-
-        // Rincian penarikan (bila ada)
         $withdrawalDetail = null;
         if (in_array($entry->type, ['withdrawal_hold', 'withdrawal_reversal'], true) && $entry->order_id === null) {
-            // Coba cocokkan ke withdrawal berdasarkan idempotency prefix atau amount+waktu
             $wd = Withdrawal::where('partner_id', $partner->id)
                 ->where('amount', abs($entry->amount))
                 ->whereDate('created_at', $entry->created_at->toDateString())
@@ -244,9 +224,7 @@ class PartnerLedgerController extends Controller
         ]);
     }
 
-    // -------------------------------------------------------------------------
     // Helper: resolusi periode
-    // -------------------------------------------------------------------------
 
     /**
      * @param  array<string,mixed>  $validated

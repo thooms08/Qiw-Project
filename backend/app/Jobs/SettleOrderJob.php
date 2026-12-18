@@ -10,7 +10,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
-/** Selesaikan order secara otomatis (batas waktu foto Customer). */
 class SettleOrderJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -25,10 +24,9 @@ class SettleOrderJob implements ShouldQueue
             return;
         }
 
-        // Jika Mitra sudah konfirmasi tapi Customer belum upload foto
         if ($order->partner_confirmed && ! $order->customer_proofs_uploaded) {
             $order->update([
-                'customer_proofs_uploaded' => true,  // anggap terpenuhi (otomatis)
+                'customer_proofs_uploaded' => true, 
                 'flagged_for_review' => true,
             ]);
         }
@@ -38,7 +36,7 @@ class SettleOrderJob implements ShouldQueue
                 $order = $stateService->transition($order, 'completed', null, 'auto_complete', 'Selesai otomatis karena batas waktu foto Customer terlampaui');
                 $stateService->settle($order);
             } catch (\Throwable $e) {
-                // Gagal silent: scheduler akan mencoba lagi
+                
             }
         }
     }

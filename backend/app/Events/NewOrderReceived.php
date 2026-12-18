@@ -9,7 +9,6 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/** Notifikasi order baru ke Mitra. */
 class NewOrderReceived implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
@@ -18,7 +17,7 @@ class NewOrderReceived implements ShouldBroadcastNow
 
     public function broadcastOn(): array
     {
-        return [new PrivateChannel('user.'.$this->order->partner_id)];
+        return [new PrivateChannel('user.' . $this->order->partner_id)];
     }
 
     public function broadcastAs(): string

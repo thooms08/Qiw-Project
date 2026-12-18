@@ -9,9 +9,6 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Broadcast notifikasi baru ke private channel pengguna.
- */
 class UserNotificationCreated implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
@@ -20,7 +17,7 @@ class UserNotificationCreated implements ShouldBroadcastNow
 
     public function broadcastOn(): array
     {
-        return [new PrivateChannel('user.'.$this->notification->user_id)];
+        return [new PrivateChannel('user.' . $this->notification->user_id)];
     }
 
     public function broadcastAs(): string

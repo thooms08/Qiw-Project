@@ -31,14 +31,14 @@ class MediaStorage
         int $quality = 84,
     ): string {
         $cleanSub = trim(str_replace('\\', '/', $subfolder), '/');
-        $filename = Str::random(40).'.webp';
+        $filename = Str::random(40) . '.webp';
         $relative = "uploads/{$cleanSub}/{$filename}";
         $fullPath = public_path($relative);
 
         self::ensureDirectory(dirname($fullPath));
         self::writeWebp($realPath, $mime, $fullPath, $maxDim, $quality);
 
-        return '/'.$relative;
+        return '/' . $relative;
     }
 
     /**
@@ -53,7 +53,7 @@ class MediaStorage
         int $quality = 82,
     ): string {
         $cleanSub = trim(str_replace('\\', '/', $subfolder), '/');
-        $storagePath = "assets/{$cleanSub}/".Str::random(40).'.webp';
+        $storagePath = "assets/{$cleanSub}/" . Str::random(40) . '.webp';
         $fullPath = Storage::disk('local')->path($storagePath);
 
         self::ensureDirectory(dirname($fullPath));
@@ -69,7 +69,7 @@ class MediaStorage
     {
         $cleanSub = trim(str_replace('\\', '/', $subfolder), '/');
         $cleanExt = preg_replace('/[^a-zA-Z0-9]/', '', $ext) ?: 'bin';
-        $storagePath = "assets/{$cleanSub}/".Str::random(40).'.'.strtolower($cleanExt);
+        $storagePath = "assets/{$cleanSub}/" . Str::random(40) . '.' . strtolower($cleanExt);
         Storage::disk('local')->put($storagePath, file_get_contents($realPath));
 
         return $storagePath;
@@ -85,7 +85,7 @@ class MediaStorage
         }
         $cleanSub = trim(str_replace('\\', '/', $subfolder), '/');
         $ext = pathinfo($fromPath, PATHINFO_EXTENSION) ?: 'webp';
-        $target = "assets/{$cleanSub}/".Str::random(40).'.'.strtolower($ext);
+        $target = "assets/{$cleanSub}/" . Str::random(40) . '.' . strtolower($ext);
         Storage::disk('local')->copy($fromPath, $target);
 
         return $target;
@@ -110,7 +110,7 @@ class MediaStorage
     {
         $rel = self::extractPublicRelative($urlOrPath);
 
-        return $rel !== null ? '/'.$rel : $urlOrPath;
+        return $rel !== null ? '/' . $rel : $urlOrPath;
     }
 
     /**
@@ -153,7 +153,6 @@ class MediaStorage
             return;
         }
 
-        // Bersihkan juga bila masih memakai URL legacy /storage/...
         $parsedPath = parse_url($urlOrPath, PHP_URL_PATH) ?: $urlOrPath;
         if (str_starts_with($parsedPath, '/storage/')) {
             $legacy = ltrim(substr($parsedPath, strlen('/storage/')), '/');
@@ -234,8 +233,6 @@ class MediaStorage
 
             return;
         }
-
-        // Pertahankan transparansi PNG/WebP
         imagepalettetotruecolor($image);
         imagealphablending($image, true);
         imagesavealpha($image, true);

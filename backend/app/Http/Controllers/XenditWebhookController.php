@@ -13,18 +13,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 
-/** Webhook Xendit — tidak memakai auth:sanctum, dilindungi token callback. */
+
 class XenditWebhookController extends Controller
 {
     public function invoice(Request $request, XenditService $xendit, OrderStateService $stateService)
     {
-        // 1. Rate limit per IP
         if (RateLimiter::tooManyAttempts('webhook-invoice:'.$request->ip(), 60)) {
             return response()->json(['message' => 'Too many requests.'], 429);
         }
         RateLimiter::hit('webhook-invoice:'.$request->ip(), 60);
-
-        // 2. Verifikasi token callback (perbandingan waktu-konstan)
         $token = $request->header('x-callback-token', '');
         if (! $xendit->verifyCallbackToken($token)) {
             Log::warning('Xendit webhook: invalid token from '.$request->ip());
@@ -43,20 +40,16 @@ class XenditWebhookController extends Controller
             return response()->json(['message' => 'Unknown external_id.'], 200);
         }
 
-        // 3. Cari payment berdasarkan external_id (ekspres: tanpa transaksi/lock jika tidak dikenal)
         $payment = Payment::with('order')->where('xendit_external_id', $externalId)->first();
         if (! $payment) {
             return response()->json(['message' => 'Unknown external_id.'], 200);
         }
-
-        // 4. Idempoten: sudah diproses sebelumnya?
         if ($eventId && Payment::where('webhook_event_id', $eventId)->exists()) {
             return response()->json(['message' => 'Already processed.'], 200);
         }
 
         $order = $payment->order;
 
-        // 5. Pengecekan balik ke Xendit di luar DB transaction agar tidak menahan lock baris
         if (($status === 'paid' || $status === 'settled') && $payment->xendit_invoice_id) {
             try {
                 $invoiceCheck = $xendit->getInvoice($payment->xendit_invoice_id, 5);
@@ -68,17 +61,14 @@ class XenditWebhookController extends Controller
                 }
             } catch (\Throwable $e) {
                 Log::error('Xendit webhook: re-check failed', ['error' => $e->getMessage()]);
-                // Lanjutkan saja jika re-check gagal (layanan eksternal)
             }
         }
 
         return DB::transaction(function () use ($payment, $order, $data, $status, $eventId, $stateService) {
-            // Lock baris untuk mencegah race condition
             $order = Order::where('id', $order->id)->lockForUpdate()->first();
             $payment = Payment::where('id', $payment->id)->lockForUpdate()->first();
 
             if ($status === 'paid' || $status === 'settled') {
-                // 6. Validasi nominal dari Xendit
                 $paidAmount = (int) ($data['paid_amount'] ?? $data['amount'] ?? 0);
                 if ($paidAmount !== $order->dp_amount) {
                     Log::warning('Xendit webhook: amount mismatch', [
@@ -86,14 +76,12 @@ class XenditWebhookController extends Controller
                         'received' => $paidAmount,
                         'order_code' => $order->code,
                     ]);
-                    // Tolak tanpa memproses
                     $payment->update(['webhook_data' => $data, 'webhook_event_id' => $eventId]);
 
                     return response()->json(['message' => 'Amount mismatch logged.'], 200);
                 }
 
                 if ($payment->status === 'paid') {
-                    // Sudah diproses
                     $payment->update(['webhook_event_id' => $eventId]);
                     $stateService->reconcilePaidPayment($order);
 
@@ -128,7 +116,6 @@ class XenditWebhookController extends Controller
                 $payment->update(['webhook_data' => $data, 'webhook_event_id' => $eventId]);
             }
 
-            // Tangani kasus pembayaran masuk setelah order batal/expire
             if (($status === 'paid' || $status === 'settled') &&
                 in_array($order->fresh()->status, ['cancelled', 'rejected', 'expired'], true)) {
                 dispatch(new ProcessRefundJob($order->id));

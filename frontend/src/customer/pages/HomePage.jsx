@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { motion, useReducedMotion } from 'motion/react';
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   Bell,
@@ -15,104 +15,99 @@ import {
   Search,
   Sparkles,
   Wrench,
-} from 'lucide-react';
-import { useAuth } from '../../features/auth/AuthContext';
-import { PRESET_AREAS, useGeolocation } from '../../hooks/useGeolocation';
-import { getCatalogRequest, getHomeRequest } from '../../features/catalog/api';
-import ServiceCard from '../../features/catalog/components/ServiceCard';
-import { CarouselSkeleton } from '../../features/catalog/components/Skeletons';
-import LocationPermissionSheet from '../../features/catalog/components/LocationPermissionSheet';
-import LocationSelectorSheet from '../../features/catalog/components/LocationSelectorSheet';
-import EmptyState from '../../features/catalog/components/EmptyState';
-import SegmentedControl from '../../components/ui/SegmentedControl';
-import QiwLogo from '../../components/ui/QiwLogo';
-import NotificationBell from '../../components/ui/NotificationBell';
-import TypewriterText from '../../components/ui/TypewriterText';
+} from "lucide-react";
+import { useAuth } from "../../features/auth/AuthContext";
+import { PRESET_AREAS, useGeolocation } from "../../hooks/useGeolocation";
+import { getCatalogRequest, getHomeRequest } from "../../features/catalog/api";
+import ServiceCard from "../../features/catalog/components/ServiceCard";
+import { CarouselSkeleton } from "../../features/catalog/components/Skeletons";
+import LocationPermissionSheet from "../../features/catalog/components/LocationPermissionSheet";
+import LocationSelectorSheet from "../../features/catalog/components/LocationSelectorSheet";
+import EmptyState from "../../features/catalog/components/EmptyState";
+import SegmentedControl from "../../components/ui/SegmentedControl";
+import QiwLogo from "../../components/ui/QiwLogo";
+import NotificationBell from "../../components/ui/NotificationBell";
+import TypewriterText from "../../components/ui/TypewriterText";
 import {
   PopulerIcon,
   RatingIcon,
   TerdekatIcon,
   TermurahIcon,
-} from '../../features/catalog/components/QuickActionIcons';
-import { UNIT_LABELS } from '../../lib/format';
+} from "../../features/catalog/components/QuickActionIcons";
+import { UNIT_LABELS } from "../../lib/format";
 
-/** Ikon kategori (kunci icon dari backend / seeder). */
 const CATEGORY_ICONS = {
-  'hard-hat': HardHat,
+  "hard-hat": HardHat,
   shovel: HardHat,
   package: Briefcase,
   sparkles: Sparkles,
   car: Car,
   wrench: Wrench,
-  'heart-pulse': HeartPulse,
+  "heart-pulse": HeartPulse,
   laptop: Laptop,
   briefcase: Briefcase,
 };
 
-/** Warna tint kotak ikon bidang layanan (merah, biru, kuning QIW). */
 const TYPE_TINTS = [
-  'bg-link-light text-link',
-  'bg-brand-light text-brand',
-  'bg-accent-light text-accent-dark',
+  "bg-link-light text-link",
+  "bg-brand-light text-brand",
+  "bg-accent-light text-accent-dark",
 ];
 
-/** Aksi cepat beranda dengan ikon 2-warna khusus. */
 const QUICK_LINKS = [
   {
-    to: '/katalog?sort=nearest',
-    label: 'Terdekat',
-    sublabel: 'Sekitar lokasi',
+    to: "/katalog?sort=nearest",
+    label: "Terdekat",
+    sublabel: "Sekitar lokasi",
     icon: TerdekatIcon,
-    tint: 'bg-link-light',
+    tint: "bg-link-light",
   },
   {
-    to: '/katalog?sort=popular',
-    label: 'Populer',
-    sublabel: 'Sering dipesan',
+    to: "/katalog?sort=popular",
+    label: "Populer",
+    sublabel: "Sering dipesan",
     icon: PopulerIcon,
-    tint: 'bg-brand-light',
+    tint: "bg-brand-light",
   },
   {
-    to: '/katalog?sort=rating',
-    label: 'Rating terbaik',
-    sublabel: 'Ulasan tinggi',
+    to: "/katalog?sort=rating",
+    label: "Rating terbaik",
+    sublabel: "Ulasan tinggi",
     icon: RatingIcon,
-    tint: 'bg-accent-light',
+    tint: "bg-accent-light",
   },
   {
-    to: '/katalog?sort=cheapest',
-    label: 'Termurah',
-    sublabel: 'Tarif hemat',
+    to: "/katalog?sort=cheapest",
+    label: "Termurah",
+    sublabel: "Tarif hemat",
     icon: TermurahIcon,
-    tint: 'bg-link-light',
+    tint: "bg-link-light",
   },
 ];
 
-/** Filter cepat langsung di Beranda. */
 const TYPING_WORDS = [
-  'Tukang Bangunan',
-  'Servis AC & Elektronik',
-  'Tukang Urut & Pijat',
-  'Bersih Rumah',
-  'Supir Harian',
+  "Tukang Bangunan",
+  "Servis AC & Elektronik",
+  "Tukang Urut & Pijat",
+  "Bersih Rumah",
+  "Supir Harian",
 ];
 
 const NEED_FILTERS = [
-  { slug: 'all', label: 'Semua' },
-  { slug: 'kuli-bangunan', label: 'Tukang Bangunan' },
-  { slug: 'servis-elektronik-mesin', label: 'Servis AC & Elektronik' },
-  { slug: 'kesehatan-pelayanan', label: 'Tukang Urut & Pijat' },
-  { slug: 'kuli-serabutan', label: 'Bersih Rumah & Kebun' },
-  { slug: 'kuli-angkut', label: 'Angkut & Pindahan' },
-  { slug: 'supir-kendaraan', label: 'Supir Harian' },
-  { slug: 'perawatan-pelayanan', label: 'Rias & Acara' },
-  { slug: 'teknologi-manufaktur', label: 'Teknologi & Manufaktur' },
+  { slug: "all", label: "Semua" },
+  { slug: "kuli-bangunan", label: "Tukang Bangunan" },
+  { slug: "servis-elektronik-mesin", label: "Servis AC & Elektronik" },
+  { slug: "kesehatan-pelayanan", label: "Tukang Urut & Pijat" },
+  { slug: "kuli-serabutan", label: "Bersih Rumah & Kebun" },
+  { slug: "kuli-angkut", label: "Angkut & Pindahan" },
+  { slug: "supir-kendaraan", label: "Supir Harian" },
+  { slug: "perawatan-pelayanan", label: "Rias & Acara" },
+  { slug: "teknologi-manufaktur", label: "Teknologi & Manufaktur" },
 ];
 
-/** Satuan tarif untuk grid Populer (Per jam & Per hari). */
 const UNIT_OPTIONS = [
-  { value: 'hour', label: 'Per jam' },
-  { value: 'day', label: 'Per hari' },
+  { value: "hour", label: "Per jam" },
+  { value: "day", label: "Per hari" },
 ];
 
 export default function HomePage() {
@@ -133,15 +128,11 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [locationSheetOpen, setLocationSheetOpen] = useState(false);
-
-  // Filter cepat langsung di beranda
-  const [selectedNeed, setSelectedNeed] = useState('all');
+  const [selectedNeed, setSelectedNeed] = useState("all");
   const [needServices, setNeedServices] = useState([]);
   const [needLoading, setNeedLoading] = useState(false);
   const needAbortRef = useRef(null);
-
-  // Pemilih satuan tarif di grid "Sedang ramai dicari"
-  const [popularUnit, setPopularUnit] = useState('hour');
+  const [popularUnit, setPopularUnit] = useState("hour");
 
   useEffect(() => {
     let active = true;
@@ -167,7 +158,7 @@ export default function HomePage() {
 
   useEffect(() => {
     needAbortRef.current?.abort();
-    if (selectedNeed === 'all') {
+    if (selectedNeed === "all") {
       Promise.resolve().then(() => {
         setNeedLoading(false);
         setNeedServices([]);
@@ -185,10 +176,10 @@ export default function HomePage() {
         {
           type: selectedNeed,
           per_page: 6,
-          sort: coords ? 'nearest' : 'popular',
+          sort: coords ? "nearest" : "popular",
           ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
         },
-        controller.signal
+        controller.signal,
       )
         .then((data) => {
           if (!controller.signal.aborted) setNeedServices(data.data ?? []);
@@ -202,10 +193,12 @@ export default function HomePage() {
     return () => controller.abort();
   }, [selectedNeed, coords]);
 
-  const firstName = user?.name?.split(' ')[0] ?? 'Kamu';
-  const displayedNeedList = selectedNeed === 'all' ? (home?.featured ?? []) : needServices;
-  const isNeedBusy = selectedNeed === 'all' ? loading : needLoading;
-  const activeNeedLabel = NEED_FILTERS.find((n) => n.slug === selectedNeed)?.label ?? 'Rekomendasi';
+  const firstName = user?.name?.split(" ")[0] ?? "Kamu";
+  const displayedNeedList =
+    selectedNeed === "all" ? (home?.featured ?? []) : needServices;
+  const isNeedBusy = selectedNeed === "all" ? loading : needLoading;
+  const activeNeedLabel =
+    NEED_FILTERS.find((n) => n.slug === selectedNeed)?.label ?? "Rekomendasi";
 
   return (
     <div className="min-h-full bg-canvas md:bg-surface md:pb-12">
@@ -217,23 +210,56 @@ export default function HomePage() {
           fill="none"
           aria-hidden="true"
         >
-          <circle cx="160" cy="160" r="148" stroke="currentColor" strokeWidth="2" />
-          <circle cx="160" cy="160" r="108" stroke="currentColor" strokeWidth="2" />
-          <circle cx="160" cy="160" r="68" stroke="currentColor" strokeWidth="24" />
+          <circle
+            cx="160"
+            cy="160"
+            r="148"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          <circle
+            cx="160"
+            cy="160"
+            r="108"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          <circle
+            cx="160"
+            cy="160"
+            r="68"
+            stroke="currentColor"
+            strokeWidth="24"
+          />
         </svg>
 
         <div className="relative mx-auto max-w-6xl">
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex min-w-0 items-center gap-2">
-              <QiwLogo className="h-9 w-9 shadow-sm lg:hidden" showBorder={false} />
+              <QiwLogo
+                className="h-9 w-9 shadow-sm lg:hidden"
+                showBorder={false}
+              />
               <button
                 type="button"
                 onClick={() => setLocationSheetOpen(true)}
                 className="inline-flex h-10 max-w-full items-center gap-1.5 rounded-full bg-white/15 px-3.5 text-xs font-semibold text-white transition-all hover:bg-white/25 active:scale-95 sm:h-9 sm:text-sm"
               >
-                <MapPin size={14} strokeWidth={2.25} className="shrink-0 text-accent" aria-hidden="true" />
-                <span className="truncate">{areaLabel ?? 'Pilih lokasi kamu'}</span>
-                <ChevronDown size={14} strokeWidth={2} className="shrink-0 text-white/80" aria-hidden="true" />
+                <MapPin
+                  size={14}
+                  strokeWidth={2.25}
+                  className="shrink-0 text-accent"
+                  aria-hidden="true"
+                />
+                <span className="truncate">
+                  {areaLabel ?? "Pilih lokasi kamu"}
+                </span>
+                <ChevronDown
+                  size={14}
+                  strokeWidth={2}
+                  className="shrink-0 text-white/80"
+                  aria-hidden="true"
+                />
               </button>
             </div>
 
@@ -245,9 +271,12 @@ export default function HomePage() {
           </p>
           <h1
             className="mt-1 font-extrabold tracking-tight"
-            style={{ fontSize: 'clamp(1.55rem, 3.8vw, 2.35rem)', lineHeight: 1.15 }}
+            style={{
+              fontSize: "clamp(1.55rem, 3.8vw, 2.35rem)",
+              lineHeight: 1.15,
+            }}
           >
-            Butuh bantuan{' '}
+            Butuh bantuan{" "}
             <span className="block text-accent sm:inline">
               <TypewriterText words={TYPING_WORDS} />
             </span>
@@ -277,7 +306,10 @@ export default function HomePage() {
       <div className="relative mx-auto -mt-8 max-w-6xl rounded-t-3xl bg-canvas px-4 pb-24 pt-6 md:mx-4 md:rounded-3xl md:px-6 md:pb-8 md:shadow-sm lg:mx-auto lg:-mt-9 lg:px-8">
         {/* Aksi cepat: grid 4 kolom (mobile) -> kartu horizontal rapi (sm+) */}
         <section aria-labelledby="quick" className="mb-7">
-          <h2 id="quick" className="mb-3 text-lg font-bold tracking-tight text-ink-900">
+          <h2
+            id="quick"
+            className="mb-3 text-lg font-bold tracking-tight text-ink-900"
+          >
             Mau cari apa hari ini?
           </h2>
           <div className="grid grid-cols-4 items-start gap-1.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
@@ -308,11 +340,18 @@ export default function HomePage() {
         {/* Rekomendasi + Filter Cepat Langsung */}
         <section aria-labelledby="jelajah-cepat" className="mb-8">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 id="jelajah-cepat" className="text-lg font-bold tracking-tight text-ink-900">
-              {selectedNeed === 'all' ? 'Rekomendasi untukmu' : activeNeedLabel}
+            <h2
+              id="jelajah-cepat"
+              className="text-lg font-bold tracking-tight text-ink-900"
+            >
+              {selectedNeed === "all" ? "Rekomendasi untukmu" : activeNeedLabel}
             </h2>
             <Link
-              to={selectedNeed === 'all' ? '/beranda/katalog?sort=rating' : `/beranda/katalog?type=${selectedNeed}`}
+              to={
+                selectedNeed === "all"
+                  ? "/beranda/katalog?sort=rating"
+                  : `/beranda/katalog?type=${selectedNeed}`
+              }
               className="group flex shrink-0 items-center gap-1 text-sm font-semibold text-link hover:underline"
             >
               Lihat semua
@@ -334,9 +373,11 @@ export default function HomePage() {
                   type="button"
                   onClick={() => setSelectedNeed(item.slug)}
                   className={[
-                    'relative h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors active:scale-95',
-                    active ? 'text-white' : 'bg-surface text-ink-700 hover:bg-line',
-                  ].join(' ')}
+                    "relative h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors active:scale-95",
+                    active
+                      ? "text-white"
+                      : "bg-surface text-ink-700 hover:bg-line",
+                  ].join(" ")}
                 >
                   {active && (
                     <motion.span
@@ -344,7 +385,7 @@ export default function HomePage() {
                       transition={
                         reduceMotion
                           ? { duration: 0 }
-                          : { type: 'spring', stiffness: 420, damping: 34 }
+                          : { type: "spring", stiffness: 420, damping: 34 }
                       }
                       className="absolute inset-0 rounded-full bg-ink-900"
                       aria-hidden="true"
@@ -387,7 +428,10 @@ export default function HomePage() {
           <section aria-labelledby="terdekat" className="mb-8">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                <h2 id="terdekat" className="truncate text-lg font-bold tracking-tight text-ink-900">
+                <h2
+                  id="terdekat"
+                  className="truncate text-lg font-bold tracking-tight text-ink-900"
+                >
                   Terdekat dari kamu
                 </h2>
                 <button
@@ -395,10 +439,13 @@ export default function HomePage() {
                   onClick={() => setLocationSheetOpen(true)}
                   className="shrink-0 rounded-full bg-link-light px-2.5 py-0.5 text-xs font-semibold text-link-dark transition-colors hover:bg-link-soft"
                 >
-                  {areaLabel ?? 'Ubah'}
+                  {areaLabel ?? "Ubah"}
                 </button>
               </div>
-              <Link to="/beranda/katalog?sort=nearest" className="shrink-0 text-sm font-semibold text-link hover:underline">
+              <Link
+                to="/beranda/katalog?sort=nearest"
+                className="shrink-0 text-sm font-semibold text-link hover:underline"
+              >
                 Lihat semua
               </Link>
             </div>
@@ -453,7 +500,10 @@ export default function HomePage() {
         {/* Bidang layanan (jenis pekerjaan langsung, tanpa label kategori internal) */}
         <section aria-labelledby="bidang" className="mb-8">
           <div className="mb-3 flex items-center justify-between">
-            <h2 id="bidang" className="text-lg font-bold tracking-tight text-ink-900">
+            <h2
+              id="bidang"
+              className="text-lg font-bold tracking-tight text-ink-900"
+            >
               Bidang layanan
             </h2>
             <Link
@@ -471,9 +521,17 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
-            {(loading ? [1, 2, 3, 4, 5, 6] : (home?.categories ?? []).flatMap((c) => c.types)).map((type, index) => {
+            {(loading
+              ? [1, 2, 3, 4, 5, 6]
+              : (home?.categories ?? []).flatMap((c) => c.types)
+            ).map((type, index) => {
               if (loading) {
-                return <div key={index} className="h-16 animate-pulse rounded-2xl bg-surface" />;
+                return (
+                  <div
+                    key={index}
+                    className="h-16 animate-pulse rounded-2xl bg-surface"
+                  />
+                );
               }
               const Icon = CATEGORY_ICONS[type.icon] ?? Briefcase;
               const tint = TYPE_TINTS[index % TYPE_TINTS.length];
@@ -506,7 +564,10 @@ export default function HomePage() {
         {/* Sedang ramai dicari + pengalih satuan tarif */}
         <section aria-labelledby="populer" className="mb-8">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 id="populer" className="text-lg font-bold tracking-tight text-ink-900">
+            <h2
+              id="populer"
+              className="text-lg font-bold tracking-tight text-ink-900"
+            >
               Sedang ramai dicari
             </h2>
             <div className="flex items-center gap-3">
@@ -519,7 +580,10 @@ export default function HomePage() {
                   layoutId="home-popular-unit-desktop"
                 />
               </div>
-              <Link to="/beranda/katalog?sort=popular" className="shrink-0 text-sm font-semibold text-link hover:underline">
+              <Link
+                to="/beranda/katalog?sort=popular"
+                className="shrink-0 text-sm font-semibold text-link hover:underline"
+              >
                 Lihat semua
               </Link>
             </div>
@@ -542,13 +606,20 @@ export default function HomePage() {
           {loading ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-72 animate-pulse rounded-2xl bg-surface" />
+                <div
+                  key={i}
+                  className="h-72 animate-pulse rounded-2xl bg-surface"
+                />
               ))}
             </div>
           ) : home?.popular?.length ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {home.popular.map((service) => (
-                <ServiceCard key={service.slug} service={service} unit={popularUnit} />
+                <ServiceCard
+                  key={service.slug}
+                  service={service}
+                  unit={popularUnit}
+                />
               ))}
             </div>
           ) : null}
@@ -583,7 +654,7 @@ export default function HomePage() {
         open={shouldShowPrompt}
         onAllow={() => request()}
         onDecline={decline}
-        isRequesting={status === 'requesting'}
+        isRequesting={status === "requesting"}
       />
 
       <LocationSelectorSheet
@@ -598,7 +669,6 @@ export default function HomePage() {
   );
 }
 
-/** Carousel horizontal dengan snap; item berikutnya terlihat sebagian. */
 function HorizontalList({ services }) {
   return (
     <div className="no-scrollbar -mx-1 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-1 pb-2">

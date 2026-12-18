@@ -10,10 +10,6 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Rekonsiliasi order yang masih waiting_payment padahal invoice Xendit sudah dibayar.
- * Menangkap kasus webhook yang gagal/terlambat.
- */
 class ReconcilePaymentsCommand extends Command
 {
     protected $signature = 'orders:reconcile-payments';
@@ -28,7 +24,6 @@ class ReconcilePaymentsCommand extends Command
             return;
         }
 
-        // Order yang menunggu bayar dan belum expired — batas 2 jam agar tidak terlalu banyak
         $orders = Order::where('status', 'waiting_payment')
             ->where('created_at', '>', now()->subHours(2))
             ->with('activePayment')
@@ -53,7 +48,7 @@ class ReconcilePaymentsCommand extends Command
                 DB::transaction(function () use ($order, $payment, $invoiceData, $stateService) {
                     $locked = Order::where('id', $order->id)->lockForUpdate()->first();
                     if ($locked->payment_status === 'paid') {
-                        return; // webhook sudah masuk
+                        return;
                     }
 
                     Payment::where('id', $payment->id)->update([

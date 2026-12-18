@@ -14,9 +14,6 @@ use Illuminate\Support\Facades\Gate;
  */
 class AdminAuditController extends Controller
 {
-    /**
-     * Daftar semua entri audit dengan filter.
-     */
     public function index(Request $request): JsonResponse
     {
         Gate::authorize('admin.audit.view');
@@ -39,7 +36,7 @@ class AdminAuditController extends Controller
         }
 
         if (! empty($validated['action'])) {
-            $query->where('action', 'like', $validated['action'].'%');
+            $query->where('action', 'like', $validated['action'] . '%');
         }
 
         if (! empty($validated['target_type'])) {
@@ -58,14 +55,13 @@ class AdminAuditController extends Controller
 
         $paginated = $query->paginate($perPage)->withQueryString();
 
-        // Daftar Admin untuk dropdown filter
         /** @var \Illuminate\Database\Eloquent\Collection<int, User> $adminUsers */
         $adminUsers = User::where('role', 'admin')
             ->get(['id', 'name', 'display_name']);
-        $admins = $adminUsers->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->displayName()]);
+        $admins = $adminUsers->map(fn(User $u): array => ['id' => $u->id, 'name' => $u->displayName()]);
 
         return response()->json([
-            'data' => collect($paginated->items())->map(fn (AdminAuditLog $log): array => $this->formatLog($log))->values(),
+            'data' => collect($paginated->items())->map(fn(AdminAuditLog $log): array => $this->formatLog($log))->values(),
             'meta' => [
                 'current_page' => $paginated->currentPage(),
                 'last_page' => $paginated->lastPage(),
@@ -95,7 +91,7 @@ class AdminAuditController extends Controller
     {
         $data = [
             'id' => $log->id,
-            'admin_name' => $log->admin?->displayName() ?? 'Admin #'.$log->admin_id,
+            'admin_name' => $log->admin?->displayName() ?? 'Admin #' . $log->admin_id,
             'action' => $log->action,
             'action_label' => $this->actionLabel($log->action),
             'target_type' => $log->target_type,

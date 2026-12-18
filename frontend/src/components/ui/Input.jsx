@@ -1,28 +1,24 @@
-/**
- * Input field QIW — label selalu di atas, bukan placeholder sebagai label.
- */
 export default function Input({
   id,
   label,
-  type = 'text',
+  type = "text",
   error,
   hint,
   required = false,
-  className = '',
+  className = "",
   ...props
 }) {
-  const inputId = id ?? label?.toLowerCase().replace(/\s+/g, '-');
+  const inputId = id ?? label?.toLowerCase().replace(/\s+/g, "-");
 
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
       {label && (
-        <label
-          htmlFor={inputId}
-          className="text-sm font-semibold text-ink-700"
-        >
+        <label htmlFor={inputId} className="text-sm font-semibold text-ink-700">
           {label}
           {required && (
-            <span className="text-brand ml-0.5" aria-hidden="true">*</span>
+            <span className="text-brand ml-0.5" aria-hidden="true">
+              *
+            </span>
           )}
         </label>
       )}
@@ -33,17 +29,17 @@ export default function Input({
         aria-describedby={
           error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
         }
-        aria-invalid={error ? 'true' : undefined}
+        aria-invalid={error ? "true" : undefined}
         className={[
-          'h-12 px-4 rounded-btn text-base text-ink-900 bg-canvas',
-          'border placeholder:text-ink-300',
-          'focus:outline-none focus:ring-2 focus:ring-link-soft focus:ring-offset-0',
-          'transition-colors duration-150',
-          'disabled:bg-surface disabled:cursor-not-allowed',
+          "h-12 px-4 rounded-btn text-base text-ink-900 bg-canvas",
+          "border placeholder:text-ink-300",
+          "focus:outline-none focus:ring-2 focus:ring-link-soft focus:ring-offset-0",
+          "transition-colors duration-150",
+          "disabled:bg-surface disabled:cursor-not-allowed",
           error
-            ? 'border-danger focus:border-danger'
-            : 'border-line focus:border-link',
-        ].join(' ')}
+            ? "border-danger focus:border-danger"
+            : "border-line focus:border-link",
+        ].join(" ")}
         {...props}
       />
       {error && (

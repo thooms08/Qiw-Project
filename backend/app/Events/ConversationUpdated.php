@@ -9,11 +9,6 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Broadcast ke private channel per-pengguna saat daftar percakapan berubah
- * (pesan baru masuk, badge belum-dibaca berubah).
- * Dikirim ke KEDUA peserta agar daftar percakapan & badge keduanya ikut update.
- */
 class ConversationUpdated implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
@@ -26,7 +21,7 @@ class ConversationUpdated implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('user.'.$this->recipientId),
+            new PrivateChannel('user.' . $this->recipientId),
         ];
     }
 

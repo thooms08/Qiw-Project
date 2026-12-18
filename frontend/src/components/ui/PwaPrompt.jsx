@@ -1,50 +1,45 @@
-import { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Download, RefreshCw, X } from 'lucide-react';
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Download, RefreshCw, X } from "lucide-react";
 
-const DISMISS_KEY = 'qiw_pwa_install_dismissed';
+const DISMISS_KEY = "qiw_pwa_install_dismissed";
 
-/**
- * Banner kecil untuk memasang aplikasi (PWA) dan memuat versi baru.
- * Terhubung ke public/pwa.js lewat event window.
- */
 export default function PwaPrompt() {
   const reduceMotion = useReducedMotion();
   const [canInstall, setCanInstall] = useState(false);
   const [hasUpdate, setHasUpdate] = useState(false);
   const [dismissed, setDismissed] = useState(() => {
     try {
-      return sessionStorage.getItem(DISMISS_KEY) === '1';
+      return sessionStorage.getItem(DISMISS_KEY) === "1";
     } catch {
       return false;
     }
   });
 
   useEffect(() => {
-    const syncInstall = () => setCanInstall(Boolean(window.qiwPwa?.canInstall()));
+    const syncInstall = () =>
+      setCanInstall(Boolean(window.qiwPwa?.canInstall()));
     const onUpdate = () => setHasUpdate(true);
     const onInstalled = () => setCanInstall(false);
 
     syncInstall();
-    window.addEventListener('qiw:pwa-install-available', syncInstall);
-    window.addEventListener('qiw:pwa-installed', onInstalled);
-    window.addEventListener('qiw:pwa-update', onUpdate);
+    window.addEventListener("qiw:pwa-install-available", syncInstall);
+    window.addEventListener("qiw:pwa-installed", onInstalled);
+    window.addEventListener("qiw:pwa-update", onUpdate);
     if (window.qiwPwa?.hasUpdate()) setHasUpdate(true);
 
     return () => {
-      window.removeEventListener('qiw:pwa-install-available', syncInstall);
-      window.removeEventListener('qiw:pwa-installed', onInstalled);
-      window.removeEventListener('qiw:pwa-update', onUpdate);
+      window.removeEventListener("qiw:pwa-install-available", syncInstall);
+      window.removeEventListener("qiw:pwa-installed", onInstalled);
+      window.removeEventListener("qiw:pwa-update", onUpdate);
     };
   }, []);
 
   const dismiss = () => {
     setDismissed(true);
     try {
-      sessionStorage.setItem(DISMISS_KEY, '1');
-    } catch {
-      /* penyimpanan tidak tersedia */
-    }
+      sessionStorage.setItem(DISMISS_KEY, "1");
+    } catch {}
   };
 
   const install = async () => {
@@ -60,7 +55,7 @@ export default function PwaPrompt() {
     <AnimatePresence>
       {visible && (
         <motion.div
-          key={showUpdate ? 'update' : 'install'}
+          key={showUpdate ? "update" : "install"}
           role="status"
           initial={reduceMotion ? false : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -78,12 +73,12 @@ export default function PwaPrompt() {
 
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold leading-tight">
-              {showUpdate ? 'Versi baru tersedia' : 'Pasang aplikasi QIW'}
+              {showUpdate ? "Versi baru tersedia" : "Pasang aplikasi QIW"}
             </p>
             <p className="mt-0.5 text-xs text-white/70">
               {showUpdate
-                ? 'Muat ulang untuk memakai tampilan terbaru.'
-                : 'Buka lebih cepat dari layar utama.'}
+                ? "Muat ulang untuk memakai tampilan terbaru."
+                : "Buka lebih cepat dari layar utama."}
             </p>
           </div>
 
@@ -92,7 +87,7 @@ export default function PwaPrompt() {
             onClick={showUpdate ? () => window.qiwPwa?.applyUpdate() : install}
             className="h-10 shrink-0 rounded-btn bg-white px-3.5 text-sm font-semibold text-ink-900 transition-transform active:scale-95"
           >
-            {showUpdate ? 'Muat ulang' : 'Pasang'}
+            {showUpdate ? "Muat ulang" : "Pasang"}
           </button>
 
           {!showUpdate && (

@@ -22,8 +22,6 @@ class ConversationResource extends JsonResource
     {
         $viewer = $request->user();
         $isCustomerSide = $this->customer_id === $viewer?->id;
-
-        // Lawan bicara: kalau viewer customer, lawan = partner, dan sebaliknya
         $other = $isCustomerSide ? $this->partner : $this->customer;
         $otherProfile = $other?->profile;
 

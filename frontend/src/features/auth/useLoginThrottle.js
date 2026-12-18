@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from "react";
 
-const STORAGE_KEY = 'qiw_login_throttle';
-const MAX_ATTEMPTS = 5;      // gagal berturut-turut sebelum dikunci
-const LOCKOUT_SECONDS = 60;  // lama kunci dalam detik
+const STORAGE_KEY = "qiw_login_throttle";
+const MAX_ATTEMPTS = 5;
+const LOCKOUT_SECONDS = 60;
 
 /**
  * Hook untuk membatasi percobaan login gagal di sisi frontend.
@@ -19,7 +19,12 @@ const LOCKOUT_SECONDS = 60;  // lama kunci dalam detik
 export function useLoginThrottle() {
   const readStorage = () => {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') ?? { attempts: 0, lockedUntil: null };
+      return (
+        JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") ?? {
+          attempts: 0,
+          lockedUntil: null,
+        }
+      );
     } catch {
       return { attempts: 0, lockedUntil: null };
     }
@@ -28,13 +33,10 @@ export function useLoginThrottle() {
   const writeStorage = (data) => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      // localStorage tidak tersedia — abaikan, fitur throttle tidak aktif
-    }
+    } catch {}
   };
 
   const init = readStorage();
-  // Jika kunci sudah kedaluwarsa saat init, bersihkan
   const cleanInit =
     init.lockedUntil && Date.now() >= init.lockedUntil
       ? { attempts: 0, lockedUntil: null }
@@ -45,10 +47,12 @@ export function useLoginThrottle() {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const timerRef = useRef(null);
 
-  // Hitung countdown setiap detik saat dikunci
   useEffect(() => {
     const tick = () => {
-      if (!lockedUntil) { setSecondsLeft(0); return; }
+      if (!lockedUntil) {
+        setSecondsLeft(0);
+        return;
+      }
       const left = Math.ceil((lockedUntil - Date.now()) / 1000);
       if (left <= 0) {
         setSecondsLeft(0);

@@ -18,26 +18,63 @@ use Illuminate\Support\Str;
  * @property-read Review|null $review
  */
 #[Fillable([
-    'code', 'customer_id', 'partner_id', 'service_id',
-    'service_title', 'price_amount', 'price_unit', 'duration', 'subtotal', 'total',
-    'payment_method', 'dp_amount', 'remaining_amount',
-    'commission_rate', 'commission_amount', 'partner_net_amount',
-    'status', 'payment_status',
-    'schedule_type', 'scheduled_at',
-    'location_province_code', 'location_province_name',
-    'location_regency_code', 'location_regency_name',
-    'location_district_code', 'location_district_name',
-    'location_village_code', 'location_village_name',
-    'location_address_detail', 'location_landmark', 'location_notes',
-    'location_latitude', 'location_longitude',
-    'tos_version', 'tos_agreed_at',
-    'cancel_reason_code', 'cancel_reason_text', 'cancelled_by',
-    'partner_start_latitude', 'partner_start_longitude', 'flagged_for_review',
-    'customer_proofs_uploaded', 'partner_confirmed', 'settlement_done',
-    'partner_response_deadline', 'payment_deadline', 'customer_proof_deadline',
-    'eta_arrival_at', 'eta_minutes',
-    'partner_arrived_at', 'arrived_latitude', 'arrived_longitude', 'arrived_distance_meters',
-    'customer_at_location', 'waiting_timeout_at', 'customer_absent_claimed_at', 'no_show_auto_cancelled_at',
+    'code',
+    'customer_id',
+    'partner_id',
+    'service_id',
+    'service_title',
+    'price_amount',
+    'price_unit',
+    'duration',
+    'subtotal',
+    'total',
+    'payment_method',
+    'dp_amount',
+    'remaining_amount',
+    'commission_rate',
+    'commission_amount',
+    'partner_net_amount',
+    'status',
+    'payment_status',
+    'schedule_type',
+    'scheduled_at',
+    'location_province_code',
+    'location_province_name',
+    'location_regency_code',
+    'location_regency_name',
+    'location_district_code',
+    'location_district_name',
+    'location_village_code',
+    'location_village_name',
+    'location_address_detail',
+    'location_landmark',
+    'location_notes',
+    'location_latitude',
+    'location_longitude',
+    'tos_version',
+    'tos_agreed_at',
+    'cancel_reason_code',
+    'cancel_reason_text',
+    'cancelled_by',
+    'partner_start_latitude',
+    'partner_start_longitude',
+    'flagged_for_review',
+    'customer_proofs_uploaded',
+    'partner_confirmed',
+    'settlement_done',
+    'partner_response_deadline',
+    'payment_deadline',
+    'customer_proof_deadline',
+    'eta_arrival_at',
+    'eta_minutes',
+    'partner_arrived_at',
+    'arrived_latitude',
+    'arrived_longitude',
+    'arrived_distance_meters',
+    'customer_at_location',
+    'waiting_timeout_at',
+    'customer_absent_claimed_at',
+    'no_show_auto_cancelled_at',
 ])]
 class Order extends Model
 {
@@ -93,15 +130,11 @@ class Order extends Model
     {
         do {
             // Format: QIW-YYYYMMDD-XXXXXX (tidak mudah ditebak)
-            $code = 'QIW-'.now()->format('Ymd').'-'.strtoupper(Str::random(6));
+            $code = 'QIW-' . now()->format('Ymd') . '-' . strtoupper(Str::random(6));
         } while (static::where('code', $code)->exists());
 
         return $code;
     }
-
-    // -------------------------------------------------------------------------
-    // Relasi
-    // -------------------------------------------------------------------------
 
     /** @return BelongsTo<User, $this> */
     public function customer(): BelongsTo
@@ -175,10 +208,6 @@ class Order extends Model
         return $this->hasOne(Review::class);
     }
 
-    // -------------------------------------------------------------------------
-    // Helper status
-    // -------------------------------------------------------------------------
-
     public function isPending(): bool
     {
         return in_array($this->status, ['waiting_payment', 'waiting_confirmation'], true);
@@ -187,8 +216,12 @@ class Order extends Model
     public function isActive(): bool
     {
         return in_array($this->status, [
-            'waiting_payment', 'waiting_confirmation', 'on_the_way', 'partner_arrived',
-            'waiting_duration_approval', 'in_progress',
+            'waiting_payment',
+            'waiting_confirmation',
+            'on_the_way',
+            'partner_arrived',
+            'waiting_duration_approval',
+            'in_progress',
         ], true);
     }
 

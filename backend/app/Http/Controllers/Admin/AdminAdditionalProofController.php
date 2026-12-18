@@ -48,13 +48,13 @@ class AdminAdditionalProofController extends Controller
 
         if (! empty($validated['q'])) {
             $search = trim((string) $validated['q']);
-            $query->whereHas('user', fn ($q) => $q->where('name', 'like', "%{$search}%"));
+            $query->whereHas('user', fn($q) => $q->where('name', 'like', "%{$search}%"));
         }
 
         $query->when(
             $status === 'pending',
-            fn ($q) => $q->oldest('id'),
-            fn ($q) => $q->latest('id')
+            fn($q) => $q->oldest('id'),
+            fn($q) => $q->latest('id')
         );
 
         $paginated = $query->paginate($perPage)->withQueryString();
@@ -66,7 +66,7 @@ class AdminAdditionalProofController extends Controller
         ];
 
         return response()->json([
-            'data' => collect($paginated->items())->map(fn (AdditionalProof $proof): array => $this->formatProof($proof))->values(),
+            'data' => collect($paginated->items())->map(fn(AdditionalProof $proof): array => $this->formatProof($proof))->values(),
             'meta' => [
                 'current_page' => $paginated->currentPage(),
                 'last_page' => $paginated->lastPage(),
@@ -91,7 +91,7 @@ class AdminAdditionalProofController extends Controller
             action: 'additional_proof.viewed',
             targetType: 'additional_proof',
             targetId: $proof->id,
-            targetLabel: $proof->user?->displayName().' — '.$proof->kind,
+            targetLabel: $proof->user?->displayName() . ' — ' . $proof->kind,
             metadata: ['review_status' => $proof->review_status],
             ipAddress: $request->ip(),
         );
@@ -151,7 +151,7 @@ class AdminAdditionalProofController extends Controller
                 ->findOrFail($id);
 
             if ($proof->review_status !== 'pending') {
-                return ['error' => 'Bukti ini sudah ditinjau sebelumnya dengan status '.$proof->review_status.'.', 'code' => 422];
+                return ['error' => 'Bukti ini sudah ditinjau sebelumnya dengan status ' . $proof->review_status . '.', 'code' => 422];
             }
 
             $proof->update([
@@ -166,7 +166,7 @@ class AdminAdditionalProofController extends Controller
                 action: 'additional_proof.approved',
                 targetType: 'additional_proof',
                 targetId: $proof->id,
-                targetLabel: $proof->user?->displayName().' — '.$proof->kind,
+                targetLabel: $proof->user?->displayName() . ' — ' . $proof->kind,
                 oldValues: ['review_status' => 'pending'],
                 newValues: ['review_status' => 'approved'],
                 ipAddress: $request->ip(),
@@ -177,7 +177,7 @@ class AdminAdditionalProofController extends Controller
                     userId: $proof->user_id,
                     type: 'proof_approved',
                     title: 'Bukti tambahan disetujui',
-                    message: 'Bukti '.($proof->title ?? $proof->kind).' kamu telah disetujui dan kini tampil di profil publikmu.',
+                    message: 'Bukti ' . ($proof->title ?? $proof->kind) . ' kamu telah disetujui dan kini tampil di profil publikmu.',
                     data: ['proof_id' => $proof->id, 'kind' => $proof->kind],
                 );
             }
@@ -215,7 +215,7 @@ class AdminAdditionalProofController extends Controller
                 ->findOrFail($id);
 
             if ($proof->review_status !== 'pending') {
-                return ['error' => 'Bukti ini sudah ditinjau sebelumnya dengan status '.$proof->review_status.'.', 'code' => 422];
+                return ['error' => 'Bukti ini sudah ditinjau sebelumnya dengan status ' . $proof->review_status . '.', 'code' => 422];
             }
 
             $proof->update([
@@ -230,7 +230,7 @@ class AdminAdditionalProofController extends Controller
                 action: 'additional_proof.rejected',
                 targetType: 'additional_proof',
                 targetId: $proof->id,
-                targetLabel: $proof->user?->displayName().' — '.$proof->kind,
+                targetLabel: $proof->user?->displayName() . ' — ' . $proof->kind,
                 reason: $reason,
                 oldValues: ['review_status' => 'pending'],
                 newValues: ['review_status' => 'rejected'],
@@ -242,7 +242,7 @@ class AdminAdditionalProofController extends Controller
                     userId: $proof->user_id,
                     type: 'proof_rejected',
                     title: 'Bukti tambahan belum disetujui',
-                    message: 'Bukti '.($proof->title ?? $proof->kind)." kamu belum dapat disetujui. Alasan: {$reason}",
+                    message: 'Bukti ' . ($proof->title ?? $proof->kind) . " kamu belum dapat disetujui. Alasan: {$reason}",
                     data: ['proof_id' => $proof->id, 'kind' => $proof->kind, 'reason' => $reason],
                 );
             }
