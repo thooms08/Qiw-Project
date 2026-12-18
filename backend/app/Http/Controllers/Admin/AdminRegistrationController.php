@@ -109,6 +109,62 @@ class AdminRegistrationController extends Controller
         ]);
     }
 
+    public function proofFiles(Request $request): JsonResponse
+    {
+        Gate::authorize('admin.registrations.view');
+
+        $validated = $request->validate([
+            'kind' => ['nullable', 'in:proof_photo,proof_video,certificate'],
+            'q' => ['nullable', 'string', 'max:100'],
+            'per_page' => ['nullable', 'integer', 'between:1,50'],
+        ]);
+
+        $query = RegistrationFile::query()
+            ->with(['registration.user'])
+            ->whereIn('kind', ['proof_photo', 'proof_video', 'certificate'])
+            ->whereHas('registration', fn($q) => $q->where('status', 'approved'));
+
+        if (! empty($validated['kind'])) {
+            $query->where('kind', $validated['kind']);
+        }
+
+        if (! empty($validated['q'])) {
+            $search = trim((string) $validated['q']);
+            $query->whereHas(
+                'registration',
+                fn($q) => $q->where('status', 'approved')->where('full_name', 'like', "%{$search}%")
+            );
+        }
+
+        $paginated = $query->latest('id')
+            ->paginate((int) ($validated['per_page'] ?? 15))
+            ->withQueryString();
+
+        return response()->json([
+            'data' => collect($paginated->items())->map(fn(RegistrationFile $file): array => [
+                'id' => $file->id,
+                'registration_id' => $file->registration_id,
+                'partner_name' => $file->registration?->full_name ?? $file->registration?->user?->displayName(),
+                'kind' => $file->kind,
+                'mime' => $file->mime,
+                'size' => $file->size,
+                'duration_seconds' => $file->duration_seconds,
+                'review_status' => 'approved',
+                'created_at' => $file->created_at?->toISOString(),
+                'file_url' => route('admin.registrations.file', [
+                    'id' => $file->registration_id,
+                    'fileId' => $file->id,
+                ], false),
+            ])->values(),
+            'meta' => [
+                'current_page' => $paginated->currentPage(),
+                'last_page' => $paginated->lastPage(),
+                'per_page' => $paginated->perPage(),
+                'total' => $paginated->total(),
+            ],
+        ]);
+    }
+
     /**
      * Detail pendaftaran Mitra lengkap (NIK utuh + checklist + berkas).
      * Mencatat ke jejak audit bahwa Admin membuka data identitas.

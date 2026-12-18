@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { Eye } from "lucide-react";
 import {
   approveProofRequest,
   getAdminProofDetailRequest,
   getAdminProofsRequest,
+  getAdminRegistrationProofFilesRequest,
   rejectProofRequest,
 } from "../api";
 import AdminMediaViewer from "../components/AdminMediaViewer";
@@ -29,8 +30,9 @@ const KIND_LABELS = {
 
 export default function AdminProofsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
 
+  const source =
+    searchParams.get("source") === "registration" ? "registration" : "additional";
   const status = searchParams.get("status") || "pending";
   const kind = searchParams.get("kind") || "";
   const q = searchParams.get("q") || "";
@@ -52,34 +54,48 @@ export default function AdminProofsPage() {
   const [toast, setToast] = useState("");
 
   const load = useCallback(() => {
-    setLoading(true);
-    setError("");
-    getAdminProofsRequest({
-      status,
+    const params = {
       kind: kind || undefined,
       q: q || undefined,
       page,
       per_page: 15,
-    })
-      .then(setResult)
-      .catch(() => setError("Gagal memuat daftar bukti tambahan."))
+    };
+    const request =
+      source === "registration"
+        ? getAdminRegistrationProofFilesRequest(params)
+        : getAdminProofsRequest({ ...params, status });
+    request
+      .then((data) => {
+        setResult(data);
+        setError("");
+      })
+      .catch(() =>
+        setError(
+          source === "registration"
+            ? "Gagal memuat bukti dari pendaftaran Mitra."
+            : "Gagal memuat daftar bukti tambahan.",
+        ),
+      )
       .finally(() => setLoading(false));
-  }, [status, kind, q, page]);
+  }, [source, status, kind, q, page]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [status, kind, q]);
-
-  const openDetail = async (id) => {
+  const openDetail = async (proofOrId) => {
+    const registrationProof = source === "registration";
+    const id = registrationProof ? proofOrId.id : proofOrId;
     setSelectedId(id);
     setDetail(null);
     setDetailError("");
-    setDetailLoading(true);
+    setDetailLoading(!registrationProof);
     setActionError("");
+    if (registrationProof) {
+      setDetail(proofOrId);
+      return;
+    }
+
     try {
       const d = await getAdminProofDetailRequest(id);
       setDetail(d);
@@ -99,6 +115,7 @@ export default function AdminProofsPage() {
       setSelectedId(null);
       setDetail(null);
       setToast("Bukti tambahan disetujui.");
+      setLoading(true);
       load();
     } catch (err) {
       setActionError(err.response?.data?.message ?? "Gagal menyetujui bukti.");
@@ -116,6 +133,7 @@ export default function AdminProofsPage() {
       setSelectedId(null);
       setDetail(null);
       setToast("Bukti tambahan ditolak.");
+      setLoading(true);
       load();
     } catch (err) {
       setActionError(
@@ -129,6 +147,8 @@ export default function AdminProofsPage() {
   };
 
   const setParam = (key, value) => {
+    setPage(1);
+    setLoading(true);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       if (value) {
@@ -144,41 +164,68 @@ export default function AdminProofsPage() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-xl font-extrabold tracking-tight text-ink-900 md:text-2xl">
-          Bukti Tambahan Mitra
+          {source === "registration"
+            ? "Bukti Pendaftaran Mitra"
+            : "Bukti Tambahan Mitra"}
         </h1>
         <p className="mt-1 text-sm text-ink-500">
-          Tinjau foto bukti, video, dan sertifikasi tambahan yang diajukan
-          Mitra.
+          {source === "registration"
+            ? "Lihat bukti pekerjaan dan sertifikasi dari pendaftaran Mitra yang telah disetujui."
+            : "Tinjau foto bukti, video, dan sertifikasi tambahan yang diajukan Mitra."}
         </p>
       </div>
 
       {toast && <Alert variant="success">{toast}</Alert>}
       {error && <Alert variant="error">{error}</Alert>}
 
+      <div className="flex flex-wrap gap-2">
+        {[
+          { key: "additional", label: "Bukti Tambahan" },
+          { key: "registration", label: "Bukti Pendaftaran" },
+        ].map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() =>
+              setParam("source", item.key === "additional" ? "" : item.key)
+            }
+            className={`rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${
+              source === item.key
+                ? "bg-ink-900 text-white"
+                : "bg-canvas text-ink-700 hover:bg-line"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
       {/* Filter baris */}
       <div className="flex flex-wrap items-center gap-3">
         {/* Tab status */}
-        <div className="flex items-center gap-1 rounded-xl bg-surface p-1">
-          {STATUS_TABS.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setParam("status", tab.key)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                status === tab.key
-                  ? "bg-canvas text-ink-900 shadow-sm"
-                  : "text-ink-500 hover:text-ink-900"
-              }`}
-            >
-              {tab.label}
-              {result?.counts && tab.key !== "all" && (
-                <span className="ml-1.5 tabular-nums text-ink-400">
-                  ({result.counts[tab.key] ?? 0})
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        {source === "additional" && (
+          <div className="flex items-center gap-1 rounded-xl bg-surface p-1">
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setParam("status", tab.key)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  status === tab.key
+                    ? "bg-canvas text-ink-900 shadow-sm"
+                    : "text-ink-500 hover:text-ink-900"
+                }`}
+              >
+                {tab.label}
+                {result?.counts && tab.key !== "all" && (
+                  <span className="ml-1.5 tabular-nums text-ink-400">
+                    ({result.counts[tab.key] ?? 0})
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Filter jenis */}
         <select
@@ -228,7 +275,9 @@ export default function AdminProofsPage() {
         </div>
       ) : !result?.data?.length ? (
         <div className="rounded-2xl bg-canvas p-10 text-center text-sm text-ink-500 shadow-sm">
-          Tidak ada bukti tambahan ditemukan.
+          {source === "registration"
+            ? "Tidak ada bukti pendaftaran dari Mitra yang disetujui."
+            : "Tidak ada bukti tambahan ditemukan."}
         </div>
       ) : (
         <>
@@ -238,7 +287,9 @@ export default function AdminProofsPage() {
                 <tr className="border-b border-line text-left text-xs font-semibold text-ink-500">
                   <th className="px-4 py-3">Nama Mitra</th>
                   <th className="px-4 py-3">Jenis</th>
-                  <th className="px-4 py-3">Judul</th>
+                  <th className="px-4 py-3">
+                    {source === "registration" ? "Asal Bukti" : "Judul"}
+                  </th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Dikirim</th>
                   <th className="px-4 py-3 text-right">Aksi</th>
@@ -254,10 +305,20 @@ export default function AdminProofsPage() {
                       {KIND_LABELS[proof.kind] ?? proof.kind}
                     </td>
                     <td className="px-4 py-3 text-ink-700">
-                      {proof.title ?? "-"}
+                      {proof.title ??
+                        (source === "registration"
+                          ? "Bukti saat pendaftaran"
+                          : "-")}
                     </td>
                     <td className="px-4 py-3">
-                      <AdminStatusBadge status={proof.review_status} />
+                      <AdminStatusBadge
+                        status={proof.review_status}
+                        labelOverride={
+                          source === "registration"
+                            ? "Pendaftaran disetujui"
+                            : undefined
+                        }
+                      />
                     </td>
                     <td className="px-4 py-3 text-ink-500">
                       {formatWibDateTime(proof.created_at)}
@@ -266,7 +327,11 @@ export default function AdminProofsPage() {
                       <Button
                         variant="ghost"
                         className="h-8 gap-1 px-2.5 text-xs"
-                        onClick={() => openDetail(proof.id)}
+                        onClick={() =>
+                          openDetail(
+                            source === "registration" ? proof : proof.id,
+                          )
+                        }
                       >
                         <Eye size={14} /> Detail
                       </Button>
@@ -287,14 +352,20 @@ export default function AdminProofsPage() {
                 <Button
                   variant="secondary"
                   disabled={page <= 1}
-                  onClick={() => setPage((p) => p - 1)}
+                  onClick={() => {
+                    setLoading(true);
+                    setPage((p) => p - 1);
+                  }}
                 >
                   Sebelumnya
                 </Button>
                 <Button
                   variant="secondary"
                   disabled={page >= result.meta.last_page}
-                  onClick={() => setPage((p) => p + 1)}
+                  onClick={() => {
+                    setLoading(true);
+                    setPage((p) => p + 1);
+                  }}
                 >
                   Berikutnya
                 </Button>
@@ -316,7 +387,9 @@ export default function AdminProofsPage() {
           >
             <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
               <h2 className="text-base font-extrabold text-ink-900">
-                Detail Bukti Tambahan
+                {source === "registration"
+                  ? "Detail Bukti Pendaftaran"
+                  : "Detail Bukti Tambahan"}
               </h2>
               <button
                 type="button"
@@ -358,7 +431,14 @@ export default function AdminProofsPage() {
                       <p className="text-xs font-semibold text-ink-500">
                         Status
                       </p>
-                      <AdminStatusBadge status={detail.review_status} />
+                      <AdminStatusBadge
+                        status={detail.review_status}
+                        labelOverride={
+                          source === "registration"
+                            ? "Pendaftaran disetujui"
+                            : undefined
+                        }
+                      />
                     </div>
                     <div>
                       <p className="text-xs font-semibold text-ink-500">

@@ -348,6 +348,7 @@ Route::middleware('auth:sanctum')->prefix('notifications')->group(function () {
 Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
     Route::get('/registrations', [AdminRegistrationController::class, 'index'])->name('admin.registrations.index');
+    Route::get('/registration-files', [AdminRegistrationController::class, 'proofFiles'])->name('admin.registration-files.index');
     Route::get('/registrations/{id}', [AdminRegistrationController::class, 'show'])
         ->whereNumber('id')
         ->name('admin.registrations.show');

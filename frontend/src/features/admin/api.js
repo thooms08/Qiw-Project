@@ -14,6 +14,11 @@ export async function getAdminRegistrationsRequest(params = {}) {
   return data;
 }
 
+export async function getAdminRegistrationProofFilesRequest(params = {}) {
+  const { data } = await api.get('/admin/registration-files', { params });
+  return data;
+}
+
 export async function getAdminRegistrationDetailRequest(id) {
   const { data } = await api.get(`/admin/registrations/${id}`);
   return data.registration;
