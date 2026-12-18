@@ -3,12 +3,7 @@ import RegionSelect from './RegionSelect';
 import Input from '../../../components/ui/Input';
 import MapPicker from '../../../components/ui/MapPicker';
 
-/**
- * Komponen pengisian lokasi Customer:
- * - RegionSelect bertingkat (provinsi → kab/kota → kecamatan → kelurahan)
- * - Input alamat detail dan patokan
- * - MapPicker interaktif: ketuk peta / seret pin / tombol "Lokasi saya" → isi koordinat
- */
+
 export default function LocationPicker({
   value,
   onChange,

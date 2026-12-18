@@ -21,6 +21,7 @@ const TYPE_META = {
   cash_commission:     { label: 'Komisi Tunai',              color: 'text-danger',       bg: 'bg-brand-light',   icon: ArrowUpCircle,    dir: 'out' },
   commission:          { label: 'Komisi Pesanan',            color: 'text-success',      bg: 'bg-green-50',      icon: ArrowDownCircle,  dir: 'in' },
   withdrawal_hold:     { label: 'Penarikan (Ditahan)',       color: 'text-link-dark',    bg: 'bg-link-light',    icon: Clock,            dir: 'out' },
+  withdrawal:          { label: 'Penarikan Saldo',           color: 'text-danger',       bg: 'bg-brand-light',   icon: ArrowUpCircle,    dir: 'out' },
   withdrawal_reversal: { label: 'Pembalikan Penarikan',      color: 'text-success',      bg: 'bg-green-50',      icon: ArrowDownCircle,  dir: 'in' },
   cash_commission_owed:{ label: 'Tagihan Komisi Tunai',      color: 'text-danger',       bg: 'bg-brand-light',   icon: ArrowUpCircle,    dir: 'out' },
   partner_compensation:{ label: 'Kompensasi Customer Absen', color: 'text-success',      bg: 'bg-green-50',      icon: TrendingUp,       dir: 'in' },
@@ -44,7 +45,7 @@ function RowSkeleton() {
 }
 
 function EntryRow({ entry, onClick }) {
-  const meta = typeMeta(entry.type);
+  const meta = typeMeta(entry.display_type ?? entry.type);
   const Icon = meta.icon;
   const isDebit = entry.amount < 0;
   return (
@@ -148,7 +149,7 @@ function FilterBar({ period, onPeriod, dateFrom, dateTo, onDateFrom, onDateTo, q
 }
 
 
-function TransactionList({ fetchFn, params, onDetail }) {
+function TransactionList({ fetchFn, params, onDetail, refreshKey }) {
   const [entries, setEntries] = useState([]);
   const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
@@ -170,7 +171,7 @@ function TransactionList({ fetchFn, params, onDetail }) {
       })
       .catch(() => setError('Gagal memuat transaksi.'))
       .finally(() => setL(false));
-  }, [paramsKey]);
+  }, [fetchFn, paramsKey, refreshKey]);
 
   useEffect(() => {
     loadPage(1, true);
@@ -383,6 +384,7 @@ export default function PartnerSaldoPage() {
   const [wdNotice, setWdNotice] = useState(null);
   const [loadingSummary, setLoadingSummary] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [ledgerRefreshKey, setLedgerRefreshKey] = useState(0);
 
   const [detailId, setDetailId] = useState(null);
 
@@ -429,16 +431,25 @@ export default function PartnerSaldoPage() {
   useEffect(() => {
     if (!user?.id) return undefined;
 
-    const channel = getEcho().private(`user.${user.id}`);
+    const echo = getEcho();
+    const channel = echo.private(`user.${user.id}`);
     const refreshWithdrawal = (notification) => {
       if (!notification.type?.startsWith('withdrawal_')) return;
       setWdNotice({ type: notification.type, message: notification.message });
+      setLedgerRefreshKey((current) => current + 1);
+      loadSummary();
+    };
+    const connection = echo.connector?.pusher?.connection;
+    const refreshOnReconnect = () => {
+      setLedgerRefreshKey((current) => current + 1);
       loadSummary();
     };
     channel.listen('.UserNotificationCreated', refreshWithdrawal);
+    connection?.bind('connected', refreshOnReconnect);
 
     return () => {
       channel.stopListening('.UserNotificationCreated', refreshWithdrawal);
+      connection?.unbind('connected', refreshOnReconnect);
     };
   }, [user?.id, loadSummary]);
 
@@ -506,6 +517,7 @@ export default function PartnerSaldoPage() {
       });
       setWdNotice({ type: 'withdrawal_submitted', message: data.message });
       setWdOpen(false);
+      setLedgerRefreshKey((current) => current + 1);
       await loadSummary();
     } catch (err) {
       setWdError(err.response?.data?.message ?? 'Penarikan gagal. Coba lagi.');
@@ -704,6 +716,7 @@ export default function PartnerSaldoPage() {
             fetchFn={getLedgerInRequest}
             params={listParams}
             onDetail={setDetailId}
+            refreshKey={ledgerRefreshKey}
           />
         )}
 
@@ -712,13 +725,18 @@ export default function PartnerSaldoPage() {
             fetchFn={getLedgerOutRequest}
             params={listParams}
             onDetail={setDetailId}
+            refreshKey={ledgerRefreshKey}
           />
         )}
       </div>
 
       {/* Drawer detail transaksi */}
       {detailId !== null && (
-        <EntryDetailDrawer id={detailId} onClose={() => setDetailId(null)} />
+        <EntryDetailDrawer
+          key={`${detailId}-${ledgerRefreshKey}`}
+          id={detailId}
+          onClose={() => setDetailId(null)}
+        />
       )}
 
       {/* Modal Tarik Saldo */}

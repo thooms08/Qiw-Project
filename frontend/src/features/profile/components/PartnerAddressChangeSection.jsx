@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle,
@@ -7,44 +7,44 @@ import {
   Loader2,
   MapPin,
   XCircle,
-} from 'lucide-react';
-import RegionSelect from './RegionSelect';
-import Input from '../../../components/ui/Input';
-import MapPicker from '../../../components/ui/MapPicker';
-import BottomSheet from '../../../components/ui/BottomSheet';
+} from "lucide-react";
+import RegionSelect from "./RegionSelect";
+import Input from "../../../components/ui/Input";
+import MapPicker from "../../../components/ui/MapPicker";
+import BottomSheet from "../../../components/ui/BottomSheet";
 import {
   cancelPartnerAddressChangeRequest,
   getPartnerAddressChangesRequest,
   submitPartnerAddressChangeRequest,
-} from '../../partner/api';
-import { formatWibDateTime } from '../../../lib/format';
-import { focusFirstInvalidField, mapValidationErrors } from '../../../lib/form';
+} from "../../partner/api";
+import { formatWibDateTime } from "../../../lib/format";
+import { focusFirstInvalidField, mapValidationErrors } from "../../../lib/form";
 
 const STATUS_META = {
   pending: {
-    label: 'Menunggu persetujuan Admin',
-    badgeClass: 'bg-accent-light text-accent-dark',
+    label: "Menunggu persetujuan Admin",
+    badgeClass: "bg-accent-light text-accent-dark",
     icon: Clock,
   },
   approved: {
-    label: 'Disetujui',
-    badgeClass: 'bg-success/10 text-success',
+    label: "Disetujui",
+    badgeClass: "bg-success/10 text-success",
     icon: CheckCircle,
   },
   rejected: {
-    label: 'Ditolak',
-    badgeClass: 'bg-brand-light text-danger',
+    label: "Ditolak",
+    badgeClass: "bg-brand-light text-danger",
     icon: XCircle,
   },
   cancelled: {
-    label: 'Dibatalkan',
-    badgeClass: 'bg-surface text-ink-500',
+    label: "Dibatalkan",
+    badgeClass: "bg-surface text-ink-500",
     icon: XCircle,
   },
 };
 
 function formatAddressLine(addr) {
-  if (!addr) return '-';
+  if (!addr) return "-";
   const parts = [
     addr.address_detail,
     addr.village_name,
@@ -52,28 +52,32 @@ function formatAddressLine(addr) {
     addr.regency_name,
     addr.province_name,
   ].filter(Boolean);
-  return parts.length ? parts.join(', ') : '-';
+  return parts.length ? parts.join(", ") : "-";
 }
 
-/**
- * Seksi Ubah Alamat Domisili Mitra dengan persetujuan Admin (Butir 8).
- * - Alamat lama tetap aktif (termasuk ETA & katalog) sampai Admin menyetujui.
- * - Satu pengajuan pending pada satu waktu; Mitra dapat membatalkan pengajuan.
- */
-export default function PartnerAddressChangeSection({ canSubmit = false, onToast, onApprovedRefresh }) {
+export default function PartnerAddressChangeSection({
+  canSubmit = false,
+  onToast,
+  onApprovedRefresh,
+}) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
 
-  const [region, setRegion] = useState({ province: null, regency: null, district: null, village: null });
-  const [addressDetail, setAddressDetail] = useState('');
-  const [postalCode, setPostalCode] = useState('');
+  const [region, setRegion] = useState({
+    province: null,
+    regency: null,
+    district: null,
+    village: null,
+  });
+  const [addressDetail, setAddressDetail] = useState("");
+  const [postalCode, setPostalCode] = useState("");
   const [coords, setCoords] = useState({ lat: -7.7956, lng: 110.3695 });
   const [hasPickedCoords, setHasPickedCoords] = useState(false);
   const [geoLoading, setGeoLoading] = useState(false);
 
   const [errors, setErrors] = useState({});
-  const [generalError, setGeneralError] = useState('');
+  const [generalError, setGeneralError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -98,13 +102,21 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
   const openForm = () => {
     const base = activeAddress ?? {};
     setRegion({
-      province: base.province_code ? { code: base.province_code, name: base.province_name } : null,
-      regency: base.regency_code ? { code: base.regency_code, name: base.regency_name } : null,
-      district: base.district_code ? { code: base.district_code, name: base.district_name } : null,
-      village: base.village_code ? { code: base.village_code, name: base.village_name } : null,
+      province: base.province_code
+        ? { code: base.province_code, name: base.province_name }
+        : null,
+      regency: base.regency_code
+        ? { code: base.regency_code, name: base.regency_name }
+        : null,
+      district: base.district_code
+        ? { code: base.district_code, name: base.district_name }
+        : null,
+      village: base.village_code
+        ? { code: base.village_code, name: base.village_name }
+        : null,
     });
-    setAddressDetail(base.address_detail ?? '');
-    setPostalCode(base.postal_code ?? '');
+    setAddressDetail(base.address_detail ?? "");
+    setPostalCode(base.postal_code ?? "");
     if (base.latitude != null && base.longitude != null) {
       setCoords({ lat: Number(base.latitude), lng: Number(base.longitude) });
       setHasPickedCoords(true);
@@ -112,13 +124,16 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
       setHasPickedCoords(false);
     }
     setErrors({});
-    setGeneralError('');
+    setGeneralError("");
     setFormOpen(true);
   };
 
   const detectCurrentLocation = () => {
     if (!navigator.geolocation) {
-      setErrors((p) => ({ ...p, latitude: 'Browser tidak mendukung geolokasi.' }));
+      setErrors((p) => ({
+        ...p,
+        latitude: "Browser tidak mendukung geolokasi.",
+      }));
       return;
     }
     setGeoLoading(true);
@@ -130,7 +145,11 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
         setGeoLoading(false);
       },
       () => {
-        setErrors((p) => ({ ...p, latitude: 'Gagal mengambil lokasi saat ini. Geser pin di peta secara manual.' }));
+        setErrors((p) => ({
+          ...p,
+          latitude:
+            "Gagal mengambil lokasi saat ini. Geser pin di peta secara manual.",
+        }));
         setGeoLoading(false);
       },
       { enableHighAccuracy: true, timeout: 10000 },
@@ -139,18 +158,19 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setGeneralError('');
+    setGeneralError("");
     const errs = {};
-    if (!region.province?.code) errs.province_code = 'Provinsi wajib dipilih.';
-    if (!region.regency?.code) errs.regency_code = 'Kabupaten/kota wajib dipilih.';
+    if (!region.province?.code) errs.province_code = "Provinsi wajib dipilih.";
+    if (!region.regency?.code)
+      errs.regency_code = "Kabupaten/kota wajib dipilih.";
     if (!addressDetail.trim() || addressDetail.trim().length < 5) {
-      errs.address_detail = 'Alamat detail wajib diisi minimal 5 karakter.';
+      errs.address_detail = "Alamat detail wajib diisi minimal 5 karakter.";
     }
     if (postalCode.trim() && !/^\d{5}$/.test(postalCode.trim())) {
-      errs.postal_code = 'Kode pos harus 5 digit angka.';
+      errs.postal_code = "Kode pos harus 5 digit angka.";
     }
     if (!hasPickedCoords || coords.lat == null || coords.lng == null) {
-      errs.latitude = 'Tentukan titik lokasi di peta terlebih dahulu.';
+      errs.latitude = "Tentukan titik lokasi di peta terlebih dahulu.";
     }
 
     if (Object.keys(errs).length) {
@@ -176,7 +196,7 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
         longitude: coords.lng,
       });
       setFormOpen(false);
-      onToast?.(res.message ?? 'Pengajuan ubah alamat dikirim.');
+      onToast?.(res.message ?? "Pengajuan ubah alamat dikirim.");
       load();
     } catch (err) {
       const mapped = mapValidationErrors(err);
@@ -184,7 +204,10 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
         setErrors(mapped);
         focusFirstInvalidField(formRef);
       } else {
-        setGeneralError(err.response?.data?.message ?? 'Gagal mengirim pengajuan ubah alamat.');
+        setGeneralError(
+          err.response?.data?.message ??
+            "Gagal mengirim pengajuan ubah alamat.",
+        );
       }
     } finally {
       setSubmitting(false);
@@ -197,11 +220,11 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
     try {
       const res = await cancelPartnerAddressChangeRequest(pendingRequest.id);
       setCancelOpen(false);
-      onToast?.(res.message ?? 'Pengajuan dibatalkan.');
+      onToast?.(res.message ?? "Pengajuan dibatalkan.");
       load();
       onApprovedRefresh?.();
     } catch (err) {
-      onToast?.(err.response?.data?.message ?? 'Gagal membatalkan pengajuan.');
+      onToast?.(err.response?.data?.message ?? "Gagal membatalkan pengajuan.");
     } finally {
       setCancelling(false);
     }
@@ -211,8 +234,14 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
     return <div className="h-28 animate-pulse rounded-2xl bg-surface" />;
   }
 
-  const statusCard = pendingRequest ?? (latestRequest && latestRequest.status !== 'cancelled' ? latestRequest : null);
-  const statusCfg = statusCard ? (STATUS_META[statusCard.status] ?? STATUS_META.pending) : null;
+  const statusCard =
+    pendingRequest ??
+    (latestRequest && latestRequest.status !== "cancelled"
+      ? latestRequest
+      : null);
+  const statusCfg = statusCard
+    ? (STATUS_META[statusCard.status] ?? STATUS_META.pending)
+    : null;
   const StatusIcon = statusCfg?.icon;
 
   return (
@@ -221,7 +250,12 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
       <div className="rounded-2xl bg-surface p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-start gap-2.5 min-w-0">
-            <MapPin size={17} strokeWidth={2} className="mt-0.5 shrink-0 text-link" aria-hidden="true" />
+            <MapPin
+              size={17}
+              strokeWidth={2}
+              className="mt-0.5 shrink-0 text-link"
+              aria-hidden="true"
+            />
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-wide text-ink-500">
                 Alamat domisili aktif
@@ -230,13 +264,17 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
                 {formatAddressLine(activeAddress)}
               </p>
               {activeAddress?.postal_code && (
-                <p className="mt-0.5 text-xs text-ink-500">Kode pos: {activeAddress.postal_code}</p>
-              )}
-              {activeAddress?.latitude != null && activeAddress?.longitude != null && (
-                <p className="mt-0.5 text-xs tabular-nums text-ink-500">
-                  Koordinat: {Number(activeAddress.latitude).toFixed(5)}, {Number(activeAddress.longitude).toFixed(5)}
+                <p className="mt-0.5 text-xs text-ink-500">
+                  Kode pos: {activeAddress.postal_code}
                 </p>
               )}
+              {activeAddress?.latitude != null &&
+                activeAddress?.longitude != null && (
+                  <p className="mt-0.5 text-xs tabular-nums text-ink-500">
+                    Koordinat: {Number(activeAddress.latitude).toFixed(5)},{" "}
+                    {Number(activeAddress.longitude).toFixed(5)}
+                  </p>
+                )}
             </div>
           </div>
 
@@ -252,7 +290,9 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
         </div>
 
         <p className="mt-2.5 text-xs text-ink-500">
-          Perubahan alamat domisili memerlukan persetujuan Admin. Alamat lama tetap aktif untuk katalog dan ETA hingga disetujui. Alamat KTP tetap terkunci.
+          Perubahan alamat domisili memerlukan persetujuan Admin. Alamat lama
+          tetap aktif untuk katalog dan ETA hingga disetujui. Alamat KTP tetap
+          terkunci.
         </p>
       </div>
 
@@ -260,31 +300,44 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
       {statusCard && statusCfg && (
         <div className="rounded-2xl border border-line bg-canvas p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${statusCfg.badgeClass}`}>
-              {StatusIcon && <StatusIcon size={13} strokeWidth={2} aria-hidden="true" />}
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${statusCfg.badgeClass}`}
+            >
+              {StatusIcon && (
+                <StatusIcon size={13} strokeWidth={2} aria-hidden="true" />
+              )}
               {statusCfg.label}
             </span>
-            <span className="text-xs text-ink-500">{formatWibDateTime(statusCard.created_at)}</span>
+            <span className="text-xs text-ink-500">
+              {formatWibDateTime(statusCard.created_at)}
+            </span>
           </div>
 
           <div className="mt-3 text-sm">
-            <p className="text-xs font-semibold text-ink-500">Alamat baru yang diajukan:</p>
-            <p className="mt-0.5 font-semibold text-ink-900">{formatAddressLine(statusCard.new_address)}</p>
+            <p className="text-xs font-semibold text-ink-500">
+              Alamat baru yang diajukan:
+            </p>
+            <p className="mt-0.5 font-semibold text-ink-900">
+              {formatAddressLine(statusCard.new_address)}
+            </p>
             {statusCard.new_address?.latitude != null && (
               <p className="mt-0.5 text-xs tabular-nums text-ink-500">
-                Koordinat: {Number(statusCard.new_address.latitude).toFixed(5)}, {Number(statusCard.new_address.longitude).toFixed(5)}
+                Koordinat: {Number(statusCard.new_address.latitude).toFixed(5)},{" "}
+                {Number(statusCard.new_address.longitude).toFixed(5)}
               </p>
             )}
           </div>
 
-          {statusCard.status === 'rejected' && statusCard.rejection_reason && (
+          {statusCard.status === "rejected" && statusCard.rejection_reason && (
             <div className="mt-3 rounded-xl bg-brand-light p-3 text-xs text-danger">
               <p className="font-bold">Alasan penolakan Admin:</p>
-              <p className="mt-0.5 text-ink-900">{statusCard.rejection_reason}</p>
+              <p className="mt-0.5 text-ink-900">
+                {statusCard.rejection_reason}
+              </p>
             </div>
           )}
 
-          {statusCard.status === 'pending' && (
+          {statusCard.status === "pending" && (
             <div className="mt-3 flex justify-end">
               <button
                 type="button"
@@ -306,11 +359,21 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
           noValidate
           className="flex flex-col gap-4 rounded-2xl border border-line bg-canvas p-4"
         >
-          <p className="text-sm font-bold text-ink-900">Ajukan perubahan alamat domisili</p>
+          <p className="text-sm font-bold text-ink-900">
+            Ajukan perubahan alamat domisili
+          </p>
 
           {generalError && (
-            <p role="alert" className="flex items-start gap-2 rounded-btn bg-brand-light px-3 py-2 text-sm font-medium text-danger">
-              <AlertCircle size={16} strokeWidth={2} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-btn bg-brand-light px-3 py-2 text-sm font-medium text-danger"
+            >
+              <AlertCircle
+                size={16}
+                strokeWidth={2}
+                className="mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
               <span>{generalError}</span>
             </p>
           )}
@@ -320,7 +383,11 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
               value={region}
               onChange={(v) => {
                 setRegion(v);
-                setErrors((p) => ({ ...p, province_code: undefined, regency_code: undefined }));
+                setErrors((p) => ({
+                  ...p,
+                  province_code: undefined,
+                  regency_code: undefined,
+                }));
               }}
             />
             {(errors.province_code || errors.regency_code) && (
@@ -350,7 +417,7 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
             maxLength={5}
             inputMode="numeric"
             onChange={(e) => {
-              setPostalCode(e.target.value.replace(/\D/g, '').slice(0, 5));
+              setPostalCode(e.target.value.replace(/\D/g, "").slice(0, 5));
               setErrors((p) => ({ ...p, postal_code: undefined }));
             }}
             error={errors.postal_code}
@@ -369,7 +436,11 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
                 className="inline-flex h-8 items-center gap-1.5 rounded-btn bg-link-light px-3 text-xs font-semibold text-link-dark hover:bg-link-soft active:scale-95 disabled:opacity-50"
               >
                 {geoLoading ? (
-                  <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+                  <Loader2
+                    size={13}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
                 ) : (
                   <Crosshair size={13} strokeWidth={2} aria-hidden="true" />
                 )}
@@ -383,14 +454,18 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
               onChange={(lat, lng) => {
                 setCoords({ lat, lng });
                 setHasPickedCoords(true);
-                setErrors((p) => ({ ...p, latitude: undefined, longitude: undefined }));
+                setErrors((p) => ({
+                  ...p,
+                  latitude: undefined,
+                  longitude: undefined,
+                }));
               }}
               height="220px"
             />
             <p className="text-xs tabular-nums text-ink-500">
               {hasPickedCoords
                 ? `Titik dipilih: ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)} (geser pin atau klik peta untuk menyesuaikan)`
-                : 'Klik peta atau tekan tombol di atas untuk menentukan titik domisili baru.'}
+                : "Klik peta atau tekan tombol di atas untuk menentukan titik domisili baru."}
             </p>
             {(errors.latitude || errors.longitude) && (
               <p role="alert" className="text-xs font-medium text-danger">
@@ -413,7 +488,7 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
               disabled={submitting}
               className="h-11 flex-[1.6] rounded-btn bg-brand text-sm font-semibold text-white hover:bg-brand-hover active:scale-95 disabled:opacity-50"
             >
-              {submitting ? 'Mengirim...' : 'Ajukan perubahan alamat'}
+              {submitting ? "Mengirim..." : "Ajukan perubahan alamat"}
             </button>
           </div>
         </form>
@@ -440,13 +515,14 @@ export default function PartnerAddressChangeSection({ canSubmit = false, onToast
               onClick={handleCancel}
               className="h-11 flex-1 rounded-btn bg-brand text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
             >
-              {cancelling ? 'Membatalkan...' : 'Ya, batalkan'}
+              {cancelling ? "Membatalkan..." : "Ya, batalkan"}
             </button>
           </div>
         }
       >
         <p className="text-sm text-ink-700">
-          Pengajuan yang dibatalkan tidak akan ditinjau Admin. Kamu bisa mengajukan perubahan alamat lagi kapan saja.
+          Pengajuan yang dibatalkan tidak akan ditinjau Admin. Kamu bisa
+          mengajukan perubahan alamat lagi kapan saja.
         </p>
       </BottomSheet>
     </div>

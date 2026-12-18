@@ -26,6 +26,7 @@ class PartnerLedgerController extends Controller
             'cash_commission' => 'Komisi Tunai (kewajiban)',
             'commission' => 'Komisi Pesanan',
             'withdrawal_hold' => 'Penarikan (Ditahan)',
+            'withdrawal' => 'Penarikan Saldo',
             'withdrawal_reversal' => 'Pembalikan Penarikan',
             'cash_commission_owed' => 'Tagihan Komisi Tunai',
             'partner_compensation' => 'Kompensasi Customer Tidak Ada',
@@ -135,18 +136,39 @@ class PartnerLedgerController extends Controller
         $paginated = $query->paginate($perPage)->withQueryString();
 
         $labels = self::typeLabels();
+        $entries = collect($paginated->items());
+        $withdrawalKeys = $entries
+            ->map(fn(PartnerLedger $entry): ?string => $this->withdrawalIdempotencyKey($entry))
+            ->filter()
+            ->unique()
+            ->values();
+        $withdrawalsByKey = $withdrawalKeys->isEmpty()
+            ? collect()
+            : Withdrawal::where('partner_id', $partner->id)
+                ->whereIn('idempotency_key', $withdrawalKeys)
+                ->get(['idempotency_key', 'reference_id', 'status', 'failure_reason', 'processed_at'])
+                ->keyBy('idempotency_key');
 
         return response()->json([
-            'data' => collect($paginated->items())->map(fn(PartnerLedger $e): array => [
-                'id' => $e->id,
-                'type' => $e->type,
-                'type_label' => $labels[$e->type] ?? $e->type,
-                'amount' => $e->amount,
-                'description' => $e->description,
-                'order_code' => $e->order?->code,
-                'is_credit' => $e->amount > 0,
-                'created_at' => $e->created_at?->toISOString(),
-            ])->values(),
+            'data' => $entries->map(function (PartnerLedger $entry) use ($labels, $withdrawalsByKey): array {
+                $withdrawalKey = $this->withdrawalIdempotencyKey($entry);
+                $withdrawal = $withdrawalKey ? $withdrawalsByKey->get($withdrawalKey) : null;
+                $presentation = $this->ledgerPresentation($entry, $withdrawal, $labels);
+
+                return [
+                    'id' => $entry->id,
+                    'type' => $entry->type,
+                    'display_type' => $presentation['display_type'],
+                    'type_label' => $presentation['type_label'],
+                    'amount' => $entry->amount,
+                    'description' => $presentation['description'],
+                    'order_code' => $entry->order?->code,
+                    'is_credit' => $entry->amount > 0,
+                    'created_at' => $entry->created_at?->toISOString(),
+                    'withdrawal_status' => $withdrawal?->status,
+                    'withdrawal_reference_id' => $withdrawal?->reference_id,
+                ];
+            })->values(),
             'meta' => [
                 'current_page' => $paginated->currentPage(),
                 'last_page' => $paginated->lastPage(),
@@ -177,33 +199,32 @@ class PartnerLedgerController extends Controller
             ->sum('amount');
 
         $balanceAfter = $balanceBefore + $entry->amount;
-        $withdrawalDetail = null;
-        if (in_array($entry->type, ['withdrawal_hold', 'withdrawal_reversal'], true) && $entry->order_id === null) {
-            $wd = Withdrawal::where('partner_id', $partner->id)
-                ->where('amount', abs($entry->amount))
-                ->whereDate('created_at', $entry->created_at->toDateString())
-                ->first();
-            if ($wd) {
-                $withdrawalDetail = [
-                    'reference_id' => $wd->reference_id,
-                    'channel_code' => $wd->channel_code,
-                    'account_number_last4' => $wd->account_number_last4,
-                    'account_holder_name' => $wd->account_holder_name,
-                    'status' => $wd->status,
-                    'failure_reason' => $wd->failure_reason,
-                    'processed_at' => $wd->processed_at?->toISOString(),
-                ];
-            }
-        }
+        $withdrawalKey = $this->withdrawalIdempotencyKey($entry);
+        $withdrawal = $withdrawalKey
+            ? Withdrawal::where('partner_id', $partner->id)
+                ->where('idempotency_key', $withdrawalKey)
+                ->first()
+            : null;
+        $presentation = $this->ledgerPresentation($entry, $withdrawal, $labels);
+        $withdrawalDetail = $withdrawal ? [
+            'reference_id' => $withdrawal->reference_id,
+            'channel_code' => $withdrawal->channel_code,
+            'account_number_last4' => $withdrawal->account_number_last4,
+            'account_holder_name' => $withdrawal->account_holder_name,
+            'status' => $withdrawal->status,
+            'failure_reason' => $withdrawal->failure_reason,
+            'processed_at' => $withdrawal->processed_at?->toISOString(),
+        ] : null;
 
         return response()->json([
             'entry' => [
                 'id' => $entry->id,
                 'type' => $entry->type,
-                'type_label' => $labels[$entry->type] ?? $entry->type,
+                'display_type' => $presentation['display_type'],
+                'type_label' => $presentation['type_label'],
                 'amount' => $entry->amount,
                 'is_credit' => $entry->amount > 0,
-                'description' => $entry->description,
+                'description' => $presentation['description'],
                 'created_at' => $entry->created_at?->toISOString(),
                 'balance_before' => $balanceBefore,
                 'balance_after' => $balanceAfter,
@@ -225,6 +246,62 @@ class PartnerLedgerController extends Controller
     }
 
     // Helper: resolusi periode
+
+    private function withdrawalIdempotencyKey(PartnerLedger $entry): ?string
+    {
+        $key = (string) $entry->idempotency_key;
+        $prefix = match ($entry->type) {
+            'withdrawal_hold' => 'hold_',
+            'withdrawal' => 'done_',
+            'withdrawal_reversal' => str_starts_with($key, 'reject_')
+                ? 'reject_'
+                : (str_starts_with($key, 'whrev_') ? 'whrev_' : null),
+            default => null,
+        };
+
+        if ($prefix === null || ! str_starts_with($key, $prefix)) {
+            return null;
+        }
+
+        return substr($key, strlen($prefix));
+    }
+
+    private function ledgerPresentation(PartnerLedger $entry, ?Withdrawal $withdrawal, array $labels): array
+    {
+        $display = [
+            'display_type' => $entry->type,
+            'type_label' => $labels[$entry->type] ?? $entry->type,
+            'description' => $entry->description,
+        ];
+
+        if (! $withdrawal || ! in_array($entry->type, ['withdrawal_hold', 'withdrawal'], true)) {
+            return $display;
+        }
+
+        return match ($withdrawal->status) {
+            'processing' => [
+                'display_type' => 'withdrawal',
+                'type_label' => 'Penarikan Sedang Diproses',
+                'description' => 'Penarikan disetujui Admin dan sedang diproses.',
+            ],
+            'succeeded' => [
+                'display_type' => 'withdrawal',
+                'type_label' => 'Penarikan Berhasil',
+                'description' => 'Dana penarikan berhasil ditransfer ke rekening.',
+            ],
+            'failed' => [
+                'display_type' => 'withdrawal',
+                'type_label' => 'Penarikan Gagal',
+                'description' => 'Penarikan gagal dan saldo telah dikembalikan.',
+            ],
+            'rejected' => [
+                'display_type' => 'withdrawal',
+                'type_label' => 'Penarikan Ditolak',
+                'description' => 'Penarikan ditolak dan saldo telah dikembalikan.',
+            ],
+            default => $display,
+        };
+    }
 
     /**
      * @param  array<string,mixed>  $validated

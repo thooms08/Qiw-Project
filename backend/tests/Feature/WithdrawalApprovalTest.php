@@ -70,6 +70,26 @@ class WithdrawalApprovalTest extends TestCase
             'type' => 'withdrawal_processing',
         ]);
         $this->assertSame(40000, PartnerLedger::balanceOf($partner->id));
+
+        Sanctum::actingAs($partner);
+        $holdEntry = PartnerLedger::where('partner_id', $partner->id)
+            ->where('type', 'withdrawal_hold')
+            ->firstOrFail();
+        $this->getJson('/api/partner/ledger/out')
+            ->assertOk()
+            ->assertJsonPath('data.0.type_label', 'Penarikan Sedang Diproses')
+            ->assertJsonPath('data.0.display_type', 'withdrawal')
+            ->assertJsonPath('data.0.withdrawal_status', 'processing');
+        $this->getJson("/api/partner/ledger/transactions/{$holdEntry->id}")
+            ->assertOk()
+            ->assertJsonPath('entry.type_label', 'Penarikan Sedang Diproses')
+            ->assertJsonPath('entry.withdrawal.status', 'processing');
+
+        $this->assertDatabaseHas('partner_ledger', [
+            'id' => $holdEntry->id,
+            'type' => 'withdrawal_hold',
+            'amount' => -60000,
+        ]);
         Http::assertNothingSent();
     }
 
@@ -104,6 +124,12 @@ class WithdrawalApprovalTest extends TestCase
             'user_id' => $partner->id,
             'type' => 'withdrawal_succeeded',
         ]);
+
+        Sanctum::actingAs($partner);
+        $this->getJson('/api/partner/ledger/out')
+            ->assertOk()
+            ->assertJsonPath('data.0.type_label', 'Penarikan Berhasil')
+            ->assertJsonPath('data.0.withdrawal_status', 'succeeded');
         Http::assertNothingSent();
     }
 

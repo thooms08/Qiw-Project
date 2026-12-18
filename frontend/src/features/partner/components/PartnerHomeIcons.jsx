@@ -1,7 +1,3 @@
-/**
- * Ikon flat 2-warna khusus Beranda Mitra (palet merah-biru-kuning-hijau QIW).
- */
-
 export function LayananTayangIcon() {
   return (
     <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">

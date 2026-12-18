@@ -3,7 +3,6 @@ import Input from '../../../components/ui/Input';
 import Alert from '../../../components/ui/Alert';
 import { updateInfoRequest } from '../api';
 
-/** Form info pribadi: nama tampilan, email, nomor WhatsApp. */
 export default function InfoForm({ profile, onSuccess }) {
   const [form, setForm] = useState({
     display_name: profile?.display_name ?? '',
@@ -73,7 +72,6 @@ export default function InfoForm({ profile, onSuccess }) {
   return { form, fieldErrors, generalError, saving, needsPwdConfirm, change, handleSave };
 }
 
-/** Komponen UI form info. Terpisah dari logic agar bisa digunakan modular. */
 export function InfoFormUI({ profile, onSave }) {
   const {
     form, fieldErrors, generalError, saving, needsPwdConfirm, change, handleSave,
@@ -132,7 +130,6 @@ export function InfoFormUI({ profile, onSave }) {
         onClick={async () => {
           const msg = await handleSave();
           if (msg) {
-            // success toast handled by parent
           }
         }}
         disabled={saving}

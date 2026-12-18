@@ -12,8 +12,6 @@ export async function togglePartnerServiceRequest(serviceId) {
   return data;
 }
 
-// ─── CRUD Layanan ────────────────────────────────────────────────────────────
-
 export async function getPartnerServicesRequest() {
   const { data } = await api.get('/partner/my-services');
   return data;
@@ -84,8 +82,6 @@ export async function deleteServicePhotoRequest(id, index) {
   const { data } = await api.delete(`/partner/my-services/${id}/photos`, { data: { index } });
   return data;
 }
-
-// ─── Pengajuan Ubah Alamat Domisili (Butir 8) ───────────────────────────────
 
 export async function getPartnerAddressChangesRequest() {
   const { data } = await api.get('/partner/address-changes');
