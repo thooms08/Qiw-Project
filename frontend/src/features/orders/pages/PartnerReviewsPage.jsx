@@ -12,8 +12,6 @@ import ReviewCard from '../components/ReviewCard';
 import StarDisplay from '../components/StarDisplay';
 import { formatWibDateTime } from '../../../lib/format';
 
-// ─── Ringkasan rating ─────────────────────────────────────────────────────────
-
 function RatingSummary({ summary }) {
   if (!summary) return <div className="h-28 animate-pulse rounded-2xl bg-surface" />;
 
@@ -65,8 +63,6 @@ function RatingSummary({ summary }) {
   );
 }
 
-// ─── Slot balasan Mitra ───────────────────────────────────────────────────────
-
 function ReplySlot({ review, onReplyChange }) {
   const [mode, setMode]       = useState('view'); // view | compose | editing
   const [text, setText]       = useState('');
@@ -109,7 +105,6 @@ function ReplySlot({ review, onReplyChange }) {
     finally { setSaving(false); }
   };
 
-  // Sudah ada balasan
   if (reply && mode === 'view') {
     return (
       <div className="rounded-btn bg-link-light p-3">

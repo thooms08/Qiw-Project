@@ -10,14 +10,10 @@ import {
 import ReviewCard from '../components/ReviewCard';
 import { formatWibDateTime } from '../../../lib/format';
 
-// ─── Tab ──────────────────────────────────────────────────────────────────────
-
 const TABS = [
   { key: 'pending', label: 'Belum Diulas' },
   { key: 'mine',    label: 'Ulasan Saya' },
 ];
-
-// ─── Filter bar ───────────────────────────────────────────────────────────────
 
 function FilterBar({ rating, onRating, sort, onSort, q, onQ }) {
   return (
@@ -174,7 +170,7 @@ export default function CustomerReviewsPage() {
         ))}
       </div>
 
-      {/* ─── Belum Diulas ─────────────────────────────────────────────────── */}
+      {/* Belum Diulas*/}
       {tab === 'pending' && (
         <div className="mt-3 flex flex-col gap-3 px-4">
           {pendingLoading && pending.length === 0 ? (
@@ -211,7 +207,7 @@ export default function CustomerReviewsPage() {
         </div>
       )}
 
-      {/* ─── Ulasan Saya ──────────────────────────────────────────────────── */}
+      {/*  Ulasan Saya */}
       {tab === 'mine' && (
         <>
           <FilterBar

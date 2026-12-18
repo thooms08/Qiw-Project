@@ -1,168 +1,235 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
   FlipHorizontal,
   Loader2,
   RefreshCw,
-  Upload,
   X,
 } from "lucide-react";
+
+const isPermissionError = (error) =>
+  ["NotAllowedError", "PermissionDeniedError", "SecurityError"].includes(
+    error?.name,
+  );
+
+const getCameraErrorMessage = (error) => {
+  switch (error?.name) {
+    case "NotAllowedError":
+    case "PermissionDeniedError":
+      return "Akses kamera ditolak. Periksa izin kamera untuk situs ini, lalu coba lagi.";
+    case "SecurityError":
+      return "Kamera hanya dapat digunakan melalui koneksi HTTPS yang aman.";
+    case "NotFoundError":
+    case "DevicesNotFoundError":
+      return "Kamera tidak ditemukan pada perangkat ini.";
+    case "NotReadableError":
+    case "TrackStartError":
+      return "Kamera sedang digunakan aplikasi lain. Tutup aplikasi tersebut, lalu coba lagi.";
+    default:
+      return "Kamera tidak dapat dibuka. Pastikan izin kamera aktif dan coba lagi.";
+  }
+};
+
+const stopTracks = (stream) => {
+  stream?.getTracks().forEach((track) => track.stop());
+};
 
 export default function CameraCapture({ onCapture, onCancel, hint }) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
-  const fileInputRef = useRef(null);
+  const requestRef = useRef(0);
+  const previewUrlRef = useRef(null);
   const [mode, setMode] = useState("loading");
   const [preview, setPreview] = useState(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [cameras, setCameras] = useState([]);
   const [activeCameraIdx, setActiveCameraIdx] = useState(0);
 
-  useEffect(() => {
-    initCamera();
-    return () => stopStream();
+  const stopStream = useCallback(() => {
+    const stream = streamRef.current;
+    streamRef.current = null;
+    if (videoRef.current?.srcObject === stream) {
+      videoRef.current.srcObject = null;
+    }
+    stopTracks(stream);
   }, []);
 
-  const initCamera = async () => {
-    setMode("loading");
-    setErrorMsg("");
+  const initCamera = useCallback(
+    async (deviceId, deviceIndex = 0) => {
+      const requestId = ++requestRef.current;
+      stopStream();
+      setMode("loading");
+      setErrorMsg("");
 
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setMode("fallback");
-      setErrorMsg("Browser ini tidak mendukung kamera langsung.");
-      return;
-    }
+      if (window.isSecureContext === false) {
+        setMode("fallback");
+        setErrorMsg(getCameraErrorMessage({ name: "SecurityError" }));
+        return;
+      }
 
-    let initialStream;
-    try {
-      initialStream = await navigator.mediaDevices.getUserMedia({
-        video: true,
-        audio: false,
-      });
-    } catch (err) {
-      if (
-        err.name === "NotAllowedError" ||
-        err.name === "PermissionDeniedError"
-      ) {
+      const mediaDevices = navigator.mediaDevices;
+      if (!mediaDevices?.getUserMedia) {
         setMode("fallback");
         setErrorMsg(
-          "Izin kamera ditolak. Pilih foto dari galeri sebagai alternatif.",
+          "Browser ini tidak menyediakan akses kamera. Buka halaman ini lewat HTTPS menggunakan browser terbaru.",
         );
-      } else {
-        setMode("fallback");
-        setErrorMsg("Kamera tidak dapat dibuka. Pilih foto dari galeri.");
+        return;
       }
-      return;
-    }
 
-    initialStream.getTracks().forEach((t) => t.stop());
+      const videoOptions = {
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      };
+      const constraints = deviceId
+        ? [
+            { deviceId: { exact: deviceId }, ...videoOptions },
+            true,
+          ]
+        : [
+            { facingMode: { ideal: "environment" }, ...videoOptions },
+            true,
+          ];
 
-    try {
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      const videoDevices = devices.filter((d) => d.kind === "videoinput");
-      setCameras(videoDevices);
-      const backIdx = videoDevices.findIndex(
-        (d) =>
-          d.label.toLowerCase().includes("back") ||
-          d.label.toLowerCase().includes("environment") ||
-          d.label.toLowerCase().includes("rear"),
-      );
-      const startIdx = backIdx >= 0 ? backIdx : 0;
-      setActiveCameraIdx(startIdx);
-      await openCamera(videoDevices, startIdx);
-    } catch {
-      await openCamera([], 0);
-    }
-  };
+      let stream;
+      let cameraError;
+      for (const video of constraints) {
+        try {
+          stream = await mediaDevices.getUserMedia({ video, audio: false });
+          break;
+        } catch (error) {
+          cameraError = error;
+          if (isPermissionError(error)) break;
+        }
+      }
 
-  const openCamera = async (deviceList, idx) => {
-    stopStream();
-    setMode("loading");
+      if (requestId !== requestRef.current) {
+        stopTracks(stream);
+        return;
+      }
 
-    const device = deviceList[idx];
-    const constraintSets = device?.deviceId
-      ? [
-          {
-            deviceId: { exact: device.deviceId },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-        ]
-      : [
-          {
-            facingMode: "environment",
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-          {
-            facingMode: "user",
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-          true,
-        ];
+      if (!stream) {
+        setMode("fallback");
+        setErrorMsg(getCameraErrorMessage(cameraError));
+        return;
+      }
 
-    let stream = null;
-    for (const constraint of constraintSets) {
+      streamRef.current = stream;
+      const video = videoRef.current;
+      if (!video) {
+        stopStream();
+        setMode("fallback");
+        setErrorMsg("Pratinjau kamera tidak dapat disiapkan. Coba buka kamera lagi.");
+        return;
+      }
+
+      video.srcObject = stream;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: constraint,
-          audio: false,
-        });
-        break;
-      } catch {}
-    }
+        await video.play();
+      } catch {
+        if (requestId !== requestRef.current) {
+          stopTracks(stream);
+          return;
+        }
+        stopStream();
+        setMode("fallback");
+        setErrorMsg(
+          "Kamera sudah diizinkan, tetapi pratinjau tidak dapat diputar. Coba lagi atau tutup aplikasi lain yang menggunakan kamera.",
+        );
+        return;
+      }
 
-    if (!stream) {
-      setMode("fallback");
-      setErrorMsg("Tidak ada kamera yang bisa dibuka. Pilih foto dari galeri.");
-      return;
-    }
+      if (requestId !== requestRef.current) {
+        stopTracks(stream);
+        return;
+      }
 
-    streamRef.current = stream;
+      setMode("live");
 
-    if (videoRef.current) {
-      videoRef.current.srcObject = stream;
-      try {
-        await videoRef.current.play();
-      } catch {}
-    }
+      if (mediaDevices.enumerateDevices) {
+        try {
+          const devices = await mediaDevices.enumerateDevices();
+          if (requestId === requestRef.current) {
+            const videoDevices = devices.filter(
+              (device) => device.kind === "videoinput",
+            );
+            setCameras(videoDevices);
+            const activeDeviceId = stream
+              .getVideoTracks()[0]
+              ?.getSettings?.().deviceId;
+            const detectedIndex = videoDevices.findIndex(
+              (device) => device.deviceId === activeDeviceId,
+            );
+            setActiveCameraIdx(
+              detectedIndex >= 0 ? detectedIndex : deviceIndex,
+            );
+          }
+        } catch {
+          if (requestId === requestRef.current) setCameras([]);
+        }
+      }
+    },
+    [stopStream],
+  );
 
-    setMode("live");
-  };
+  useEffect(() => {
+    const startupFrame = window.requestAnimationFrame(() => {
+      void initCamera();
+    });
+    return () => {
+      window.cancelAnimationFrame(startupFrame);
+      requestRef.current += 1;
+      stopStream();
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+    };
+  }, [initCamera, stopStream]);
 
-  const stopStream = () => {
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-  };
-
-  const flipCamera = async () => {
+  const flipCamera = () => {
     if (cameras.length <= 1) return;
     const nextIdx = (activeCameraIdx + 1) % cameras.length;
     setActiveCameraIdx(nextIdx);
-    await openCamera(cameras, nextIdx);
+    void initCamera(cameras[nextIdx].deviceId, nextIdx);
   };
 
   const capturePhoto = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (!video || !canvas) return;
-    const w = video.videoWidth || 1280;
-    const h = video.videoHeight || 720;
-    canvas.width = w;
-    canvas.height = h;
-    canvas.getContext("2d").drawImage(video, 0, 0, w, h);
+    if (!video || !canvas || !video.videoWidth || !video.videoHeight) {
+      setErrorMsg("Pratinjau kamera belum siap. Tunggu sebentar lalu coba lagi.");
+      return;
+    }
+
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      setErrorMsg("Foto tidak dapat diproses. Coba buka kamera lagi.");
+      return;
+    }
+
+    canvas.width = width;
+    canvas.height = height;
+    context.drawImage(video, 0, 0, width, height);
 
     canvas.toBlob(
       (blob) => {
-        if (!blob) return;
+        if (!blob) {
+          setErrorMsg("Foto gagal diambil. Silakan coba lagi.");
+          return;
+        }
+
         const file = new File([blob], `photo-${Date.now()}.webp`, {
           type: "image/webp",
         });
         const url = URL.createObjectURL(blob);
+        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = url;
         setPreview(url);
         stopStream();
+        setErrorMsg("");
         setMode("preview");
         onCapture(file);
       },
@@ -172,56 +239,22 @@ export default function CameraCapture({ onCapture, onCancel, hint }) {
   };
 
   const retake = () => {
-    if (preview) URL.revokeObjectURL(preview);
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
     setPreview(null);
-    initCamera();
+    void initCamera();
   };
-
-  const handleFallbackFile = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-
-    try {
-      const bitmap = await createImageBitmap(file);
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.min(bitmap.width, 1600);
-      const scale = canvas.width / bitmap.width;
-      canvas.height = Math.round(bitmap.height * scale);
-      canvas
-        .getContext("2d")
-        .drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise((res) =>
-        canvas.toBlob(res, "image/webp", 0.85),
-      );
-      if (blob) {
-        const webpFile = new File([blob], `photo-${Date.now()}.webp`, {
-          type: "image/webp",
-        });
-        setPreview(URL.createObjectURL(blob));
-        setMode("preview");
-        onCapture(webpFile);
-        return;
-      }
-    } catch {}
-
-    setPreview(URL.createObjectURL(file));
-    setMode("preview");
-    onCapture(file);
-  };
-
-  const canFlip = cameras.length > 1;
 
   return (
     <div className="flex flex-col gap-4">
       {hint && <p className="text-sm text-ink-500">{hint}</p>}
 
-      {/* Area kamera / preview */}
       <div
         className="relative w-full overflow-hidden rounded-2xl bg-ink-900"
         style={{ minHeight: "240px", aspectRatio: "4/3" }}
       >
-        {/* Spinner loading */}
         {mode === "loading" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
             <Loader2
@@ -233,7 +266,6 @@ export default function CameraCapture({ onCapture, onCancel, hint }) {
           </div>
         )}
 
-        {/* Video live */}
         <video
           ref={videoRef}
           autoPlay
@@ -242,7 +274,6 @@ export default function CameraCapture({ onCapture, onCancel, hint }) {
           className={`h-full w-full object-cover ${mode === "live" ? "" : "hidden"}`}
         />
 
-        {/* Pratinjau foto */}
         {mode === "preview" && preview && (
           <img
             src={preview}
@@ -251,7 +282,6 @@ export default function CameraCapture({ onCapture, onCancel, hint }) {
           />
         )}
 
-        {/* Fallback / error */}
         {mode === "fallback" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
             <Camera
@@ -264,8 +294,7 @@ export default function CameraCapture({ onCapture, onCancel, hint }) {
           </div>
         )}
 
-        {/* Tombol flip kamera (di atas video) */}
-        {mode === "live" && canFlip && (
+        {mode === "live" && cameras.length > 1 && (
           <button
             type="button"
             onClick={flipCamera}
@@ -278,9 +307,14 @@ export default function CameraCapture({ onCapture, onCancel, hint }) {
         )}
       </div>
 
+      {mode === "live" && errorMsg && (
+        <p className="text-sm text-danger" role="alert">
+          {errorMsg}
+        </p>
+      )}
+
       <canvas ref={canvasRef} className="hidden" />
 
-      {/* Tombol aksi bawah */}
       <div className="flex gap-3">
         {mode === "live" && (
           <button
@@ -311,25 +345,16 @@ export default function CameraCapture({ onCapture, onCancel, hint }) {
         )}
 
         {mode === "fallback" && (
-          <>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-btn bg-brand font-semibold text-white hover:bg-brand-hover active:scale-95"
-            >
-              <Upload size={18} strokeWidth={2} aria-hidden="true" />
-              Pilih dari Galeri
-            </button>
-            <button
-              type="button"
-              onClick={initCamera}
-              title="Coba buka kamera lagi"
-              className="flex h-12 w-12 items-center justify-center rounded-btn bg-surface text-ink-700 hover:bg-line active:scale-95"
-              aria-label="Coba lagi"
-            >
-              <RefreshCw size={18} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={() => void initCamera()}
+            title="Coba buka kamera lagi"
+            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-btn bg-brand font-semibold text-white hover:bg-brand-hover active:scale-95"
+            aria-label="Coba lagi"
+          >
+            <RefreshCw size={18} strokeWidth={2} aria-hidden="true" />
+            Coba Lagi
+          </button>
         )}
 
         {onCancel && (
@@ -343,14 +368,6 @@ export default function CameraCapture({ onCapture, onCancel, hint }) {
           </button>
         )}
       </div>
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleFallbackFile}
-      />
     </div>
   );
 }

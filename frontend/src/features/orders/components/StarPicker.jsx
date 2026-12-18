@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { Star } from 'lucide-react';
+import { useState } from "react";
+import { Star } from "lucide-react";
 
-/**
- * Pemilih bintang interaktif 1–5.
- * Mendukung layar sentuh dan keyboard (Enter/Space).
- */
-export default function StarPicker({ value = 0, onChange, size = 28, disabled = false }) {
+export default function StarPicker({
+  value = 0,
+  onChange,
+  size = 28,
+  disabled = false,
+}) {
   const [hover, setHover] = useState(0);
 
   return (
@@ -23,7 +24,10 @@ export default function StarPicker({ value = 0, onChange, size = 28, disabled = 
           onMouseEnter={() => setHover(s)}
           onMouseLeave={() => setHover(0)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChange?.(s); }
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onChange?.(s);
+            }
           }}
           className="p-0.5 transition-transform active:scale-90 disabled:cursor-not-allowed disabled:opacity-50"
           aria-label={`${s} bintang`}
@@ -33,16 +37,16 @@ export default function StarPicker({ value = 0, onChange, size = 28, disabled = 
             size={size}
             strokeWidth={1.75}
             className={
-              s <= (hover || value)
-                ? 'fill-accent text-accent'
-                : 'text-line'
+              s <= (hover || value) ? "fill-accent text-accent" : "text-line"
             }
             aria-hidden="true"
           />
         </button>
       ))}
       {value > 0 && (
-        <span className="ml-2 text-sm font-semibold text-ink-900">{value}/5</span>
+        <span className="ml-2 text-sm font-semibold text-ink-900">
+          {value}/5
+        </span>
       )}
     </div>
   );

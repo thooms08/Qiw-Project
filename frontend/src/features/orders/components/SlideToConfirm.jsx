@@ -1,16 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { motion, useMotionValue, useTransform } from 'motion/react';
-import { CheckCircle, ChevronRight } from 'lucide-react';
+import { useEffect, useRef, useState } from "react";
+import { motion, useMotionValue, useTransform } from "motion/react";
+import { CheckCircle, ChevronRight } from "lucide-react";
 
 const THUMB_WIDTH = 56;
 const COMPLETION_THRESHOLD = 0.75;
 
-/**
- * Komponen geser untuk konfirmasi (seperti aplikasi ojek online).
- * onConfirm() dipanggil saat ambang tercapai.
- * Mendukung layar sentuh, mouse, dan keyboard (Space/Enter).
- */
-export default function SlideToConfirm({ label = 'Geser untuk selesai', onConfirm, disabled = false }) {
+export default function SlideToConfirm({
+  label = "Geser untuk selesai",
+  onConfirm,
+  disabled = false,
+}) {
   const trackRef = useRef(null);
   const [confirmed, setConfirmed] = useState(false);
   const [maxDrag, setMaxDrag] = useState(0);
@@ -20,12 +19,13 @@ export default function SlideToConfirm({ label = 'Geser untuk selesai', onConfir
     const track = trackRef.current;
     if (!track) return undefined;
 
-    const updateMaxDrag = () => setMaxDrag(Math.max(0, track.clientWidth - THUMB_WIDTH));
+    const updateMaxDrag = () =>
+      setMaxDrag(Math.max(0, track.clientWidth - THUMB_WIDTH));
     updateMaxDrag();
 
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', updateMaxDrag);
-      return () => window.removeEventListener('resize', updateMaxDrag);
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateMaxDrag);
+      return () => window.removeEventListener("resize", updateMaxDrag);
     }
 
     const observer = new ResizeObserver(updateMaxDrag);
@@ -48,7 +48,7 @@ export default function SlideToConfirm({ label = 'Geser untuk selesai', onConfir
   };
 
   const handleKeyDown = (e) => {
-    if ((e.key === ' ' || e.key === 'Enter') && !disabled && !confirmed) {
+    if ((e.key === " " || e.key === "Enter") && !disabled && !confirmed) {
       setConfirmed(true);
       onConfirm?.();
     }

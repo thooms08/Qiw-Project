@@ -1,20 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, Clock, ExternalLink, Info, MapPin } from 'lucide-react';
-import { getServiceRequest } from '../../catalog/api';
-import { createOrderRequest, getOrderQuoteRequest } from '../api';
-import { getProfileRequest } from '../../profile/api';
-import PriceSummary from '../components/PriceSummary';
-import Input from '../../../components/ui/Input';
-import Alert from '../../../components/ui/Alert';
-import MapPicker from '../../../components/ui/MapPicker';
-import { formatRupiah, UNIT_LABELS } from '../../../lib/format';
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ChevronLeft, Clock, ExternalLink, Info, MapPin } from "lucide-react";
+import { getServiceRequest } from "../../catalog/api";
+import { createOrderRequest, getOrderQuoteRequest } from "../api";
+import { getProfileRequest } from "../../profile/api";
+import PriceSummary from "../components/PriceSummary";
+import Input from "../../../components/ui/Input";
+import Alert from "../../../components/ui/Alert";
+import MapPicker from "../../../components/ui/MapPicker";
+import { formatRupiah, UNIT_LABELS } from "../../../lib/format";
 
 const DEFAULT_MIN_DP = 10000;
 const DEFAULT_MIN_ORDER_TOTAL_FOR_DP = 50000;
 
 function generateRequestId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -39,9 +42,10 @@ function buildQuoteFromService(
   const subtotal = Math.ceil(rate * duration);
   const total = subtotal;
   const potentialDpAmount = Math.floor(total * 0.4);
-  const dpAmount = paymentMethod === 'xendit' ? potentialDpAmount : 0;
+  const dpAmount = paymentMethod === "xendit" ? potentialDpAmount : 0;
   const remainingAmount = total - dpAmount;
-  const isDpAvailable = total >= minOrderTotalForDp && potentialDpAmount >= minDp;
+  const isDpAvailable =
+    total >= minOrderTotalForDp && potentialDpAmount >= minDp;
 
   return {
     rate,
@@ -56,7 +60,7 @@ function buildQuoteFromService(
     minimum_order_total_for_dp: minOrderTotalForDp,
     is_dp_available: isDpAvailable,
     is_total_valid: total > 0,
-    is_dp_valid: paymentMethod !== 'xendit' || isDpAvailable,
+    is_dp_valid: paymentMethod !== "xendit" || isDpAvailable,
     eta: null,
   };
 }
@@ -74,21 +78,20 @@ export default function OrderCheckoutPage() {
 
   const [service, setService] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [customerLocation, setCustomerLocation] = useState(null); // dari profil
+  const [customerLocation, setCustomerLocation] = useState(null);
   const [locationLoading, setLocationLoading] = useState(true);
 
-  // Form state (hanya yang masih relevan — alamat sudah dari profil)
-  const unit = service?.price.base_unit ?? 'hour';
+  const unit = service?.price.base_unit ?? "hour";
   const duration = Math.max(1, Number(service?.price.min_duration ?? 1));
-  const [paymentMethod, setPaymentMethod] = useState('cash');
-  const [scheduleType, setScheduleType] = useState('asap');
-  const [scheduledAt, setScheduledAt] = useState('');
-  const [notes, setNotes] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState("cash");
+  const [scheduleType, setScheduleType] = useState("asap");
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [notes, setNotes] = useState("");
   const [tosAgreed, setTosAgreed] = useState(false);
 
   const [backendQuote, setBackendQuote] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
 
   const submittingRef = useRef(false);
@@ -96,7 +99,6 @@ export default function OrderCheckoutPage() {
   const errorAlertRef = useRef(null);
   const scheduleSectionRef = useRef(null);
 
-  // Load layanan
   useEffect(() => {
     let active = true;
 
@@ -106,16 +108,17 @@ export default function OrderCheckoutPage() {
         setService(s);
       })
       .catch(() => {
-        if (active) setError('Layanan tidak ditemukan.');
+        if (active) setError("Layanan tidak ditemukan.");
       })
       .finally(() => {
         if (active) setLoading(false);
       });
 
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [slug]);
 
-  // Load lokasi Customer dari profil
   useEffect(() => {
     setLocationLoading(true);
     getProfileRequest()
@@ -124,7 +127,6 @@ export default function OrderCheckoutPage() {
       .finally(() => setLocationLoading(false));
   }, []);
 
-  // Quote dari backend — gunakan koordinat profil Customer
   useEffect(() => {
     if (!service?.id || !duration) return undefined;
 
@@ -139,7 +141,7 @@ export default function OrderCheckoutPage() {
     )
       .then((data) => setBackendQuote(data))
       .catch((err) => {
-        if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
+        if (err.name !== "CanceledError" && err.code !== "ERR_CANCELED") {
           setBackendQuote(null);
         }
       });
@@ -161,13 +163,14 @@ export default function OrderCheckoutPage() {
       duration,
       paymentMethod,
       backendQuote?.minimum_dp ?? DEFAULT_MIN_DP,
-      backendQuote?.minimum_order_total_for_dp ?? DEFAULT_MIN_ORDER_TOTAL_FOR_DP,
+      backendQuote?.minimum_order_total_for_dp ??
+        DEFAULT_MIN_ORDER_TOTAL_FOR_DP,
     );
   }, [backendQuote, service, unit, duration, paymentMethod]);
 
   const scrollToTarget = (ref) => {
     if (!ref?.current) return;
-    ref.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    ref.current.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   const handleSubmit = async (e) => {
@@ -175,34 +178,37 @@ export default function OrderCheckoutPage() {
     if (submittingRef.current) return;
 
     if (!quote || !quote.is_total_valid) {
-      setError('Harga layanan belum valid. Periksa satuan dan durasi.');
+      setError("Harga layanan belum valid. Periksa satuan dan durasi.");
       scrollToTarget(errorAlertRef);
       return;
     }
 
-    if (paymentMethod === 'xendit' && !quote.is_dp_valid) {
+    if (paymentMethod === "xendit" && !quote.is_dp_valid) {
       setError(getDpUnavailableMessage(quote));
       scrollToTarget(errorAlertRef);
       return;
     }
 
-    if (scheduleType === 'scheduled' && !scheduledAt) {
-      setFieldErrors({ scheduled_at: 'Pilih tanggal dan jam pelaksanaan.' });
-      setError('Pilih tanggal dan jam pelaksanaan.');
+    if (scheduleType === "scheduled" && !scheduledAt) {
+      setFieldErrors({ scheduled_at: "Pilih tanggal dan jam pelaksanaan." });
+      setError("Pilih tanggal dan jam pelaksanaan.");
       scrollToTarget(scheduleSectionRef);
       return;
     }
 
-    // Lokasi wajib lengkap (dari profil)
     if (!customerLocation?.is_complete) {
-      setError('Lokasi profil kamu belum lengkap. Buka halaman Profil dan isi alamat serta titik lokasi terlebih dahulu.');
+      setError(
+        "Lokasi profil kamu belum lengkap. Buka halaman Profil dan isi alamat serta titik lokasi terlebih dahulu.",
+      );
       scrollToTarget(errorAlertRef);
       return;
     }
 
     if (!tosAgreed) {
-      setFieldErrors({ tos_agreed: 'Setujui Syarat dan Ketentuan terlebih dahulu.' });
-      setError('Setujui Syarat dan Ketentuan terlebih dahulu.');
+      setFieldErrors({
+        tos_agreed: "Setujui Syarat dan Ketentuan terlebih dahulu.",
+      });
+      setError("Setujui Syarat dan Ketentuan terlebih dahulu.");
       return;
     }
 
@@ -212,7 +218,7 @@ export default function OrderCheckoutPage() {
 
     submittingRef.current = true;
     setSubmitting(true);
-    setError('');
+    setError("");
     setFieldErrors({});
 
     try {
@@ -220,8 +226,7 @@ export default function OrderCheckoutPage() {
         service_id: service.id,
         payment_method: paymentMethod,
         schedule_type: scheduleType,
-        scheduled_at: scheduleType === 'scheduled' ? scheduledAt : null,
-        // Lokasi diambil dari profil Customer di backend — hanya kirim catatan opsional
+        scheduled_at: scheduleType === "scheduled" ? scheduledAt : null,
         location_notes: notes || null,
         tos_agreed: true,
         client_request_id: clientRequestIdRef.current,
@@ -238,16 +243,20 @@ export default function OrderCheckoutPage() {
       const se = err.response?.data?.errors;
       if (se) {
         const m = {};
-        for (const [k, v] of Object.entries(se)) m[k] = Array.isArray(v) ? v[0] : v;
+        for (const [k, v] of Object.entries(se))
+          m[k] = Array.isArray(v) ? v[0] : v;
         setFieldErrors(m);
-        setError('Periksa kembali isian yang ditandai.');
+        setError("Periksa kembali isian yang ditandai.");
         if (m.scheduled_at) scrollToTarget(scheduleSectionRef);
         else scrollToTarget(errorAlertRef);
       } else {
-        setError(err.response?.data?.message ?? 'Gagal membuat pesanan. Coba lagi.');
-        // Jika lokasi tidak lengkap, arahkan ke profil
-        if (err.response?.data?.error_code === 'location_incomplete') {
-          setError('Lokasi profil belum lengkap. Lengkapi di halaman Profil sebelum memesan.');
+        setError(
+          err.response?.data?.message ?? "Gagal membuat pesanan. Coba lagi.",
+        );
+        if (err.response?.data?.error_code === "location_incomplete") {
+          setError(
+            "Lokasi profil belum lengkap. Lengkapi di halaman Profil sebelum memesan.",
+          );
         }
         scrollToTarget(errorAlertRef);
       }
@@ -262,7 +271,10 @@ export default function OrderCheckoutPage() {
       <div className="mx-auto max-w-2xl px-4 py-6">
         <div className="flex flex-col gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-24 animate-pulse rounded-2xl bg-surface" />
+            <div
+              key={i}
+              className="h-24 animate-pulse rounded-2xl bg-surface"
+            />
           ))}
         </div>
       </div>
@@ -272,8 +284,11 @@ export default function OrderCheckoutPage() {
   if (!service) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-10 text-center">
-        <p className="text-ink-500">{error || 'Layanan tidak ditemukan.'}</p>
-        <button onClick={() => navigate(-1)} className="mt-4 text-sm font-semibold text-link hover:underline">
+        <p className="text-ink-500">{error || "Layanan tidak ditemukan."}</p>
+        <button
+          onClick={() => navigate(-1)}
+          className="mt-4 text-sm font-semibold text-link hover:underline"
+        >
           Kembali
         </button>
       </div>
@@ -283,31 +298,33 @@ export default function OrderCheckoutPage() {
   const locationReady = !locationLoading && customerLocation?.is_complete;
   const priceReady = Boolean(quote && quote.is_total_valid);
   const dpValid = Boolean(quote && quote.is_dp_valid);
-  const canSubmit = !submitting && priceReady && dpValid && tosAgreed && locationReady;
+  const canSubmit =
+    !submitting && priceReady && dpValid && tosAgreed && locationReady;
 
-  let disabledHint = '';
+  let disabledHint = "";
   if (!locationReady && !locationLoading) {
-    disabledHint = 'Lokasi profil belum lengkap. Lengkapi di halaman Profil.';
+    disabledHint = "Lokasi profil belum lengkap. Lengkapi di halaman Profil.";
   } else if (!priceReady) {
-    disabledHint = 'Menunggu perhitungan biaya layanan.';
-  } else if (paymentMethod === 'xendit' && !dpValid) {
+    disabledHint = "Menunggu perhitungan biaya layanan.";
+  } else if (paymentMethod === "xendit" && !dpValid) {
     disabledHint = getDpUnavailableMessage(quote);
   } else if (!tosAgreed) {
-    disabledHint = 'Setujui Syarat dan Ketentuan untuk melanjutkan.';
+    disabledHint = "Setujui Syarat dan Ketentuan untuk melanjutkan.";
   }
 
   const submitLabel = (() => {
-    if (submitting) return 'Memproses...';
-    if (!locationReady && !locationLoading) return 'Lokasi belum lengkap';
-    if (!priceReady) return 'Menghitung biaya...';
-    if (paymentMethod === 'xendit') return `Pesan dan Bayar DP ${formatRupiah(quote.dp_amount)}`;
-    return 'Pesan (Bayar Tunai di Tempat)';
+    if (submitting) return "Memproses...";
+    if (!locationReady && !locationLoading) return "Lokasi belum lengkap";
+    if (!priceReady) return "Menghitung biaya...";
+    if (paymentMethod === "xendit")
+      return `Pesan dan Bayar DP ${formatRupiah(quote.dp_amount)}`;
+    return "Pesan (Bayar Tunai di Tempat)";
   })();
 
   const payNowText = (() => {
-    if (!priceReady) return 'Menghitung...';
-    if (paymentMethod === 'xendit') return formatRupiah(quote.dp_amount);
-    return 'Bayar tunai di tempat';
+    if (!priceReady) return "Menghitung...";
+    if (paymentMethod === "xendit") return formatRupiah(quote.dp_amount);
+    return "Bayar tunai di tempat";
   })();
 
   return (
@@ -324,9 +341,17 @@ export default function OrderCheckoutPage() {
         <h1 className="text-base font-bold text-ink-900">Pesan Layanan</h1>
       </header>
 
-      <form onSubmit={handleSubmit} noValidate className="mx-auto max-w-2xl px-4 pb-8 pt-4">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="mx-auto max-w-2xl px-4 pb-8 pt-4"
+      >
         <div ref={errorAlertRef}>
-          {error && <Alert variant="error" className="mb-4">{error}</Alert>}
+          {error && (
+            <Alert variant="error" className="mb-4">
+              {error}
+            </Alert>
+          )}
         </div>
 
         {/* Info layanan & Mitra */}
@@ -342,12 +367,16 @@ export default function OrderCheckoutPage() {
 
         {/* Durasi awal yang ditetapkan Mitra */}
         <div className="mb-4 rounded-2xl bg-canvas p-4 shadow-sm">
-          <p className="text-sm font-bold text-ink-900">Durasi awal pengerjaan</p>
+          <p className="text-sm font-bold text-ink-900">
+            Durasi awal pengerjaan
+          </p>
           <p className="mt-1 text-lg font-bold tabular-nums text-ink-900">
             {duration} {UNIT_LABELS[unit]}
           </p>
           <p className="mt-2 text-xs leading-relaxed text-ink-500">
-            Durasi dan tarif awal ditetapkan Mitra. Jika perlu tambahan waktu, Mitra akan mengajukan biaya melalui aplikasi dan kamu dapat menyetujui atau menolaknya.
+            Durasi dan tarif awal ditetapkan Mitra. Jika perlu tambahan waktu,
+            Mitra akan mengajukan biaya melalui aplikasi dan kamu dapat
+            menyetujui atau menolaknya.
           </p>
         </div>
 
@@ -365,14 +394,20 @@ export default function OrderCheckoutPage() {
         {quote?.eta && (
           <div className="mb-4 flex items-start gap-3 rounded-2xl bg-canvas p-4 shadow-sm">
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-link-light">
-              <Clock size={16} strokeWidth={1.75} className="text-link" aria-hidden="true" />
+              <Clock
+                size={16}
+                strokeWidth={1.75}
+                className="text-link"
+                aria-hidden="true"
+              />
             </span>
             <div>
               <p className="text-sm font-bold text-ink-900">
                 Perkiraan Mitra tiba {quote.eta.label} setelah pesanan diterima
               </p>
               <p className="mt-0.5 text-xs text-ink-500">
-                Jarak estimasi {quote.eta.distance_km} km. Ini perkiraan dan dapat berubah.
+                Jarak estimasi {quote.eta.distance_km} km. Ini perkiraan dan
+                dapat berubah.
               </p>
             </div>
           </div>
@@ -380,30 +415,52 @@ export default function OrderCheckoutPage() {
 
         {/* Metode pembayaran */}
         <div className="mb-4 rounded-2xl bg-canvas p-4 shadow-sm">
-          <p className="mb-3 text-sm font-bold text-ink-900">Metode pembayaran</p>
+          <p className="mb-3 text-sm font-bold text-ink-900">
+            Metode pembayaran
+          </p>
           <div className="flex flex-col gap-2">
             {[
-              { value: 'cash', label: 'Tunai', desc: 'Bayar lunas 100% tunai ke Mitra setelah selesai. Tanpa DP.' },
-              { value: 'xendit', label: 'Bayar Langsung (DP)', desc: 'Bayar DP 40% via payment gateway. Sisa 60% tunai ke Mitra setelah selesai.' },
+              {
+                value: "cash",
+                label: "Tunai",
+                desc: "Bayar lunas 100% tunai ke Mitra setelah selesai. Tanpa DP.",
+              },
+              {
+                value: "xendit",
+                label: "Bayar Langsung (DP)",
+                desc: "Bayar DP 40% via payment gateway. Sisa 60% tunai ke Mitra setelah selesai.",
+              },
             ].map((opt) => {
-              const dpUnavailable = opt.value === 'xendit' && priceReady && !quote.is_dp_available;
-              const description = dpUnavailable ? getDpUnavailableMessage(quote) : opt.desc;
+              const dpUnavailable =
+                opt.value === "xendit" && priceReady && !quote.is_dp_available;
+              const description = dpUnavailable
+                ? getDpUnavailableMessage(quote)
+                : opt.desc;
 
               return (
                 <button
                   key={opt.value}
                   type="button"
                   disabled={dpUnavailable}
-                  onClick={() => { clientRequestIdRef.current = null; setPaymentMethod(opt.value); }}
+                  onClick={() => {
+                    clientRequestIdRef.current = null;
+                    setPaymentMethod(opt.value);
+                  }}
                   className={`flex items-start gap-3 rounded-2xl p-3 text-left transition-all ${
                     dpUnavailable
-                      ? 'cursor-not-allowed bg-surface opacity-60'
-                      : paymentMethod === opt.value ? 'bg-link-light ring-2 ring-link' : 'bg-surface hover:bg-line'
+                      ? "cursor-not-allowed bg-surface opacity-60"
+                      : paymentMethod === opt.value
+                        ? "bg-link-light ring-2 ring-link"
+                        : "bg-surface hover:bg-line"
                   }`}
                 >
-                  <span className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 ${paymentMethod === opt.value ? 'border-link bg-link' : 'border-ink-300 bg-canvas'}`} />
+                  <span
+                    className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 ${paymentMethod === opt.value ? "border-link bg-link" : "border-ink-300 bg-canvas"}`}
+                  />
                   <span>
-                    <span className="block text-sm font-bold text-ink-900">{opt.label}</span>
+                    <span className="block text-sm font-bold text-ink-900">
+                      {opt.label}
+                    </span>
                     <span className="text-xs text-ink-500">{description}</span>
                   </span>
                 </button>
@@ -413,21 +470,27 @@ export default function OrderCheckoutPage() {
         </div>
 
         {/* Jadwal */}
-        <div ref={scheduleSectionRef} className="mb-4 rounded-2xl bg-canvas p-4 shadow-sm">
+        <div
+          ref={scheduleSectionRef}
+          className="mb-4 rounded-2xl bg-canvas p-4 shadow-sm"
+        >
           <p className="mb-3 text-sm font-bold text-ink-900">Jadwal</p>
           <div className="flex gap-2">
-            {[{ value: 'asap', label: 'Secepatnya' }, { value: 'scheduled', label: 'Jadwalkan' }].map((o) => (
+            {[
+              { value: "asap", label: "Secepatnya" },
+              { value: "scheduled", label: "Jadwalkan" },
+            ].map((o) => (
               <button
                 key={o.value}
                 type="button"
                 onClick={() => setScheduleType(o.value)}
-                className={`h-10 flex-1 rounded-btn text-sm font-semibold transition-all active:scale-95 ${scheduleType === o.value ? 'bg-link text-white' : 'bg-surface text-ink-700 hover:bg-line'}`}
+                className={`h-10 flex-1 rounded-btn text-sm font-semibold transition-all active:scale-95 ${scheduleType === o.value ? "bg-link text-white" : "bg-surface text-ink-700 hover:bg-line"}`}
               >
                 {o.label}
               </button>
             ))}
           </div>
-          {scheduleType === 'scheduled' && (
+          {scheduleType === "scheduled" && (
             <Input
               id="scheduled_at"
               type="datetime-local"
@@ -457,41 +520,63 @@ export default function OrderCheckoutPage() {
           ) : customerLocation?.is_complete ? (
             <div className="flex flex-col gap-2">
               <div className="flex items-start gap-2 rounded-btn bg-green-50 p-3">
-                <MapPin size={16} strokeWidth={2} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
+                <MapPin
+                  size={16}
+                  strokeWidth={2}
+                  className="mt-0.5 shrink-0 text-success"
+                  aria-hidden="true"
+                />
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-ink-900">
                     {customerLocation.address_detail}
-                    {customerLocation.landmark ? ` (${customerLocation.landmark})` : ''}
+                    {customerLocation.landmark
+                      ? ` (${customerLocation.landmark})`
+                      : ""}
                   </p>
                   <p className="mt-0.5 text-xs text-ink-500">
-                    {[customerLocation.village_name, customerLocation.district_name, customerLocation.regency_name, customerLocation.province_name]
+                    {[
+                      customerLocation.village_name,
+                      customerLocation.district_name,
+                      customerLocation.regency_name,
+                      customerLocation.province_name,
+                    ]
                       .filter(Boolean)
-                      .join(', ')}
+                      .join(", ")}
                   </p>
                   <p className="mt-0.5 text-xs text-ink-400">
-                    Koordinat: {customerLocation.latitude?.toFixed(5)}, {customerLocation.longitude?.toFixed(5)}
+                    Koordinat: {customerLocation.latitude?.toFixed(5)},{" "}
+                    {customerLocation.longitude?.toFixed(5)}
                   </p>
                 </div>
               </div>
 
               {/* Mini-map read-only — konfirmasi visual titik lokasi */}
-              {customerLocation.latitude != null && customerLocation.longitude != null && (
-                <MapPicker
-                  lat={customerLocation.latitude}
-                  lng={customerLocation.longitude}
-                  onChange={null}
-                  height="200px"
-                  disabled
-                />
-              )}
+              {customerLocation.latitude != null &&
+                customerLocation.longitude != null && (
+                  <MapPicker
+                    lat={customerLocation.latitude}
+                    lng={customerLocation.longitude}
+                    onChange={null}
+                    height="200px"
+                    disabled
+                  />
+                )}
             </div>
           ) : (
             <div className="flex items-start gap-2 rounded-btn bg-brand-light p-3">
-              <MapPin size={16} strokeWidth={2} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
+              <MapPin
+                size={16}
+                strokeWidth={2}
+                className="mt-0.5 shrink-0 text-danger"
+                aria-hidden="true"
+              />
               <div>
-                <p className="text-sm font-semibold text-danger">Lokasi belum diisi</p>
+                <p className="text-sm font-semibold text-danger">
+                  Lokasi belum diisi
+                </p>
                 <p className="mt-0.5 text-xs text-ink-700">
-                  Kamu perlu melengkapi alamat dan titik lokasi di halaman Profil sebelum bisa memesan.
+                  Kamu perlu melengkapi alamat dan titik lokasi di halaman
+                  Profil sebelum bisa memesan.
                 </p>
                 <Link
                   to="/beranda/profil"
@@ -519,10 +604,16 @@ export default function OrderCheckoutPage() {
 
         {/* Pengingat */}
         <div className="mb-4 flex items-start gap-2 rounded-2xl bg-link-light p-4 text-sm text-link-dark">
-          <Info size={16} strokeWidth={2} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <Info
+            size={16}
+            strokeWidth={2}
+            className="mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
           <p>
-            Jangan bertransaksi di luar aplikasi. Biaya tambahan hanya berlaku setelah kamu menyetujui permintaan di aplikasi.
-            Saat Mitra bekerja, kamu wajib memotret minimal 3 foto sebagai bukti.
+            Jangan bertransaksi di luar aplikasi. Biaya tambahan hanya berlaku
+            setelah kamu menyetujui permintaan di aplikasi. Saat Mitra bekerja,
+            kamu wajib memotret minimal 3 foto sebagai bukti.
           </p>
         </div>
 
@@ -534,10 +625,12 @@ export default function OrderCheckoutPage() {
           <div className="mx-auto max-w-2xl px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3">
             <div className="mb-2 flex items-center justify-between text-xs sm:text-sm">
               <span className="text-ink-500">
-                Total {priceReady ? formatRupiah(quote.total) : '-'}
+                Total {priceReady ? formatRupiah(quote.total) : "-"}
               </span>
               <span className="font-bold tabular-nums text-ink-900">
-                {paymentMethod === 'xendit' ? `Bayar sekarang: ${payNowText}` : payNowText}
+                {paymentMethod === "xendit"
+                  ? `Bayar sekarang: ${payNowText}`
+                  : payNowText}
               </span>
             </div>
 
@@ -550,13 +643,14 @@ export default function OrderCheckoutPage() {
                 required
               />
               <span className="text-xs leading-snug text-ink-700 sm:text-sm">
-                Saya telah membaca dan menyetujui{' '}
+                Saya telah membaca dan menyetujui{" "}
                 <Link
                   to="/syarat-ketentuan"
                   target="_blank"
                   className="inline-flex items-center gap-0.5 font-semibold text-link hover:underline"
                 >
-                  Syarat dan Ketentuan <ExternalLink size={12} strokeWidth={2} aria-hidden="true" />
+                  Syarat dan Ketentuan{" "}
+                  <ExternalLink size={12} strokeWidth={2} aria-hidden="true" />
                 </Link>
                 .
               </span>
@@ -571,7 +665,9 @@ export default function OrderCheckoutPage() {
             </button>
 
             {disabledHint && !submitting && (
-              <p className="mt-1.5 text-center text-xs text-ink-500">{disabledHint}</p>
+              <p className="mt-1.5 text-center text-xs text-ink-500">
+                {disabledHint}
+              </p>
             )}
           </div>
         </div>
