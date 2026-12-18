@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle, FileText, FileVideo, Image, Loader2, Trash2, UploadCloud, X } from 'lucide-react';
+import { CheckCircle, FileText, Image, Loader2, Trash2, UploadCloud, X } from 'lucide-react';
 import { deleteFileRequest, uploadFileRequest } from '../api';
 
 /** Batas ukuran berkas (foto bukti pekerjaan publik maks 2 MB) */
-const LIMITS = { photo: 5 * 1024 * 1024, publicPhoto: 2 * 1024 * 1024, video: 60 * 1024 * 1024 };
+const LIMITS = { photo: 5 * 1024 * 1024, publicPhoto: 2 * 1024 * 1024 };
 const ALLOWED_IMAGES = ['image/jpeg', 'image/png', 'image/webp'];
-const ALLOWED_VIDEOS = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo'];
 const ALLOWED_CERTS = [...ALLOWED_IMAGES, 'application/pdf'];
 
 function formatBytes(bytes) {
@@ -16,12 +15,12 @@ function formatBytes(bytes) {
 
 /**
  * Satu slot unggah berkas.
- * kind: 'ktp'|'selfie'|'proof_photo'|'proof_video'|'certificate'
- * initialFile: { id, kind, size, duration_seconds, url } | null
+ * kind: 'ktp'|'selfie'|'proof_photo'|'certificate'
+ * initialFile: { id, kind, size, url } | null
  * onUpload(file): dipanggil setelah berkas berhasil diunggah
  * onDelete(fileId)
  */
-export default function FileUploadSlot({ kind, label, hint, initialFile = null, onUpload, onDelete, durationMin = 15, durationMax = 30 }) {
+export default function FileUploadSlot({ kind, label, hint, initialFile = null, onUpload, onDelete }) {
   const [file, setFile] = useState(initialFile);
   const [imgError, setImgError] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -35,70 +34,29 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
     setImgError(false);
   }, [initialFile?.id, initialFile?.url]);
 
-  const isVideo = kind === 'proof_video';
-  const accept = isVideo
-    ? ALLOWED_VIDEOS.join(',')
-    : kind === 'certificate'
-      ? ALLOWED_CERTS.join(',')
-      : ALLOWED_IMAGES.join(',');
+  const accept = kind === 'certificate' ? ALLOWED_CERTS.join(',') : ALLOWED_IMAGES.join(',');
 
   const validate = (candidate) => {
-    const allowedMimes = isVideo ? ALLOWED_VIDEOS : kind === 'certificate' ? ALLOWED_CERTS : ALLOWED_IMAGES;
+    const allowedMimes = kind === 'certificate' ? ALLOWED_CERTS : ALLOWED_IMAGES;
     if (!allowedMimes.includes(candidate.type)) {
-      return isVideo
-        ? 'File harus berformat video (MP4, WebM, MOV, atau AVI).'
-        : kind === 'certificate'
-          ? 'File harus berupa gambar (JPG, PNG, WebP) atau PDF.'
-          : 'File harus berupa gambar (JPG, PNG, atau WebP).';
+      return kind === 'certificate'
+        ? 'File harus berupa gambar (JPG, PNG, WebP) atau PDF.'
+        : 'File harus berupa gambar (JPG, PNG, atau WebP).';
     }
-    const limit = isVideo ? LIMITS.video : kind === 'proof_photo' ? LIMITS.publicPhoto : LIMITS.photo;
+    const limit = kind === 'proof_photo' ? LIMITS.publicPhoto : LIMITS.photo;
     if (candidate.size > limit) {
-      const limitLabel = isVideo ? '60 MB' : kind === 'proof_photo' ? '2 MB' : '5 MB';
+      const limitLabel = kind === 'proof_photo' ? '2 MB' : '5 MB';
       return `Ukuran maksimal ${limitLabel}. File ini ${formatBytes(candidate.size)}.`;
     }
     return null;
   };
 
-  /** Baca durasi video di perangkat (validasi real-time sebelum unggah). */
-  const readVideoDuration = (candidate) => new Promise((resolve) => {
-    try {
-      const url = URL.createObjectURL(candidate);
-      const video = document.createElement('video');
-      video.preload = 'metadata';
-      video.onloadedmetadata = () => {
-        URL.revokeObjectURL(url);
-        resolve(video.duration || null);
-      };
-      video.onerror = () => {
-        URL.revokeObjectURL(url);
-        resolve(null);
-      };
-      video.src = url;
-    } catch {
-      resolve(null);
-    }
-  });
-
-  const handlePick = async (e) => {
+  const handlePick = (e) => {
     const candidate = e.target.files?.[0];
     if (!candidate) return;
     e.target.value = '';
     const err = validate(candidate);
     if (err) { setError(err); return; }
-    if (isVideo) {
-      const duration = await readVideoDuration(candidate);
-      if (duration !== null) {
-        if (duration < durationMin) {
-          setError(`Durasi video minimal ${durationMin} detik. Video ini ${Math.round(duration)} detik.`);
-          return;
-        }
-        if (duration > durationMax) {
-          setError(`Durasi video maksimal ${durationMax} detik. Video ini ${Math.round(duration)} detik. Persingkat video kamu.`);
-          return;
-        }
-      }
-      // Durasi tidak terbaca: biarkan backend memvalidasi via ffprobe.
-    }
     upload(candidate);
   };
 
@@ -152,11 +110,7 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
           animate={{ opacity: 1, y: 0 }}
           className="flex items-center gap-3 rounded-2xl bg-link-light p-3"
         >
-          {isVideo ? (
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-canvas text-link">
-              <FileVideo size={22} strokeWidth={1.75} aria-hidden="true" />
-            </div>
-          ) : file.mime === 'application/pdf' ? (
+          {file.mime === 'application/pdf' ? (
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-canvas text-link">
               <FileText size={22} strokeWidth={1.75} aria-hidden="true" />
             </div>
@@ -221,7 +175,7 @@ export default function FileUploadSlot({ kind, label, hint, initialFile = null, 
         >
           <UploadCloud size={22} strokeWidth={1.75} className="text-ink-500" aria-hidden="true" />
           <span className="text-sm font-semibold text-ink-500">
-            {isVideo ? 'Pilih video...' : 'Pilih gambar...'}
+            {kind === 'certificate' ? 'Pilih gambar atau PDF...' : 'Pilih gambar...'}
           </span>
         </button>
       )}

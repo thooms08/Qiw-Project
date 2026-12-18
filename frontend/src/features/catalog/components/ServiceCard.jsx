@@ -1,32 +1,28 @@
-import { useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, Camera, MapPin, PlayCircle, Star } from 'lucide-react';
-import ServiceImage from './ServiceImage';
-import VerifiedBadge from './VerifiedBadge';
-import { formatDistance, formatRupiah, UNIT_LABELS } from '../../../lib/format';
+import { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { Link } from "react-router-dom";
+import { ArrowRight, Camera, MapPin, PlayCircle, Star } from "lucide-react";
+import ServiceImage from "./ServiceImage";
+import VerifiedBadge from "./VerifiedBadge";
+import { formatDistance, formatRupiah, UNIT_LABELS } from "../../../lib/format";
 
-/**
- * Kartu katalog layanan, dipakai di beranda, katalog, dan pencarian.
- *
- * props:
- * - service  : objek layanan dari API
- * - unit     : satuan tarif yang ditampilkan ('minute' | 'hour' | 'day')
- * - variant  : 'grid' | 'row' | 'list'
- */
-export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }) {
+export default function ServiceCard({
+  service,
+  unit = "hour",
+  variant = "grid",
+}) {
   const reduceMotion = useReducedMotion();
   const price = service.price;
   const unitAmount = price
-    ? unit === 'minute'
+    ? unit === "minute"
       ? price.per_minute
-      : unit === 'day'
+      : unit === "day"
         ? price.per_day
         : price.per_hour
     : 0;
 
-  const isRow = variant === 'row';
-  const isList = variant === 'list';
+  const isRow = variant === "row";
+  const isList = variant === "list";
   const avgRating = service.rating?.avg ?? 0;
   const reviewCount = service.rating?.reviews ?? 0;
   const completedJobs = service.partner?.completed_jobs ?? 0;
@@ -64,7 +60,8 @@ export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }
                 <span className="truncate rounded-full bg-link-light px-2 py-0.5 text-[11px] font-semibold text-link-dark">
                   {service.type?.name}
                 </span>
-                {service.distance_km !== null && service.distance_km !== undefined ? (
+                {service.distance_km !== null &&
+                service.distance_km !== undefined ? (
                   <span className="flex shrink-0 items-center gap-0.5 text-xs font-bold tabular-nums text-link-dark">
                     <MapPin size={12} strokeWidth={2.25} aria-hidden="true" />
                     {formatDistance(service.distance_km)}
@@ -79,10 +76,14 @@ export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }
               </h3>
 
               <div className="mt-1 flex items-center gap-1.5 text-xs text-ink-500">
-                <span className="truncate font-medium text-ink-700">{service.partner?.name}</span>
-                {service.partner?.is_verified && service.distance_km !== null && service.distance_km !== undefined && (
-                  <VerifiedBadge compact />
-                )}
+                <span className="truncate font-medium text-ink-700">
+                  {service.partner?.name}
+                </span>
+                {service.partner?.is_verified &&
+                  service.distance_km !== null &&
+                  service.distance_km !== undefined && (
+                    <VerifiedBadge compact />
+                  )}
                 {completedJobs > 0 && (
                   <span className="hidden shrink-0 sm:inline">
                     · {completedJobs}x selesai
@@ -100,9 +101,13 @@ export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }
                   aria-hidden="true"
                 />
                 <span className="text-xs font-bold tabular-nums text-ink-900 sm:text-sm">
-                  {avgRating.toLocaleString('id-ID', { maximumFractionDigits: 1 })}
+                  {avgRating.toLocaleString("id-ID", {
+                    maximumFractionDigits: 1,
+                  })}
                 </span>
-                <span className="text-xs tabular-nums text-ink-500">({reviewCount})</span>
+                <span className="text-xs tabular-nums text-ink-500">
+                  ({reviewCount})
+                </span>
               </div>
 
               <p className="shrink-0 whitespace-nowrap text-right">
@@ -110,7 +115,8 @@ export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }
                   {formatRupiah(unitAmount)}
                 </span>
                 <span className="text-xs font-medium text-ink-500">
-                  {' '}/ {UNIT_LABELS[unit]}
+                  {" "}
+                  / {UNIT_LABELS[unit]}
                 </span>
               </p>
             </div>
@@ -125,14 +131,14 @@ export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }
       whileHover={reduceMotion ? undefined : { y: -3 }}
       whileTap={reduceMotion ? undefined : { scale: 0.98 }}
       transition={{ duration: 0.18, ease: [0.32, 0.72, 0, 1] }}
-      className={isRow ? 'shrink-0 py-1' : 'h-full'}
+      className={isRow ? "shrink-0 py-1" : "h-full"}
     >
       <Link
         to={`/beranda/katalog/${service.slug}`}
         className={[
-          'group flex flex-col overflow-hidden rounded-2xl bg-canvas shadow-sm ring-1 ring-line transition-all duration-200 hover:shadow-float hover:ring-link-soft',
-          isRow ? 'w-64 sm:w-72' : 'h-full w-full',
-        ].join(' ')}
+          "group flex flex-col overflow-hidden rounded-2xl bg-canvas shadow-sm ring-1 ring-line transition-all duration-200 hover:shadow-float hover:ring-link-soft",
+          isRow ? "w-64 sm:w-72" : "h-full w-full",
+        ].join(" ")}
         aria-label={`Buka detail ${service.title}`}
       >
         {/* Foto layanan + badge overlay */}
@@ -149,12 +155,20 @@ export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }
             </span>
           )}
 
-          {service.distance_km !== null && service.distance_km !== undefined && (
-            <span className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-full bg-canvas/95 px-2.5 py-1 text-xs font-bold text-ink-900 shadow-sm">
-              <MapPin size={12} strokeWidth={2.25} className="text-link" aria-hidden="true" />
-              <span className="tabular-nums">{formatDistance(service.distance_km)}</span>
-            </span>
-          )}
+          {service.distance_km !== null &&
+            service.distance_km !== undefined && (
+              <span className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-full bg-canvas/95 px-2.5 py-1 text-xs font-bold text-ink-900 shadow-sm">
+                <MapPin
+                  size={12}
+                  strokeWidth={2.25}
+                  className="text-link"
+                  aria-hidden="true"
+                />
+                <span className="tabular-nums">
+                  {formatDistance(service.distance_km)}
+                </span>
+              </span>
+            )}
 
           {photoCount > 1 && (
             <span className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded-full bg-ink-900/75 px-2 py-0.5 text-[11px] font-semibold text-white">
@@ -186,7 +200,10 @@ export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }
 
           {/* Info mitra */}
           <div className="flex items-center gap-2">
-            <PartnerAvatar name={service.partner?.name} src={service.partner?.photo} />
+            <PartnerAvatar
+              name={service.partner?.name}
+              src={service.partner?.photo}
+            />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-ink-700">
                 {service.partner?.name}
@@ -198,7 +215,7 @@ export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }
                   completedJobs > 0 ? `${completedJobs}x kerja` : null,
                 ]
                   .filter(Boolean)
-                  .join(' · ')}
+                  .join(" · ")}
               </p>
             </div>
             <ArrowRight
@@ -219,7 +236,9 @@ export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }
                 aria-hidden="true"
               />
               <span className="text-sm font-bold tabular-nums text-ink-900">
-                {avgRating.toLocaleString('id-ID', { maximumFractionDigits: 1 })}
+                {avgRating.toLocaleString("id-ID", {
+                  maximumFractionDigits: 1,
+                })}
               </span>
               <span className="text-xs tabular-nums text-ink-500">
                 ({reviewCount})
@@ -231,7 +250,8 @@ export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }
                 {formatRupiah(unitAmount)}
               </span>
               <span className="text-xs font-medium text-ink-500">
-                {' '}/ {UNIT_LABELS[unit]}
+                {" "}
+                / {UNIT_LABELS[unit]}
               </span>
             </p>
           </div>
@@ -241,14 +261,14 @@ export default function ServiceCard({ service, unit = 'hour', variant = 'grid' }
   );
 }
 
-function PartnerAvatar({ name = '', src }) {
+function PartnerAvatar({ name = "", src }) {
   const [failed, setFailed] = useState(false);
   const initials = name
-    .split(' ')
+    .split(" ")
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
-    .join('');
+    .join("");
 
   if (!src || failed) {
     return (
@@ -256,7 +276,7 @@ function PartnerAvatar({ name = '', src }) {
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-danger"
         aria-hidden="true"
       >
-        {initials || 'M'}
+        {initials || "M"}
       </span>
     );
   }

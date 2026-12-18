@@ -52,7 +52,7 @@ export async function saveStep5Request(payload) {
 
 /**
  * Unggah satu berkas (langkah 6).
- * @param {'ktp'|'selfie'|'proof_photo'|'proof_video'|'certificate'} kind
+ * @param {'ktp'|'selfie'|'proof_photo'|'certificate'} kind
  * @param {File} file
  * @param {(pct: number) => void} [onProgress]
  * @param {AbortSignal} [signal]

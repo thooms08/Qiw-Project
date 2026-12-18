@@ -25,15 +25,12 @@ class RegistrationController extends Controller
 {
 
     private const MAX_PHOTO_MB = 5;
-    private const MAX_VIDEO_MB = 60;
-    private const MIN_VIDEO_SECONDS = 15;
-    private const MAX_VIDEO_SECONDS = 30;
     private const MIN_PROOF_PHOTOS = 3;
 
     private const REQUIREMENTS = [
-        'low' => ['proof_photo' => self::MIN_PROOF_PHOTOS, 'proof_video' => 1, 'certificate' => 0],
-        'medium' => ['proof_photo' => self::MIN_PROOF_PHOTOS, 'proof_video' => 1, 'certificate' => 1],
-        'high' => ['proof_photo' => self::MIN_PROOF_PHOTOS, 'proof_video' => 2, 'certificate' => 2],
+        'low' => ['proof_photo' => self::MIN_PROOF_PHOTOS, 'certificate' => 0],
+        'medium' => ['proof_photo' => 4, 'certificate' => 1],
+        'high' => ['proof_photo' => 5, 'certificate' => 2],
     ];
 
     private const REMOVED_PHYSICAL_KEYS = [
@@ -199,7 +196,7 @@ class RegistrationController extends Controller
     public function uploadFile(Request $request): JsonResponse
     {
         $request->validate([
-            'kind' => ['required', 'in:ktp,selfie,proof_photo,proof_video,certificate'],
+            'kind' => ['required', 'in:ktp,selfie,proof_photo,certificate'],
             'file' => ['required', 'file'],
         ]);
 
@@ -217,7 +214,6 @@ class RegistrationController extends Controller
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath());
         $isImage = in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true);
         $isPdf = $mime === 'application/pdf';
-        $isVideo = in_array($mime, ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo'], true);
 
         if (in_array($kind, ['ktp', 'selfie', 'proof_photo'], true) && ! $isImage) {
             return response()->json([
@@ -229,20 +225,12 @@ class RegistrationController extends Controller
                 'message' => 'Sertifikasi harus berupa gambar (JPG, PNG, WebP) atau PDF.',
             ], 422);
         }
-        if ($kind === 'proof_video' && ! $isVideo) {
-            return response()->json([
-                'message' => 'Video harus berformat MP4, WebM, MOV, atau AVI.',
-            ], 422);
-        }
-
         $maxBytes = match ($kind) {
-            'proof_video' => self::MAX_VIDEO_MB * 1024 * 1024,
             'proof_photo' => MediaStorage::MAX_PUBLIC_PHOTO_BYTES,
             default => self::MAX_PHOTO_MB * 1024 * 1024,
         };
         if ($file->getSize() > $maxBytes) {
             $limitMb = match ($kind) {
-                'proof_video' => self::MAX_VIDEO_MB,
                 'proof_photo' => 2,
                 default => self::MAX_PHOTO_MB,
             };
@@ -253,20 +241,6 @@ class RegistrationController extends Controller
         }
 
         $durationSeconds = null;
-        if ($kind === 'proof_video') {
-            $durationSeconds = $this->getVideoDuration($file->getRealPath());
-            if ($durationSeconds !== null && $durationSeconds < self::MIN_VIDEO_SECONDS) {
-                return response()->json([
-                    'message' => 'Durasi video minimal ' . self::MIN_VIDEO_SECONDS . ' detik.',
-                ], 422);
-            }
-            if ($durationSeconds !== null && $durationSeconds > self::MAX_VIDEO_SECONDS) {
-                return response()->json([
-                    'message' => 'Durasi video maksimal ' . self::MAX_VIDEO_SECONDS . ' detik. Persingkat video kamu.',
-                ], 422);
-            }
-        }
-
         if ($kind === 'proof_photo') {
             $storagePath = MediaStorage::savePublicWebp(
                 $file->getRealPath(),
@@ -278,7 +252,6 @@ class RegistrationController extends Controller
                 'ktp' => "ktp/{$registration->id}",
                 'selfie' => "selfie/{$registration->id}",
                 'certificate' => "certificates/{$registration->id}",
-                'proof_video' => "proof-videos/{$registration->id}",
                 default => "misc/{$registration->id}",
             };
 
@@ -461,7 +434,6 @@ class RegistrationController extends Controller
                 'slug' => $cat->slug,
                 'risk_level' => $cat->risk_level,
                 'min_photos' => $cat->min_photos,
-                'min_videos' => $cat->min_videos,
                 'min_certificates' => $cat->min_certificates,
                 'types' => $cat->serviceTypes->map(fn($t) => [
                     'id' => $t->id,
@@ -490,8 +462,7 @@ class RegistrationController extends Controller
     private function validateRequirements(PartnerRegistration $registration): array
     {
         $errors = [];
-        $riskLevel = $registration->serviceType?->category?->risk_level ?? 'low';
-        $req = self::REQUIREMENTS[$riskLevel] ?? self::REQUIREMENTS['low'];
+        $req = $this->requirementsFor($registration);
         $counts = $registration->fileCountByKind();
 
         if ($counts['ktp'] < 1) {
@@ -502,9 +473,6 @@ class RegistrationController extends Controller
         }
         if ($counts['proof_photo'] < $req['proof_photo']) {
             $errors[] = "Foto bukti kurang. Butuh minimal {$req['proof_photo']}, baru ada {$counts['proof_photo']}.";
-        }
-        if ($counts['proof_video'] < $req['proof_video']) {
-            $errors[] = "Video bukti kurang. Butuh minimal {$req['proof_video']}, baru ada {$counts['proof_video']}.";
         }
         if ($req['certificate'] > 0 && $counts['certificate'] < $req['certificate']) {
             $errors[] = "Sertifikasi kurang. Butuh minimal {$req['certificate']}, baru ada {$counts['certificate']}.";
@@ -523,7 +491,7 @@ class RegistrationController extends Controller
     {
         $registration->loadMissing(['serviceType.category', 'files']);
         $riskLevel = $registration->serviceType?->category?->risk_level ?? null;
-        $req = $riskLevel ? (self::REQUIREMENTS[$riskLevel] ?? self::REQUIREMENTS['low']) : null;
+        $req = $registration->serviceType ? $this->requirementsFor($registration) : null;
         $counts = $registration->fileCountByKind();
         $nikMasked = null;
         try {
@@ -596,10 +564,18 @@ class RegistrationController extends Controller
                 'min_days' => AppSetting::getInt('verification_min_days', 1),
                 'max_days' => AppSetting::getInt('verification_max_days', 3),
             ],
-            'video_duration' => [
-                'min_seconds' => self::MIN_VIDEO_SECONDS,
-                'max_seconds' => self::MAX_VIDEO_SECONDS,
-            ],
+        ];
+    }
+
+    private function requirementsFor(PartnerRegistration $registration): array
+    {
+        $category = $registration->serviceType?->category;
+        $riskLevel = $category?->risk_level ?? 'low';
+        $defaults = self::REQUIREMENTS[$riskLevel] ?? self::REQUIREMENTS['low'];
+
+        return [
+            'proof_photo' => $category?->min_photos ?? $defaults['proof_photo'],
+            'certificate' => $category?->min_certificates ?? $defaults['certificate'],
         ];
     }
 
@@ -663,17 +639,4 @@ class RegistrationController extends Controller
         imagedestroy($image);
     }
 
-    private function getVideoDuration(string $filePath): ?int
-    {
-        $ffprobe = shell_exec(sprintf(
-            'ffprobe -v error -show_entries format=duration -of csv=p=0 %s 2>/dev/null',
-            escapeshellarg($filePath)
-        ));
-
-        if ($ffprobe && is_numeric(trim($ffprobe))) {
-            return (int) floor((float) trim($ffprobe));
-        }
-
-        return null;
-    }
 }

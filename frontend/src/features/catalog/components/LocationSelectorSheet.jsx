@@ -1,6 +1,6 @@
-import { Check, Loader2, MapPin, Navigation } from 'lucide-react';
-import BottomSheet from '../../../components/ui/BottomSheet';
-import { PRESET_AREAS } from '../../../hooks/useGeolocation';
+import { Check, Loader2, MapPin, Navigation } from "lucide-react";
+import BottomSheet from "../../../components/ui/BottomSheet";
+import { PRESET_AREAS } from "../../../hooks/useGeolocation";
 
 /**
  * Sheet pemilih lokasi: aktifkan GPS perangkat atau pilih area layanan terdekat.
@@ -13,8 +13,8 @@ export default function LocationSelectorSheet({
   onRequestGps,
   onSelectArea,
 }) {
-  const isRequesting = status === 'requesting';
-  const isGpsActive = status === 'granted';
+  const isRequesting = status === "requesting";
+  const isGpsActive = status === "granted";
 
   return (
     <BottomSheet open={open} onClose={onClose} title="Pilih lokasi layanan">
@@ -27,11 +27,11 @@ export default function LocationSelectorSheet({
           }}
           disabled={isRequesting}
           className={[
-            'flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left transition-all active:scale-[0.98] disabled:opacity-60',
+            "flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left transition-all active:scale-[0.98] disabled:opacity-60",
             isGpsActive
-              ? 'border-link bg-link-light/80'
-              : 'border-link/20 bg-link-light/40 hover:border-link/40 hover:bg-link-light',
-          ].join(' ')}
+              ? "border-link bg-link-light/80"
+              : "border-link/20 bg-link-light/40 hover:border-link/40 hover:bg-link-light",
+          ].join(" ")}
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-link text-white shadow-sm">
             {isRequesting ? (
@@ -42,7 +42,7 @@ export default function LocationSelectorSheet({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-bold text-link-dark">
-              {isRequesting ? 'Mendeteksi lokasi...' : 'Gunakan GPS perangkat'}
+              {isRequesting ? "Mendeteksi lokasi..." : "Gunakan GPS perangkat"}
             </span>
             <span className="mt-0.5 block text-xs text-ink-500">
               Hitung jarak mitra terdekat secara real-time
@@ -62,7 +62,7 @@ export default function LocationSelectorSheet({
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {PRESET_AREAS.map((area) => {
-              const selected = status === 'manual' && areaLabel === area.label;
+              const selected = status === "manual" && areaLabel === area.label;
               return (
                 <button
                   key={area.id}
@@ -72,34 +72,41 @@ export default function LocationSelectorSheet({
                     onClose();
                   }}
                   className={[
-                    'group flex min-h-[60px] w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all active:scale-[0.98]',
+                    "group flex min-h-[60px] w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all active:scale-[0.98]",
                     selected
-                      ? 'border-ink-900 bg-ink-900 text-white shadow-sm'
-                      : 'border-line bg-surface/60 text-ink-900 hover:border-link/40 hover:bg-canvas',
-                  ].join(' ')}
+                      ? "border-ink-900 bg-ink-900 text-white shadow-sm"
+                      : "border-line bg-surface/60 text-ink-900 hover:border-link/40 hover:bg-canvas",
+                  ].join(" ")}
                 >
                   <span
                     className={[
-                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors',
+                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors",
                       selected
-                        ? 'bg-white/15 text-accent'
-                        : 'bg-canvas text-ink-500 group-hover:bg-link-light group-hover:text-link',
-                    ].join(' ')}
+                        ? "bg-white/15 text-accent"
+                        : "bg-canvas text-ink-500 group-hover:bg-link-light group-hover:text-link",
+                    ].join(" ")}
                   >
                     <MapPin size={16} strokeWidth={2} aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold">{area.label}</span>
+                    <span className="block truncate text-sm font-bold">
+                      {area.label}
+                    </span>
                     <span
                       className={`block truncate text-[11px] ${
-                        selected ? 'text-white/75' : 'text-ink-500'
+                        selected ? "text-white/75" : "text-ink-500"
                       }`}
                     >
                       {area.sublabel}
                     </span>
                   </span>
                   {selected && (
-                    <Check size={16} strokeWidth={2.5} className="shrink-0 text-accent" aria-hidden="true" />
+                    <Check
+                      size={16}
+                      strokeWidth={2.5}
+                      className="shrink-0 text-accent"
+                      aria-hidden="true"
+                    />
                   )}
                 </button>
               );

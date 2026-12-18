@@ -1,10 +1,7 @@
-import { useState } from 'react';
-import { Briefcase } from 'lucide-react';
+import { useState } from "react";
+import { Briefcase } from "lucide-react";
 
-/**
- * Gambar layanan dengan shimmer saat loading dan fallback rapi bila gagal dimuat.
- */
-export default function ServiceImage({ src, alt, className = '' }) {
+export default function ServiceImage({ src, alt, className = "" }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -22,7 +19,10 @@ export default function ServiceImage({ src, alt, className = '' }) {
   return (
     <div className={`relative overflow-hidden bg-surface ${className}`}>
       {!loaded && (
-        <div className="absolute inset-0 animate-pulse bg-surface" aria-hidden="true" />
+        <div
+          className="absolute inset-0 animate-pulse bg-surface"
+          aria-hidden="true"
+        />
       )}
       <img
         src={src}
@@ -31,7 +31,7 @@ export default function ServiceImage({ src, alt, className = '' }) {
         onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
         className={`h-full w-full object-cover transition-opacity duration-300 ${
-          loaded ? 'opacity-100' : 'opacity-0'
+          loaded ? "opacity-100" : "opacity-0"
         }`}
       />
     </div>

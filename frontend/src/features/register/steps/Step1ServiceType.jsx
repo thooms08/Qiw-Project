@@ -36,7 +36,7 @@ const RISK_META = {
   },
   medium: {
     label: 'Kategori Menengah',
-    hint: 'Butuh bukti foto & video keahlian',
+    hint: 'Butuh bukti foto dan sertifikasi keahlian',
     badgeClass: 'bg-accent-light text-accent-dark',
   },
   high: {
@@ -191,10 +191,6 @@ export default function Step1ServiceType({ registration, onNext }) {
             <li className="flex items-center gap-2">
               <Check size={14} className="shrink-0 text-success" strokeWidth={2.5} aria-hidden="true" />
               <span>Min. {selectedCat.min_photos} foto bukti kerja</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <Check size={14} className="shrink-0 text-success" strokeWidth={2.5} aria-hidden="true" />
-              <span>Min. {selectedCat.min_videos} video (min. 15 dtk)</span>
             </li>
             {selectedCat.min_certificates > 0 && (
               <li className="flex items-center gap-2">

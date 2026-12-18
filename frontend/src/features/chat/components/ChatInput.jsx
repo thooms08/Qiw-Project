@@ -1,27 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
-import { ImagePlus, Send, X } from 'lucide-react';
+import { useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
+import { ImagePlus, Send, X } from "lucide-react";
 
 const MAX_SIZE = 2 * 1024 * 1024; // 2 MB
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
-/**
- * Input pesan chat: teks (Enter kirim, Shift+Enter baris baru) +
- * lampiran foto (validasi tipe & ukuran, pratinjau, progres, batal, ulang).
- *
- * props:
- * - onSendText(body) : Promise
- * - onSendImage(file, progressCb) : Promise
- * - disabled
- */
-export default function ChatInput({ onSendText, onSendImage, disabled = false }) {
-  const [text, setText] = useState('');
+export default function ChatInput({
+  onSendText,
+  onSendImage,
+  disabled = false,
+}) {
+  const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-
-  // Lampiran foto
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [fileError, setFileError] = useState('');
+  const [fileError, setFileError] = useState("");
   const [uploadPercent, setUploadPercent] = useState(0);
   const [uploading, setUploading] = useState(false);
 
@@ -29,15 +22,12 @@ export default function ChatInput({ onSendText, onSendImage, disabled = false })
   const textareaRef = useRef(null);
 
   useEffect(() => {
-    // Auto-resize textarea
     const el = textareaRef.current;
     if (el) {
-      el.style.height = 'auto';
+      el.style.height = "auto";
       el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
     }
   }, [text]);
-
-  // Pratinjau saat file dipilih
   useEffect(() => {
     if (!file) {
       setPreview(null);
@@ -49,18 +39,18 @@ export default function ChatInput({ onSendText, onSendImage, disabled = false })
   }, [file]);
 
   const validateFile = (candidate) => {
-    if (!candidate) return 'Pilih foto dulu ya.';
+    if (!candidate) return "Pilih foto dulu ya.";
     if (!ALLOWED_TYPES.includes(candidate.type)) {
-      return 'File harus berupa gambar (JPG, PNG, WebP, atau GIF).';
+      return "File harus berupa gambar (JPG, PNG, WebP, atau GIF).";
     }
     if (candidate.size > MAX_SIZE) {
-      return 'Ukuran gambar maksimal 2 MB. Kompres dulu atau pilih yang lebih kecil.';
+      return "Ukuran gambar maksimal 2 MB. Kompres dulu atau pilih yang lebih kecil.";
     }
     return null;
   };
 
   const pickFile = () => {
-    setFileError('');
+    setFileError("");
     fileInputRef.current?.click();
   };
 
@@ -71,18 +61,18 @@ export default function ChatInput({ onSendText, onSendImage, disabled = false })
     const error = validateFile(candidate);
     if (error) {
       setFileError(error);
-      e.target.value = '';
+      e.target.value = "";
       return;
     }
 
     setFile(candidate);
-    e.target.value = '';
+    e.target.value = "";
   };
 
   const cancelFile = () => {
     setFile(null);
     setUploadPercent(0);
-    setFileError('');
+    setFileError("");
   };
 
   const submitText = async () => {
@@ -90,7 +80,7 @@ export default function ChatInput({ onSendText, onSendImage, disabled = false })
     if (!body || sending || disabled) return;
 
     setSending(true);
-    setText('');
+    setText("");
     try {
       await onSendText(body);
     } finally {
@@ -106,14 +96,14 @@ export default function ChatInput({ onSendText, onSendImage, disabled = false })
       await onSendImage(file, setUploadPercent);
       cancelFile();
     } catch (err) {
-      setFileError('Gagal mengirim gambar. Coba ulang.');
+      setFileError("Gagal mengirim gambar. Coba ulang.");
     } finally {
       setUploading(false);
     }
   };
 
   const onKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       submitText();
     }
@@ -135,11 +125,16 @@ export default function ChatInput({ onSendText, onSendImage, disabled = false })
               className="h-16 w-16 rounded-xl object-cover"
             />
           ) : (
-            <span className="h-16 w-16 animate-pulse rounded-xl bg-line" aria-hidden="true" />
+            <span
+              className="h-16 w-16 animate-pulse rounded-xl bg-line"
+              aria-hidden="true"
+            />
           )}
 
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-ink-900">{file.name}</p>
+            <p className="truncate text-sm font-semibold text-ink-900">
+              {file.name}
+            </p>
             <p className="text-xs text-ink-500">
               {(file.size / 1024).toFixed(0)} KB
             </p>
@@ -177,7 +172,7 @@ export default function ChatInput({ onSendText, onSendImage, disabled = false })
           type="button"
           onClick={file ? submitImage : pickFile}
           disabled={disabled || uploading}
-          aria-label={file ? 'Kirim foto' : 'Lampirkan foto'}
+          aria-label={file ? "Kirim foto" : "Lampirkan foto"}
           className="mb-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink-700 transition-all hover:bg-line active:scale-95 disabled:opacity-40"
         >
           <ImagePlus size={20} strokeWidth={1.75} aria-hidden="true" />
@@ -194,7 +189,11 @@ export default function ChatInput({ onSendText, onSendImage, disabled = false })
             aria-label="Isi pesan"
             disabled={disabled}
             className="max-h-[120px] w-full resize-none break-words bg-transparent text-base leading-6 text-ink-900 placeholder:text-ink-300 focus:outline-none"
-            style={{ overflowWrap: 'break-word', wordBreak: 'break-word', minWidth: 0 }}
+            style={{
+              overflowWrap: "break-word",
+              wordBreak: "break-word",
+              minWidth: 0,
+            }}
           />
         </div>
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle, CheckCircle, FileText, FileVideo, Image as ImageIcon, Shield } from 'lucide-react';
+import { AlertCircle, CheckCircle, FileText, Image as ImageIcon, Shield } from 'lucide-react';
 import Alert from '../../../components/ui/Alert';
 import { submitRegistrationRequest } from '../api';
 
@@ -9,7 +9,6 @@ const FILE_KIND_LABEL = {
   ktp: 'Foto KTP',
   selfie: 'Foto wajah (selfie)',
   proof_photo: 'Foto bukti pekerjaan',
-  proof_video: 'Video bukti pekerjaan',
   certificate: 'Bukti sertifikasi',
 };
 
@@ -21,19 +20,7 @@ function formatBytes(bytes) {
 
 function FileThumb({ file, label }) {
   const [broken, setBroken] = useState(false);
-  const isVideo = file.kind === 'proof_video' || file.mime?.startsWith('video/');
   const isPdf = file.mime === 'application/pdf';
-
-  if (isVideo) {
-    return (
-      <div className="flex items-center gap-2 rounded-xl bg-canvas px-2.5 py-2 text-xs text-ink-700">
-        <FileVideo size={16} strokeWidth={1.75} className="shrink-0 text-link" aria-hidden="true" />
-        <span className="truncate font-medium">
-          Video ({formatBytes(file.size)}{file.duration_seconds ? `, ${file.duration_seconds} dtk` : ''})
-        </span>
-      </div>
-    );
-  }
 
   if (isPdf) {
     return (
@@ -90,7 +77,10 @@ export default function Step7Review({ registration, onBack, onSubmitSuccess }) {
   const domicile = registration?.domicile_same_as_ktp ? ktp : (registration?.domicile ?? {});
   const domicileLabel = registration?.domicile_same_as_ktp ? '(sama dengan alamat KTP)' : '';
 
-  const requirements = registration?.requirements ?? { ktp: 1, selfie: 1, proof_photo: 3, proof_video: 1, certificate: 0 };
+  const registrationRequirements = registration?.requirements ?? { ktp: 1, selfie: 1, proof_photo: 3, certificate: 0 };
+  const requirements = Object.fromEntries(
+    Object.entries(registrationRequirements).filter(([kind]) => kind !== 'proof_video')
+  );
   const files = registration?.files ?? [];
 
   const requiredKinds = Object.entries(requirements)

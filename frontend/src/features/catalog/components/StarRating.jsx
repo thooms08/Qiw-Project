@@ -1,9 +1,10 @@
-import { Star } from 'lucide-react';
+import { Star } from "lucide-react";
 
-/**
- * Rating bintang: size 'sm' (14) | 'md' (16) | 'lg' (18).
- */
-export default function StarRating({ value = 0, size = 'sm', showValue = false }) {
+export default function StarRating({
+  value = 0,
+  size = "sm",
+  showValue = false,
+}) {
   const px = { sm: 14, md: 16, lg: 18 }[size] ?? 14;
   const rounded = Math.round(value * 2) / 2;
 
@@ -23,10 +24,10 @@ export default function StarRating({ value = 0, size = 'sm', showValue = false }
             aria-hidden="true"
             className={
               filled
-                ? 'fill-accent text-accent-muted'
+                ? "fill-accent text-accent-muted"
                 : half
-                  ? 'fill-accent text-ink-300'
-                  : 'fill-transparent text-ink-300'
+                  ? "fill-accent text-ink-300"
+                  : "fill-transparent text-ink-300"
             }
             strokeWidth={1.75}
           />
@@ -34,7 +35,7 @@ export default function StarRating({ value = 0, size = 'sm', showValue = false }
       })}
       {showValue && (
         <span className="ml-1 text-sm font-semibold text-ink-900">
-          {value.toLocaleString('id-ID', { maximumFractionDigits: 1 })}
+          {value.toLocaleString("id-ID", { maximumFractionDigits: 1 })}
         </span>
       )}
     </span>

@@ -1,8 +1,5 @@
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck } from "lucide-react";
 
-/**
- * Penanda mitra terverifikasi (biru, sesuai peran fungsional).
- */
 export default function VerifiedBadge({ compact = false }) {
   return (
     <span
@@ -10,7 +7,7 @@ export default function VerifiedBadge({ compact = false }) {
       title="Mitra terverifikasi QIW"
     >
       <BadgeCheck size={13} strokeWidth={2} aria-hidden="true" />
-      {!compact && 'Terverifikasi'}
+      {!compact && "Terverifikasi"}
     </span>
   );
 }

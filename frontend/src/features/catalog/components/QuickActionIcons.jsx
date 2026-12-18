@@ -1,10 +1,12 @@
-/**
- * Ikon flat 2-warna khusus untuk aksi cepat Beranda (palet merah-kuning-biru QIW).
- */
-
 export function TerdekatIcon() {
   return (
-    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <svg
+      width="32"
+      height="32"
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+    >
       <ellipse cx="16" cy="26" rx="9" ry="3" fill="#DCE8FD" />
       <path
         d="M16 4C11.029 4 7 8.029 7 13c0 6.3 9 14 9 14s9-7.7 9-14c0-4.971-4.029-9-9-9Z"
@@ -17,7 +19,13 @@ export function TerdekatIcon() {
 
 export function PopulerIcon() {
   return (
-    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <svg
+      width="32"
+      height="32"
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+    >
       <path
         d="M17.4 4.2c.3 3.4-1.8 5.2-3.4 6.8-1.4 1.4-2.5 2.7-2.5 4.8 0 1.4.6 2.6 1.5 3.4-.3-.7-.4-1.5-.1-2.4.5-1.5 1.9-2.4 3.1-3.3 1.4 1.5 2.2 3.1 2.2 4.8 0 1.3-.5 2.4-1.3 3.2 2.9-.8 5.1-3.5 5.1-6.8 0-4.1-2.5-7.8-4.6-10.5Z"
         fill="#E5322D"
@@ -36,7 +44,13 @@ export function PopulerIcon() {
 
 export function RatingIcon() {
   return (
-    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <svg
+      width="32"
+      height="32"
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+    >
       <circle cx="16" cy="16" r="12" fill="#FFF3C2" />
       <path
         d="M16 6.5l2.76 5.59 6.17.9-4.46 4.35 1.05 6.15L16 20.58l-5.52 2.91 1.05-6.15-4.46-4.35 6.17-.9L16 6.5Z"
@@ -51,7 +65,13 @@ export function RatingIcon() {
 
 export function TermurahIcon() {
   return (
-    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <svg
+      width="32"
+      height="32"
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+    >
       <path
         d="M5.5 15.8V7.5a2 2 0 0 1 2-2h8.3a2 2 0 0 1 1.41.59l8.7 8.7a2 2 0 0 1 0 2.82l-8.3 8.3a2 2 0 0 1-2.82 0l-8.7-8.7a2 2 0 0 1-.59-1.41Z"
         fill="#1F5FD6"

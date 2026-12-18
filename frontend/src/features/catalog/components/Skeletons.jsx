@@ -1,6 +1,3 @@
-/**
- * Skeleton shimmer, bentuk mengikuti konten asli.
- */
 
 export function ServiceCardSkeleton({ variant = 'grid' }) {
   if (variant === 'list') {

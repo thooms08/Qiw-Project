@@ -25,12 +25,10 @@ use Symfony\Component\HttpFoundation\Response;
 class AdminRegistrationController extends Controller
 {
     private const REQUIREMENTS = [
-        'low' => ['proof_photo' => 3, 'proof_video' => 1, 'certificate' => 0],
-        'medium' => ['proof_photo' => 4, 'proof_video' => 1, 'certificate' => 1],
-        'high' => ['proof_photo' => 5, 'proof_video' => 2, 'certificate' => 2],
+        'low' => ['proof_photo' => 3, 'certificate' => 0],
+        'medium' => ['proof_photo' => 4, 'certificate' => 1],
+        'high' => ['proof_photo' => 5, 'certificate' => 2],
     ];
-
-    private const MIN_VIDEO_SECONDS = 15;
 
     /**
      * Daftar pendaftaran Mitra (NIK disamarkan, tanpa email/telepon).
@@ -478,14 +476,9 @@ class AdminRegistrationController extends Controller
         $defaults = self::REQUIREMENTS[$risk] ?? self::REQUIREMENTS['low'];
 
         $reqPhotos = $category?->min_photos ?? $defaults['proof_photo'];
-        $reqVideos = $category?->min_videos ?? $defaults['proof_video'];
         $reqCerts = $category?->min_certificates ?? $defaults['certificate'];
 
         $counts = $registration->fileCountByKind();
-        $videos = $registration->files->where('kind', 'proof_video');
-        $validVideosCount = $videos->filter(
-            fn(RegistrationFile $v): bool => $v->duration_seconds === null || $v->duration_seconds >= self::MIN_VIDEO_SECONDS
-        )->count();
 
         $nik = $this->safeDecryptNik($registration);
         $identityMet = ! empty($registration->full_name)
@@ -521,14 +514,6 @@ class AdminRegistrationController extends Controller
                 'required' => $reqPhotos,
                 'actual' => $counts['proof_photo'],
                 'met' => $counts['proof_photo'] >= $reqPhotos,
-            ],
-            [
-                'key' => 'proof_video',
-                'label' => 'Video bukti (min. ' . self::MIN_VIDEO_SECONDS . ' detik)',
-                'required' => $reqVideos,
-                'actual' => $validVideosCount,
-                'total_uploaded' => $counts['proof_video'],
-                'met' => $validVideosCount >= $reqVideos,
             ],
             [
                 'key' => 'certificate',

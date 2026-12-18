@@ -1,16 +1,13 @@
-import { useState } from 'react';
+import { useState } from "react";
 
-/**
- * Avatar chat dengan fallback inisial nama (background tint biru).
- */
-export default function ChatAvatar({ name, photo, size = 40, className = '' }) {
+export default function ChatAvatar({ name, photo, size = 40, className = "" }) {
   const [failed, setFailed] = useState(false);
 
-  const initials = (name ?? '?')
-    .split(' ')
+  const initials = (name ?? "?")
+    .split(" ")
     .slice(0, 2)
     .map((part) => part[0])
-    .join('')
+    .join("")
     .toUpperCase();
 
   const dimension = { width: size, height: size };
@@ -30,7 +27,7 @@ export default function ChatAvatar({ name, photo, size = 40, className = '' }) {
   return (
     <img
       src={photo}
-      alt={name ?? 'Lawan bicara'}
+      alt={name ?? "Lawan bicara"}
       onError={() => setFailed(true)}
       className={`shrink-0 rounded-full object-cover ${className}`}
       style={dimension}

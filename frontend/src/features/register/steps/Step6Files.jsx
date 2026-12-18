@@ -3,14 +3,10 @@ import { CheckCircle, Circle, Plus } from 'lucide-react';
 import FileUploadSlot from '../components/FileUploadSlot';
 import Alert from '../../../components/ui/Alert';
 
-// Batas durasi video bukti (detik) — konsisten dengan backend.
-const DEFAULT_VIDEO_DURATION = { min_seconds: 15, max_seconds: 30 };
-
 const KIND_META = {
   ktp: { label: 'Foto KTP', hint: 'Pastikan terbaca jelas, tidak terpotong.' },
   selfie: { label: 'Foto wajah (selfie)', hint: 'Foto ini akan menjadi foto profil Mitra kamu setelah disetujui.' },
   proof_photo: { label: 'Foto bukti pekerjaan', hint: 'Foto kegiatan atau hasil kerja. Minimal 3 foto, boleh lebih.' },
-  proof_video: { label: 'Video bukti pekerjaan', hint: 'Durasi 15 sampai 30 detik, tampilkan aktivitas kerja.' },
   certificate: { label: 'Bukti sertifikasi', hint: 'SIM, sertifikat, portofolio, atau surat pengakuan.' },
 };
 
@@ -23,7 +19,7 @@ const EXTENSIBLE_KINDS = ['proof_photo', 'certificate'];
  * slot per jenis, penghitung progres, dan tombol lanjut.
  */
 function countByKind(list) {
-  const counts = { ktp: 0, selfie: 0, proof_photo: 0, proof_video: 0, certificate: 0 };
+  const counts = { ktp: 0, selfie: 0, proof_photo: 0, certificate: 0 };
   for (const f of list) {
     if (f?.kind && counts[f.kind] !== undefined) counts[f.kind] += 1;
   }
@@ -31,8 +27,10 @@ function countByKind(list) {
 }
 
 export default function Step6Files({ registration, onFilesChange, onNext, onBack }) {
-  const requirements = registration?.requirements ?? { ktp: 1, selfie: 1, proof_photo: 3, proof_video: 1, certificate: 0 };
-  const videoDuration = registration?.video_duration ?? DEFAULT_VIDEO_DURATION;
+  const registrationRequirements = registration?.requirements ?? { ktp: 1, selfie: 1, proof_photo: 3, certificate: 0 };
+  const requirements = Object.fromEntries(
+    Object.entries(registrationRequirements).filter(([kind]) => kind !== 'proof_video')
+  );
   const files = registration?.files ?? [];
   const fileCounts = countByKind(files);
   // Slot tambahan melebihi minimum (bisa ditambah pengguna, bisa dibatalkan)
@@ -155,8 +153,6 @@ export default function Step6Files({ registration, onFilesChange, onNext, onBack
                 label={`${KIND_META[kind]?.label} ${slots.length > 1 ? index + 1 : ''}`}
                 hint={KIND_META[kind]?.hint}
                 initialFile={file}
-                durationMin={videoDuration.min_seconds}
-                durationMax={videoDuration.max_seconds}
                 onUpload={(uploaded) => handleUpload(kind, uploaded)}
                 onDelete={(fileId) => handleDelete(kind, fileId)}
               />
