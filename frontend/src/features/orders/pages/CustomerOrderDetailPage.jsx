@@ -209,7 +209,7 @@ export default function CustomerOrderDetailPage() {
     if (!order?.partner?.id) return;
     try {
       const conv = await startConversationRequest({ partner_id: order.partner.id, service_id: order.service_id });
-      navigate(`/chat/${conv.uuid}`);
+      navigate(`/beranda/chat/${conv.uuid}`);
     } catch {
       showToast('Gagal membuka chat.');
     }
@@ -352,9 +352,11 @@ export default function CustomerOrderDetailPage() {
     order.payment?.invoice_url;
 
   // Tombol "Ubah ke DP": hanya order tunai, status aktif sebelum final, DP belum pernah dibayar
-  const canSwitchToDp =
+  const canShowSwitchToDp =
     order.payment_method === 'cash' &&
     ['waiting_confirmation', 'on_the_way', 'in_progress'].includes(order.status);
+  const minimumOrderTotalForDp = Number(order.minimum_order_total_for_dp ?? 50000);
+  const canSwitchToDp = Number(order.total) >= minimumOrderTotalForDp;
 
   return (
     <div className="min-h-dvh bg-surface">
@@ -694,13 +696,21 @@ export default function CustomerOrderDetailPage() {
             </button>
           )}
 
-          {canSwitchToDp && (
-            <button
-              onClick={() => setSwitchDpOpen(true)}
-              className="flex h-11 items-center justify-center gap-2 rounded-btn border border-link bg-link-light text-sm font-semibold text-link-dark hover:bg-link/10 active:scale-95"
-            >
-              Ubah ke Bayar DP (40%)
-            </button>
+          {canShowSwitchToDp && (
+            <div className="flex flex-col gap-1">
+              <button
+                disabled={!canSwitchToDp}
+                onClick={() => setSwitchDpOpen(true)}
+                className="flex h-11 items-center justify-center gap-2 rounded-btn border border-link bg-link-light text-sm font-semibold text-link-dark hover:bg-link/10 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Ubah ke Bayar DP (40%)
+              </button>
+              {!canSwitchToDp && (
+                <p className="text-center text-xs text-ink-500">
+                  DP tersedia untuk total pesanan minimal {formatRupiah(minimumOrderTotalForDp)}. Gunakan tunai.
+                </p>
+              )}
+            </div>
           )}
         </div>
 

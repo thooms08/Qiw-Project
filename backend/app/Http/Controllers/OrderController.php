@@ -176,11 +176,10 @@ class OrderController extends Controller
         }
 
         if (! $pricing['is_dp_valid']) {
-            $minDp = $pricing['minimum_dp'];
-
             return response()->json([
-                'message' => 'Total biaya terlalu kecil untuk pembayaran DP via Xendit (minimum DP: Rp ' . number_format($minDp, 0, ',', '.') . '). Gunakan metode pembayaran tunai.',
-                'minimum_dp' => $minDp,
+                'message' => $pricing['dp_unavailable_message'],
+                'minimum_dp' => $pricing['minimum_dp'],
+                'minimum_order_total_for_dp' => $pricing['minimum_order_total_for_dp'],
                 'dp_amount' => $pricing['dp_amount'],
             ], 422);
         }
@@ -478,6 +477,18 @@ class OrderController extends Controller
             return response()->json(['message' => 'Pesanan tidak dalam status menunggu pembayaran.'], 422);
         }
 
+        $candidateDpAmount = $order->dp_amount > 0
+            ? $order->dp_amount
+            : (int) floor($order->total * 0.4);
+        $dpUnavailableMessage = $this->dpUnavailableMessage($order->total, $candidateDpAmount);
+        if ($dpUnavailableMessage !== null) {
+            return response()->json([
+                'message' => $dpUnavailableMessage,
+                'minimum_dp' => (int) config('xendit.minimum_dp_amount', 10000),
+                'minimum_order_total_for_dp' => (int) config('xendit.minimum_order_total_for_dp', 50000),
+            ], 422);
+        }
+
         $minDp = (int) config('xendit.minimum_dp_amount', 10000);
         if ($order->dp_amount <= 0 && $order->total > 0) {
             $recalculatedDp = (int) floor($order->total * 0.4);
@@ -592,6 +603,7 @@ class OrderController extends Controller
             'total' => $order->total,
             'dp_amount' => $order->dp_amount,
             'remaining_amount' => $order->remaining_amount,
+            'minimum_order_total_for_dp' => (int) config('xendit.minimum_order_total_for_dp', 50000),
             'schedule_type' => $order->schedule_type,
             'scheduled_at' => $order->scheduled_at?->toISOString(),
             'created_at' => $order->created_at->toISOString(),
@@ -961,12 +973,12 @@ class OrderController extends Controller
 
         $dpAmount = (int) floor($order->total * 0.4);
         $remainingAmount = $order->total - $dpAmount;
-        $minDp = (int) config('xendit.minimum_dp_amount', 10000);
-
-        if ($dpAmount < $minDp) {
+        $dpUnavailableMessage = $this->dpUnavailableMessage($order->total, $dpAmount);
+        if ($dpUnavailableMessage !== null) {
             return response()->json([
-                'message' => 'Total biaya terlalu kecil untuk pembayaran DP via Xendit (minimum DP: Rp ' . number_format($minDp, 0, ',', '.') . ').',
-                'minimum_dp' => $minDp,
+                'message' => $dpUnavailableMessage,
+                'minimum_dp' => (int) config('xendit.minimum_dp_amount', 10000),
+                'minimum_order_total_for_dp' => (int) config('xendit.minimum_order_total_for_dp', 50000),
             ], 422);
         }
 
@@ -1066,8 +1078,11 @@ class OrderController extends Controller
         $subtotal = (int) ceil($rate * $duration);
         $total = $subtotal;
         $minDp = (int) config('xendit.minimum_dp_amount', 10000);
+        $minOrderTotalForDp = (int) config('xendit.minimum_order_total_for_dp', 50000);
 
-        $dpAmount = $paymentMethod === 'xendit' ? (int) floor($total * 0.4) : 0;
+        $potentialDpAmount = (int) floor($total * 0.4);
+        $dpUnavailableMessage = $this->dpUnavailableMessage($total, $potentialDpAmount);
+        $dpAmount = $paymentMethod === 'xendit' ? $potentialDpAmount : 0;
         $remainingAmount = $total - $dpAmount;
 
         return [
@@ -1080,9 +1095,31 @@ class OrderController extends Controller
             'dp_amount' => $dpAmount,
             'remaining_amount' => $remainingAmount,
             'minimum_dp' => $minDp,
+            'minimum_order_total_for_dp' => $minOrderTotalForDp,
+            'is_dp_available' => $dpUnavailableMessage === null,
+            'dp_unavailable_message' => $dpUnavailableMessage,
             'is_total_valid' => $total > 0,
-            'is_dp_valid' => $paymentMethod !== 'xendit' || ($dpAmount > 0 && $dpAmount >= $minDp),
+            'is_dp_valid' => $paymentMethod !== 'xendit' || $dpUnavailableMessage === null,
         ];
+    }
+
+    private function dpUnavailableMessage(int $total, int $dpAmount): ?string
+    {
+        $minimumOrderTotal = (int) config('xendit.minimum_order_total_for_dp', 50000);
+        if ($total < $minimumOrderTotal) {
+            return 'DP hanya tersedia untuk total pesanan minimal Rp '
+                . number_format($minimumOrderTotal, 0, ',', '.')
+                . '. Gunakan metode pembayaran tunai.';
+        }
+
+        $minimumDp = (int) config('xendit.minimum_dp_amount', 10000);
+        if ($dpAmount < $minimumDp) {
+            return 'Nominal DP harus minimal Rp '
+                . number_format($minimumDp, 0, ',', '.')
+                . '. Gunakan metode pembayaran tunai.';
+        }
+
+        return null;
     }
 
     private function formatDurationChangeRequest(Order $order): ?array

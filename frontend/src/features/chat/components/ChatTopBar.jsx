@@ -1,16 +1,8 @@
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
-import { BadgeCheck, ChevronLeft, MessageCircle } from 'lucide-react';
-import ChatAvatar from './ChatAvatar';
+import { useNavigate } from "react-router-dom";
+import { motion } from "motion/react";
+import { BadgeCheck, ChevronLeft, MessageCircle } from "lucide-react";
+import ChatAvatar from "./ChatAvatar";
 
-/**
- * Top bar ruang chat: identitas lawan bicara + tombol kembali.
- *
- * props:
- * - other : { name, photo, is_verified, type_name }
- * - backTo : path tujuan tombol kembali (default: -1)
- * - serviceSlug : slug layanan asal (customer side, tautan kembali ke detail)
- */
 export default function ChatTopBar({ other, backTo, serviceSlug }) {
   const navigate = useNavigate();
 
@@ -30,13 +22,20 @@ export default function ChatTopBar({ other, backTo, serviceSlug }) {
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <p className="truncate text-base font-bold text-ink-900">{other?.name ?? 'Lawan bicara'}</p>
+          <p className="truncate text-base font-bold text-ink-900">
+            {other?.name ?? "Lawan bicara"}
+          </p>
           {other?.is_verified && (
-            <BadgeCheck size={16} strokeWidth={2} className="shrink-0 text-link" aria-label="Mitra terverifikasi" />
+            <BadgeCheck
+              size={16}
+              strokeWidth={2}
+              className="shrink-0 text-link"
+              aria-label="Mitra terverifikasi"
+            />
           )}
         </div>
         <p className="truncate text-xs text-ink-500">
-          {other?.type_name ?? 'Percakapan QIW'}
+          {other?.type_name ?? "Percakapan QIW"}
         </p>
       </div>
 

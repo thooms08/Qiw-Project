@@ -186,7 +186,7 @@ export default function ServiceDetailPage() {
         partner_id: detail.partner.id,
         service_id: service.id,
       });
-      navigate(`/chat/${conversation.uuid}`);
+      navigate(`/beranda/chat/${conversation.uuid}`);
     } catch {
       showToast("Gagal membuka chat. Coba lagi sebentar.");
     } finally {
@@ -215,7 +215,7 @@ export default function ServiceDetailPage() {
 
       await sendTextRequest(conversation.uuid, message);
       setOrderSheetOpen(false);
-      navigate(`/chat/${conversation.uuid}`);
+      navigate(`/beranda/chat/${conversation.uuid}`);
     } catch {
       showToast("Gagal mengirim permintaan pesanan. Coba lagi.");
     } finally {

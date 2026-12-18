@@ -36,6 +36,7 @@ class OrderCheckoutAndXenditTest extends TestCase
             'xendit.callback_token' => 'test_callback_token_abc',
             'xendit.base_url' => 'https://api.xendit.co',
             'xendit.minimum_dp_amount' => 10000,
+            'xendit.minimum_order_total_for_dp' => 50000,
         ]);
 
         $this->customer = User::create([
@@ -151,6 +152,42 @@ class OrderCheckoutAndXenditTest extends TestCase
         $this->assertSame(0, Order::count());
     }
 
+    public function test_dp_is_unavailable_below_50000_and_available_at_50000(): void
+    {
+        Sanctum::actingAs($this->customer);
+
+        $this->service->update(['price_amount' => 49999]);
+
+        $this->getJson("/api/orders/quote?service_id={$this->service->id}&payment_method=xendit")
+            ->assertOk()
+            ->assertJson([
+                'total' => 49999,
+                'dp_amount' => 19999,
+                'minimum_order_total_for_dp' => 50000,
+                'is_dp_available' => false,
+                'is_dp_valid' => false,
+            ]);
+
+        $this->getJson("/api/orders/quote?service_id={$this->service->id}&payment_method=cash")
+            ->assertOk()
+            ->assertJson([
+                'total' => 49999,
+                'is_dp_available' => false,
+                'is_dp_valid' => true,
+            ]);
+
+        $this->service->update(['price_amount' => 50000]);
+
+        $this->getJson("/api/orders/quote?service_id={$this->service->id}&payment_method=xendit")
+            ->assertOk()
+            ->assertJson([
+                'total' => 50000,
+                'dp_amount' => 20000,
+                'is_dp_available' => true,
+                'is_dp_valid' => true,
+            ]);
+    }
+
     public function test_xendit_order_creation_succeeds_with_exact_40_percent_dp_and_no_active_limit(): void
     {
         Http::fake([
@@ -239,7 +276,7 @@ class OrderCheckoutAndXenditTest extends TestCase
         ]);
     }
 
-    public function test_rejects_dp_below_minimum_without_calling_xendit(): void
+    public function test_rejects_dp_when_order_total_is_below_50000_without_calling_xendit(): void
     {
         Http::fake();
         Sanctum::actingAs($this->customer);
@@ -261,9 +298,78 @@ class OrderCheckoutAndXenditTest extends TestCase
             'service_id' => $cheap->id,
         ]));
 
-        $response->assertStatus(422);
+        $response->assertStatus(422)->assertJson([
+            'message' => 'DP hanya tersedia untuk total pesanan minimal Rp 50.000. Gunakan metode pembayaran tunai.',
+            'minimum_order_total_for_dp' => 50000,
+            'dp_amount' => 4000,
+        ]);
         Http::assertNothingSent();
         $this->assertSame(0, Order::count());
+    }
+
+    public function test_cash_order_below_50000_cannot_be_switched_to_dp(): void
+    {
+        Http::fake();
+        $order = Order::create([
+            'customer_id' => $this->customer->id,
+            'partner_id' => $this->partner->id,
+            'service_id' => $this->service->id,
+            'service_title' => 'Layanan Murah',
+            'price_amount' => 10000,
+            'price_unit' => 'day',
+            'duration' => 1,
+            'subtotal' => 10000,
+            'total' => 10000,
+            'payment_method' => 'cash',
+            'dp_amount' => 0,
+            'remaining_amount' => 10000,
+            'commission_rate' => 10,
+            'commission_amount' => 1000,
+            'partner_net_amount' => 9000,
+            'status' => 'waiting_confirmation',
+            'payment_status' => 'pending',
+        ]);
+        Sanctum::actingAs($this->customer);
+
+        $this->postJson("/api/orders/{$order->code}/switch-to-dp")
+            ->assertUnprocessable()
+            ->assertJsonPath('minimum_order_total_for_dp', 50000);
+
+        $this->assertSame('cash', $order->fresh()->payment_method);
+        Http::assertNothingSent();
+    }
+
+    public function test_legacy_dp_order_below_50000_cannot_continue_payment(): void
+    {
+        Http::fake();
+        $order = Order::create([
+            'customer_id' => $this->customer->id,
+            'partner_id' => $this->partner->id,
+            'service_id' => $this->service->id,
+            'service_title' => 'Layanan Murah',
+            'price_amount' => 10000,
+            'price_unit' => 'day',
+            'duration' => 1,
+            'subtotal' => 10000,
+            'total' => 10000,
+            'payment_method' => 'xendit',
+            'dp_amount' => 4000,
+            'remaining_amount' => 6000,
+            'commission_rate' => 10,
+            'commission_amount' => 1000,
+            'partner_net_amount' => 3000,
+            'status' => 'waiting_payment',
+            'payment_status' => 'pending',
+            'payment_deadline' => now()->addHour(),
+        ]);
+        Sanctum::actingAs($this->customer);
+
+        $this->postJson("/api/orders/{$order->code}/continue-payment")
+            ->assertUnprocessable()
+            ->assertJsonPath('minimum_order_total_for_dp', 50000);
+
+        $this->assertSame(4000, $order->fresh()->dp_amount);
+        Http::assertNothingSent();
     }
 
     public function test_misconfigured_base_url_pointing_to_app_url_fails_fast_without_self_loop_or_half_order(): void

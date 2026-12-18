@@ -52,7 +52,7 @@ Qualified Instant Workers (QIW) adalah platform pemesanan layanan harian yang me
 Fitur Customer tersedia setelah login. Area utamanya ada di `/beranda`.
 
 - **Jelajah layanan:** melihat rekomendasi di beranda, membuka katalog, mencari layanan, menggunakan filter, dan melihat detail Mitra, tarif, durasi awal, foto, serta ulasan.
-- **Pemesanan dan pembayaran:** membuat pesanan dengan pembayaran tunai atau DP 40% melalui Xendit. Untuk DP, sisa 60% dibayar tunai kepada Mitra setelah pekerjaan selesai.
+- **Pemesanan dan pembayaran:** membuat pesanan dengan pembayaran tunai atau DP 40% melalui Xendit. DP tersedia untuk total pesanan minimal Rp50.000 secara default. Untuk DP, sisa 60% dibayar tunai kepada Mitra setelah pekerjaan selesai.
 - **Chat realtime:** berdiskusi dengan Mitra melalui aplikasi tanpa perlu membagikan nomor pribadi.
 - **Pesanan dan durasi:** melihat status serta rincian pesanan, mengonfirmasi Mitra telah tiba, lalu menyetujui atau menolak permintaan tambahan durasi/biaya dari Mitra. Pekerjaan belum dimulai sampai keputusan durasi diberikan; jika tambahan ditolak atau kedaluwarsa, durasi awal tetap berlaku.
 - **Bukti pekerjaan:** mengunggah minimal tiga foto saat pekerjaan berlangsung. Konfirmasi selesai baru dapat dilakukan setelah bukti Customer dan foto konfirmasi Mitra tersedia.

@@ -11,6 +11,7 @@ import MapPicker from '../../../components/ui/MapPicker';
 import { formatRupiah, UNIT_LABELS } from '../../../lib/format';
 
 const DEFAULT_MIN_DP = 10000;
+const DEFAULT_MIN_ORDER_TOTAL_FOR_DP = 50000;
 
 function generateRequestId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -19,7 +20,14 @@ function generateRequestId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-function buildQuoteFromService(service, unit, duration, paymentMethod, minDp = DEFAULT_MIN_DP) {
+function buildQuoteFromService(
+  service,
+  unit,
+  duration,
+  paymentMethod,
+  minDp = DEFAULT_MIN_DP,
+  minOrderTotalForDp = DEFAULT_MIN_ORDER_TOTAL_FOR_DP,
+) {
   if (!service?.price || !duration) return null;
 
   const rateMap = {
@@ -30,8 +38,10 @@ function buildQuoteFromService(service, unit, duration, paymentMethod, minDp = D
   const rate = rateMap[unit] ?? Number(service.price.per_hour ?? 0);
   const subtotal = Math.ceil(rate * duration);
   const total = subtotal;
-  const dpAmount = paymentMethod === 'xendit' ? Math.floor(total * 0.4) : 0;
+  const potentialDpAmount = Math.floor(total * 0.4);
+  const dpAmount = paymentMethod === 'xendit' ? potentialDpAmount : 0;
   const remainingAmount = total - dpAmount;
+  const isDpAvailable = total >= minOrderTotalForDp && potentialDpAmount >= minDp;
 
   return {
     rate,
@@ -43,10 +53,19 @@ function buildQuoteFromService(service, unit, duration, paymentMethod, minDp = D
     dp_amount: dpAmount,
     remaining_amount: remainingAmount,
     minimum_dp: minDp,
+    minimum_order_total_for_dp: minOrderTotalForDp,
+    is_dp_available: isDpAvailable,
     is_total_valid: total > 0,
-    is_dp_valid: paymentMethod !== 'xendit' || (dpAmount > 0 && dpAmount >= minDp),
+    is_dp_valid: paymentMethod !== 'xendit' || isDpAvailable,
     eta: null,
   };
+}
+
+function getDpUnavailableMessage(quote) {
+  if (quote.total < quote.minimum_order_total_for_dp) {
+    return `DP hanya tersedia untuk total pesanan minimal ${formatRupiah(quote.minimum_order_total_for_dp)}. Pilih Tunai.`;
+  }
+  return `Minimal DP ${formatRupiah(quote.minimum_dp)} untuk pembayaran online. Pilih Tunai.`;
 }
 
 export default function OrderCheckoutPage() {
@@ -136,7 +155,14 @@ export default function OrderCheckoutPage() {
       backendQuote.payment_method === paymentMethod;
 
     if (matchesCurrent) return backendQuote;
-    return buildQuoteFromService(service, unit, duration, paymentMethod, backendQuote?.minimum_dp ?? DEFAULT_MIN_DP);
+    return buildQuoteFromService(
+      service,
+      unit,
+      duration,
+      paymentMethod,
+      backendQuote?.minimum_dp ?? DEFAULT_MIN_DP,
+      backendQuote?.minimum_order_total_for_dp ?? DEFAULT_MIN_ORDER_TOTAL_FOR_DP,
+    );
   }, [backendQuote, service, unit, duration, paymentMethod]);
 
   const scrollToTarget = (ref) => {
@@ -155,7 +181,7 @@ export default function OrderCheckoutPage() {
     }
 
     if (paymentMethod === 'xendit' && !quote.is_dp_valid) {
-      setError(`Minimal DP Rp ${quote.minimum_dp.toLocaleString('id-ID')} untuk pembayaran online. Pilih Tunai atau hubungi Mitra terkait biaya awal.`);
+      setError(getDpUnavailableMessage(quote));
       scrollToTarget(errorAlertRef);
       return;
     }
@@ -265,7 +291,7 @@ export default function OrderCheckoutPage() {
   } else if (!priceReady) {
     disabledHint = 'Menunggu perhitungan biaya layanan.';
   } else if (paymentMethod === 'xendit' && !dpValid) {
-    disabledHint = `Minimal DP Rp ${quote.minimum_dp.toLocaleString('id-ID')} untuk pembayaran online. Pilih Tunai atau hubungi Mitra terkait biaya awal.`;
+    disabledHint = getDpUnavailableMessage(quote);
   } else if (!tosAgreed) {
     disabledHint = 'Setujui Syarat dan Ketentuan untuk melanjutkan.';
   }
@@ -359,22 +385,30 @@ export default function OrderCheckoutPage() {
             {[
               { value: 'cash', label: 'Tunai', desc: 'Bayar lunas 100% tunai ke Mitra setelah selesai. Tanpa DP.' },
               { value: 'xendit', label: 'Bayar Langsung (DP)', desc: 'Bayar DP 40% via payment gateway. Sisa 60% tunai ke Mitra setelah selesai.' },
-            ].map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => { clientRequestIdRef.current = null; setPaymentMethod(opt.value); }}
-                className={`flex items-start gap-3 rounded-2xl p-3 text-left transition-all ${
-                  paymentMethod === opt.value ? 'bg-link-light ring-2 ring-link' : 'bg-surface hover:bg-line'
-                }`}
-              >
-                <span className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 ${paymentMethod === opt.value ? 'border-link bg-link' : 'border-ink-300 bg-canvas'}`} />
-                <span>
-                  <span className="block text-sm font-bold text-ink-900">{opt.label}</span>
-                  <span className="text-xs text-ink-500">{opt.desc}</span>
-                </span>
-              </button>
-            ))}
+            ].map((opt) => {
+              const dpUnavailable = opt.value === 'xendit' && priceReady && !quote.is_dp_available;
+              const description = dpUnavailable ? getDpUnavailableMessage(quote) : opt.desc;
+
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  disabled={dpUnavailable}
+                  onClick={() => { clientRequestIdRef.current = null; setPaymentMethod(opt.value); }}
+                  className={`flex items-start gap-3 rounded-2xl p-3 text-left transition-all ${
+                    dpUnavailable
+                      ? 'cursor-not-allowed bg-surface opacity-60'
+                      : paymentMethod === opt.value ? 'bg-link-light ring-2 ring-link' : 'bg-surface hover:bg-line'
+                  }`}
+                >
+                  <span className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 ${paymentMethod === opt.value ? 'border-link bg-link' : 'border-ink-300 bg-canvas'}`} />
+                  <span>
+                    <span className="block text-sm font-bold text-ink-900">{opt.label}</span>
+                    <span className="text-xs text-ink-500">{description}</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

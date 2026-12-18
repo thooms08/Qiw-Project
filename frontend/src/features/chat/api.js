@@ -1,11 +1,11 @@
-import api from '../../lib/axios';
+import api from "../../lib/axios";
 
 /**
  * Daftar percakapan user login (terurut terbaru) + pencarian nama.
  * @param {string} [search]
  */
-export async function getConversationsRequest(search = '', signal) {
-  const { data } = await api.get('/chat/conversations', {
+export async function getConversationsRequest(search = "", signal) {
+  const { data } = await api.get("/chat/conversations", {
     params: search ? { q: search } : {},
     signal,
   });
@@ -17,7 +17,7 @@ export async function getConversationsRequest(search = '', signal) {
  * @param {{ partner_id: number, service_id?: number }} payload
  */
 export async function startConversationRequest(payload) {
-  const { data } = await api.post('/chat/conversations', payload);
+  const { data } = await api.post("/chat/conversations", payload);
   return data.conversation;
 }
 
@@ -49,7 +49,9 @@ export async function getMessagesRequest(uuid, page = 1, signal) {
  * @param {string} body
  */
 export async function sendTextRequest(uuid, body, onProgress) {
-  const { data } = await api.post(`/chat/conversations/${uuid}/messages`, { body });
+  const { data } = await api.post(`/chat/conversations/${uuid}/messages`, {
+    body,
+  });
   return data.message;
 }
 
@@ -62,17 +64,21 @@ export async function sendTextRequest(uuid, body, onProgress) {
  */
 export async function sendImageRequest(uuid, file, onProgress, signal) {
   const formData = new FormData();
-  formData.append('image', file);
+  formData.append("image", file);
 
-  const { data } = await api.post(`/chat/conversations/${uuid}/images`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-    onUploadProgress: (event) => {
-      if (onProgress && event.total) {
-        onProgress(Math.round((event.loaded / event.total) * 100));
-      }
+  const { data } = await api.post(
+    `/chat/conversations/${uuid}/images`,
+    formData,
+    {
+      headers: { "Content-Type": "multipart/form-data" },
+      onUploadProgress: (event) => {
+        if (onProgress && event.total) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      },
+      signal,
     },
-    signal,
-  });
+  );
   return data.message;
 }
 
@@ -89,6 +95,6 @@ export async function markReadRequest(uuid) {
  * Total belum dibaca (badge navigasi).
  */
 export async function getUnreadCountRequest() {
-  const { data } = await api.get('/chat/unread-count');
+  const { data } = await api.get("/chat/unread-count");
   return data.unread_count;
 }

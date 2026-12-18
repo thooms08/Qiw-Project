@@ -5,5 +5,5 @@ import ChatScreen from '../../features/chat/components/ChatScreen';
  * Layout dua panel di desktop, layar penuh di mobile (lihat ChatScreen).
  */
 export default function ChatPage() {
-  return <ChatScreen basePath="/chat" />;
+  return <ChatScreen basePath="/beranda/chat" />;
 }

@@ -2,9 +2,6 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 
-/**
- * Lightbox layar penuh untuk foto chat.
- */
 export default function Lightbox({ imageUrl, onClose }) {
   const [failed, setFailed] = useState(false);
 

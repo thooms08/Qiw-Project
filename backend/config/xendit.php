@@ -26,6 +26,9 @@ return [
     // Nominal minimum DP yang diterima Xendit (Rupiah)
     'minimum_dp_amount' => (int) env('XENDIT_MINIMUM_DP_AMOUNT', 10000),
 
+    // Total layanan minimum agar opsi DP tersedia (Rupiah)
+    'minimum_order_total_for_dp' => (int) env('XENDIT_MINIMUM_ORDER_TOTAL_FOR_DP', 50000),
+
     // Batas waktu koneksi & respons HTTP ke Xendit (detik)
     'connect_timeout_seconds' => (int) env('XENDIT_CONNECT_TIMEOUT_SECONDS', 10),
     'timeout_seconds' => (int) env('XENDIT_TIMEOUT_SECONDS', 30),
