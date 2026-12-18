@@ -21,6 +21,7 @@ import { useAuth } from "../auth/AuthContext";
 import ConfirmActionDialog from "./components/ConfirmActionDialog";
 import { getAdminDashboardRequest } from "./api";
 import { getEcho } from "../../lib/echo";
+import QiwLogo from "../../components/ui/QiwLogo";
 
 export const ADMIN_NAV_ITEMS = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -147,9 +148,7 @@ export default function AdminLayout() {
       {/* Sidebar desktop: tetap diam di tempat (height penuh + scroll sendiri di nav) */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-line bg-canvas lg:flex lg:h-dvh">
         <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-line px-4">
-          <span className="flex h-8 w-8 items-center justify-center rounded-btn bg-brand text-sm font-extrabold text-white">
-            Q
-          </span>
+          <QiwLogo className="h-8 w-8" />
           <div>
             <p className="text-sm font-extrabold tracking-tight text-ink-900">
               QIW Admin
@@ -300,9 +299,7 @@ export default function AdminLayout() {
           >
             <div className="flex h-14 items-center justify-between border-b border-line px-4">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-btn bg-brand text-sm font-extrabold text-white">
-                  Q
-                </span>
+                <QiwLogo className="h-8 w-8" />
                 <span className="text-sm font-extrabold text-ink-900">
                   QIW Admin
                 </span>
