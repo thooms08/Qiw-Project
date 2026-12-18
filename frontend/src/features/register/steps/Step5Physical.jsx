@@ -217,6 +217,17 @@ export default function Step5Physical({ registration, onNext, onBack }) {
         </div>
       ) : (
         <div className="flex flex-col gap-5">
+          <QuestionField
+            question={questions.find((q) => q.key === 'experience_years') ?? {
+              key: 'experience_years',
+              label: 'Pengalaman kerja',
+              type: 'number',
+              unit: 'tahun',
+              required: true,
+            }}
+            value={answers.experience_years}
+            onChange={(value) => setAnswer('experience_years', value)}
+          />
           {questions.filter((q) => q.key !== 'experience_years').map((q) => (
             <QuestionField
               key={q.key}
@@ -225,19 +236,6 @@ export default function Step5Physical({ registration, onNext, onBack }) {
               onChange={(v) => setAnswer(q.key, v)}
             />
           ))}
-          {!questions.some((q) => q.key === 'experience_years') && (
-            <QuestionField
-              question={{
-                key: 'experience_years',
-                label: 'Pengalaman kerja',
-                type: 'number',
-                unit: 'tahun',
-                required: true,
-              }}
-              value={answers.experience_years}
-              onChange={(value) => setAnswer('experience_years', value)}
-            />
-          )}
           {questions.length === 0 && (
             <p className="text-sm text-ink-500">Tidak ada pertanyaan keahlian tambahan untuk jenis ini.</p>
           )}
