@@ -89,9 +89,9 @@ export default function AdminDashboardPage() {
           highlight: summary.pending_manual_refunds_count > 0,
         },
         {
-          title: "Total komisi tercatat",
+          title: "Total komisi platform",
           value: formatRupiah(summary.total_commission_amount),
-          to: "/admin/order?status=completed",
+          to: "/admin/komisi",
           icon: Wallet,
           tint: "bg-accent-light text-accent-dark",
           isCurrency: true,

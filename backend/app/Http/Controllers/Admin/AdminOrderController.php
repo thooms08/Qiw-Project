@@ -172,6 +172,8 @@ class AdminOrderController extends Controller
             'payment_status' => $order->payment_status,
             'total' => $order->total,
             'dp_amount' => $order->dp_amount,
+            'commission_rate' => $order->commission_rate,
+            'commission_amount' => $order->commission_amount,
             'customer_name' => $order->customer?->displayName(),
             'partner_name' => $order->partner?->displayName(),
             'service_title' => $order->service_title,

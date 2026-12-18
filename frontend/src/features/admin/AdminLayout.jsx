@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   UserCheck,
   Users,
+  Wallet,
   X,
 } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
@@ -28,6 +29,7 @@ export const ADMIN_NAV_ITEMS = [
   { to: "/admin/ubah-alamat", label: "Ubah Alamat Mitra", icon: MapPin },
   { to: "/admin/pengguna", label: "Kelola Pengguna", icon: Users },
   { to: "/admin/order", label: "Pemantauan Order", icon: ClipboardList },
+  { to: "/admin/komisi", label: "Komisi Platform", icon: Wallet },
   {
     to: "/admin/refund",
     label: "Refund Manual",

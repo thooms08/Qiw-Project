@@ -16,8 +16,6 @@ import { formatRupiah, formatWibDateTime } from '../../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { getEcho } from '../../../lib/echo';
 
-// ─── Metadata Tipe Entri ───────────────────────────────────────────────────
-
 const TYPE_META = {
   dp_net_credit:       { label: 'Pemasukan DP Order',       color: 'text-success',      bg: 'bg-green-50',      icon: ArrowDownCircle,  dir: 'in' },
   cash_commission:     { label: 'Komisi Tunai',              color: 'text-danger',       bg: 'bg-brand-light',   icon: ArrowUpCircle,    dir: 'out' },
@@ -31,8 +29,6 @@ const TYPE_META = {
 function typeMeta(type) {
   return TYPE_META[type] ?? { label: type, color: 'text-ink-500', bg: 'bg-surface', icon: Clock, dir: 'in' };
 }
-
-// ─── Komponen kecil ────────────────────────────────────────────────────────
 
 function RowSkeleton() {
   return (
@@ -79,7 +75,6 @@ function EntryRow({ entry, onClick }) {
   );
 }
 
-// ─── Filter bar ───────────────────────────────────────────────────────────
 
 const PERIOD_OPTS = [
   { key: '', label: 'Semua' },
@@ -152,7 +147,6 @@ function FilterBar({ period, onPeriod, dateFrom, dateTo, onDateFrom, onDateTo, q
   );
 }
 
-// ─── Daftar transaksi ─────────────────────────────────────────────────────
 
 function TransactionList({ fetchFn, params, onDetail }) {
   const [entries, setEntries] = useState([]);
@@ -176,7 +170,7 @@ function TransactionList({ fetchFn, params, onDetail }) {
       })
       .catch(() => setError('Gagal memuat transaksi.'))
       .finally(() => setL(false));
-  }, [paramsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [paramsKey]);
 
   useEffect(() => {
     loadPage(1, true);
@@ -236,8 +230,6 @@ function TransactionList({ fetchFn, params, onDetail }) {
     </div>
   );
 }
-
-// ─── Drawer detail transaksi ──────────────────────────────────────────────
 
 function EntryDetailDrawer({ id, onClose }) {
   const [entry, setEntry] = useState(null);
@@ -369,8 +361,6 @@ function Row({ label, value }) {
   );
 }
 
-// ─── Halaman Utama ────────────────────────────────────────────────────────
-
 const TABS = [
   { key: 'ringkasan', label: 'Ringkasan' },
   { key: 'masuk', label: 'Dana Masuk' },
@@ -396,7 +386,6 @@ export default function PartnerSaldoPage() {
 
   const [detailId, setDetailId] = useState(null);
 
-  // Modal tarik saldo (dipertahankan dari versi lama)
   const [wdOpen, setWdOpen] = useState(false);
   const [accounts, setAccounts] = useState([]);
   const [channels, setChannels] = useState([]);

@@ -193,6 +193,11 @@ class Stage2CategoriesAndAdminTest extends TestCase
 
         // Admin: detail order memuat proofs & file dapat diakses
         Sanctum::actingAs($admin);
+        $this->getJson('/api/admin/orders?status=completed')
+            ->assertOk()
+            ->assertJsonPath('data.0.commission_rate', 10)
+            ->assertJsonPath('data.0.commission_amount', 10000);
+
         $this->getJson("/api/admin/orders/{$order->id}")
             ->assertOk()
             ->assertJsonCount(1, 'order.proofs')

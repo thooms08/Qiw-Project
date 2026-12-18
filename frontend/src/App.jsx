@@ -35,6 +35,7 @@ import PartnerReviewsPage from './features/orders/pages/PartnerReviewsPage';
 import ServicesPage from './partner/pages/ServicesPage';
 import AdminLayout from './features/admin/AdminLayout';
 import AdminDashboardPage from './features/admin/pages/AdminDashboardPage';
+import AdminCommissionsPage from './features/admin/pages/AdminCommissionsPage';
 import AdminRegistrationsPage from './features/admin/pages/AdminRegistrationsPage';
 import AdminRegistrationDetailPage from './features/admin/pages/AdminRegistrationDetailPage';
 import AdminProofsPage from './features/admin/pages/AdminProofsPage';
@@ -149,6 +150,7 @@ export default function App() {
             }
           >
             <Route index element={<AdminDashboardPage />} />
+            <Route path="komisi" element={<AdminCommissionsPage />} />
             <Route path="verifikasi-mitra" element={<AdminRegistrationsPage />} />
             <Route path="verifikasi-mitra/:id" element={<AdminRegistrationDetailPage />} />
             <Route path="bukti-tambahan" element={<AdminProofsPage />} />

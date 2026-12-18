@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ChevronLeft } from 'lucide-react';
-import { getTermsRequest } from '../api';
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ChevronLeft } from "lucide-react";
+import { getTermsRequest } from "../api";
 
 export default function TermsPage() {
   const navigate = useNavigate();
@@ -9,7 +9,10 @@ export default function TermsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getTermsRequest().then(setTerms).catch(() => {}).finally(() => setLoading(false));
+    getTermsRequest()
+      .then(setTerms)
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -23,29 +26,45 @@ export default function TermsPage() {
         >
           <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
         </button>
-        <h1 className="text-base font-bold text-ink-900">Syarat dan Ketentuan</h1>
+        <h1 className="text-base font-bold text-ink-900">
+          Syarat dan Ketentuan
+        </h1>
       </header>
 
       <main className="mx-auto max-w-2xl px-4 py-6 pb-24">
         {loading ? (
           <div className="flex flex-col gap-4">
-            {[1, 2, 3, 4].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-surface" />)}
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="h-24 animate-pulse rounded-2xl bg-surface"
+              />
+            ))}
           </div>
         ) : terms ? (
           <div className="flex flex-col gap-6">
-            <p className="text-sm text-ink-500">Versi {terms.version} - Terakhir diperbarui {terms.updated_at}</p>
+            <p className="text-sm text-ink-500">
+              Versi {terms.version} - Terakhir diperbarui {terms.updated_at}
+            </p>
             <div className="rounded-2xl bg-accent-light px-4 py-3 text-sm font-semibold text-accent-dark">
-              Rancangan awal. Perlu ditinjau ahli hukum sebelum digunakan dalam operasional nyata.
+              Rancangan awal. Perlu ditinjau ahli hukum sebelum digunakan dalam
+              operasional nyata.
             </div>
             {terms.sections?.map((section, i) => (
               <section key={i} className="flex flex-col gap-2">
-                <h2 className="text-base font-bold text-ink-900">{section.title}</h2>
-                <p className="text-sm leading-relaxed text-ink-700">{section.body}</p>
+                <h2 className="text-base font-bold text-ink-900">
+                  {section.title}
+                </h2>
+                <p className="text-sm leading-relaxed text-ink-700">
+                  {section.body}
+                </p>
               </section>
             ))}
           </div>
         ) : (
-          <p className="text-center text-sm text-ink-500">Gagal memuat syarat dan ketentuan.</p>
+          <p className="text-center text-sm text-ink-500">
+            Gagal memuat syarat dan ketentuan.
+          </p>
         )}
       </main>
     </div>
